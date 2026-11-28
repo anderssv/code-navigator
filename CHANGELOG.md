@@ -1,13 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.127
 
 ### Added
 - **`impact` for several changes at once:** `pattern=A.m,B.n,Person` (comma-separated), or `changed-since=<git-ref>` for everything changed since a ref, committed or not (diff from the merge base to the working tree). Changed lines are mapped to the methods they are in, so a review gets one combined answer: all entry points reached and all tests to run, with the changed methods listed.
 - **Ktor routes in `impact`.** Routes are rebuilt from the compiled routing calls (shared in `navigation/ktor`): reached endpoints are listed as verb and full path with the guards around them, e.g. `POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)`, and tests that call those paths over HTTP (`testApplication`) are added to the tests to run.
-
-### Added
-- **`impact` for several changes at once:** `pattern=A.m,B.n,Person` (comma-separated), or `changed-since=<git-ref>` for everything changed since a ref, committed or not (diff from the merge base to the working tree). Changed lines are mapped to the methods they are in, so a review gets one combined answer: all entry points reached and all tests to run, with the changed methods listed.
 
 ### Changed
 - **`impact` shows one line per method as written** (tests too: a test's lambda counts as its test class). Lambda, object-expression and coroutine bodies (`Routes$register$1$1.invokeSuspend`, `method$lambda$0`) collapse into the function they are written in, at the line of the call inside them, and moving out of such a body no longer counts as a call level. The mapping is shared (`CallGraph.sourceMethodOf`) for other tasks to use.
