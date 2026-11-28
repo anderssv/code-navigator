@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+### Changed (may affect scripts and agents)
+- Refactoring failures and refusals now fail the build (non-zero exit) after printing the result.
+- Option values that don't parse (`--top=abc`, `yes` for a boolean) are errors instead of the default.
+- `cnavChangedSince` and impact's `--changed-since` include uncommitted and untracked changes; git-history tasks use the current branch only and, in multi-module builds, only the module's own files.
+- move-package and execute-plan write nothing when any step fails; a class whose source can't be found is a failed step.
+- `doc/tasks.md` is generated from the task registry.
 
 ### Fixed
 - **Move targets in the wrong shape are refused before anything is parsed**: move-class `--to=a.c` (a package where a class is expected, e.g. `a.c.Foo`) and an unqualified `--from`; move-file and move-package `--to-package=a.c.Foo` (a class where a package is expected). A mixed-up target once rewrote 67 files in a field test.
