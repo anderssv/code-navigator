@@ -13,22 +13,6 @@ Open work, ordered by value against complexity: the top of each section first. D
 
 Fix these first: each one gives wrong answers, damages code, or misleads an agent today, and none needs a redesign.
 
-### Git: one runner, refs validated, paths decoded
-**Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (git flow, cross-cutting, both rounds)
-
-- Done: refs starting with `-` are rejected (`GitRef.checked`), so `--output=<path>` can't reach git.
-- Three runners (`GitLogRunner`, `GitDiffRunner`, `GitChangedLines.git`) with different error handling, no
-  timeout, and `redirectErrorStream(true)`, so git warnings are parsed as file names.
-- Non-ASCII paths (æøå) come back quoted (`core.quotePath`) and are dropped; `GitChangedLines` also drops paths with
-  spaces. Use `-z` / `-c core.quotePath=false`.
-- `changed-since` and impact's `changed-since` mean different things (committed only vs. merge base to working tree);
-  neither sees untracked files. Pick one meaning for both.
-- `git log --all` counts stashes and every remote branch and isn't limited to the module's directory, so each module
-  of a multi-module repo gets the whole repo's history; the `build/`/`target/` filter only works at the repo root.
-- Tests: run git against a real temporary repository for changed-since (invalid ref, no repo, shallow clone,
-  rename, quoted path).
-- Old item "`cnavChangedSince` parameter naming" (`--ref` is unintuitive; `--since`) folds in here.
-
 ### Flags and numbers: parse what was given, reject what can't be parsed
 **Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (registry)
 

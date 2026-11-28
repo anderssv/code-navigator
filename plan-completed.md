@@ -1,5 +1,27 @@
 # Plan — Completed
 
+### ~~Git: one runner, refs validated, paths decoded~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (git flow, cross-cutting, both rounds)
+
+- Done: refs starting with `-` are rejected (`GitRef.checked`), so `--output=<path>` can't reach git.
+- Three runners (`GitLogRunner`, `GitDiffRunner`, `GitChangedLines.git`) with different error handling, no
+  timeout, and `redirectErrorStream(true)`, so git warnings are parsed as file names.
+- Non-ASCII paths (æøå) come back quoted (`core.quotePath`) and are dropped; `GitChangedLines` also drops paths with
+  spaces. Use `-z` / `-c core.quotePath=false`.
+- `changed-since` and impact's `changed-since` mean different things (committed only vs. merge base to working tree);
+  neither sees untracked files. Pick one meaning for both.
+- `git log --all` counts stashes and every remote branch and isn't limited to the module's directory, so each module
+  of a multi-module repo gets the whole repo's history; the `build/`/`target/` filter only works at the repo root.
+- Tests: run git against a real temporary repository for changed-since (invalid ref, no repo, shallow clone,
+  rename, quoted path).
+- Old item "`cnavChangedSince` parameter naming" (`--ref` is unintuitive; `--since`) folds in here.
+
+**Done**: `git/Git.kt` is the one runner (quotePath off, stderr apart, timeout); diff and log run `--relative` to the
+module; both changed-since flavours use merge base → working tree + untracked; history is HEAD only. Test:
+`GitRealRepoTest` on a real two-module repo. Left: renaming `--ref` to `--since` (not done: it breaks existing
+callers; would need an alias), shallow clones (merge-base fails with git's own message).
+
+
 ### ~~JSON in and out: one escaper, one parser~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (registry, rewriter core, cross-cutting) + internal
 

@@ -399,6 +399,7 @@ Related: cnavRenameParam, cnavRenameMethod
 
 Show blast radius of changes since a git ref (changed classes and their callers). Needs compiled classes.
 Blast radius of changes since a git ref: finds changed source files, maps them to compiled classes and shows their callers. Needs both git and compilation.
+Changed means changed on this branch since it left the ref (the merge base), committed or not, plus untracked files: the same as cnavImpact --changed-since=<ref>. Only this module's files count.
 
 Use it when asking:
 - What is the blast radius of my changes?

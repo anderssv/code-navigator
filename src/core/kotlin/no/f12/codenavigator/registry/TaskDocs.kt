@@ -410,6 +410,7 @@ object TaskDocs {
         "changed-since" to TaskDoc(
             details = listOf(
                 "Blast radius of changes since a git ref: finds changed source files, maps them to compiled classes and shows their callers. Needs both git and compilation.",
+                "Changed means changed on this branch since it left the ref (the merge base), committed or not, plus untracked files: the same as {t:impact} {p:changed-since=<ref>}. Only this module's files count.",
             ),
             whenToUse = listOf("What is the blast radius of my changes?", "What is affected by the commits since main?"),
             schema = listOf(

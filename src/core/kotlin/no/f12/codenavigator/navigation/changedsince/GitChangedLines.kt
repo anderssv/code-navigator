@@ -1,10 +1,12 @@
 package no.f12.codenavigator.navigation.changedsince
 
+import no.f12.codenavigator.git.Git
 import java.io.File
 
 /**
  * The lines changed in each Kotlin/Java source file since a git ref, committed or not: the diff from the merge base
- * of the ref and HEAD to the working tree. Deleted files are left out (nothing left to point at).
+ * of the ref and HEAD to the working tree, plus untracked files (every line). Paths are relative to the directory and
+ * limited to it. Deleted files are left out (nothing left to point at).
  */
 object GitChangedLines {
 
@@ -12,8 +14,12 @@ object GitChangedLines {
     private val SOURCE = setOf("kt", "java")
 
     fun run(projectDir: File, ref: String): Map<String, Set<Int>> {
-        val base = git(projectDir, "merge-base", GitRef.checked(ref), "HEAD").trim()
-        return parse(git(projectDir, "diff", "-U0", "--no-color", base))
+        val base = Git.mergeBase(projectDir, GitRef.checked(ref))
+        val diff = parse(Git.run(projectDir, "diff", "-U0", "--no-color", "--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", base))
+        val untracked = Git.untracked(projectDir).filter { it.substringAfterLast('.') in SOURCE }.associateWith { path ->
+            (1..File(projectDir, path).readLines().size.coerceAtLeast(1)).toSet()
+        }
+        return diff + untracked
     }
 
     internal fun parse(diff: String): Map<String, Set<Int>> {
@@ -22,7 +28,8 @@ object GitChangedLines {
         for (line in diff.lines()) {
             when {
                 line.startsWith("+++ ") -> {
-                    val path = line.removePrefix("+++ ").removePrefix("b/")
+                    // A name with a space ends in a tab; a name with a quote or backslash is still quoted.
+                    val path = line.removePrefix("+++ ").trimEnd('\t').removeSurrounding("\"").removePrefix("b/")
                     current = path.takeIf { it != "/dev/null" && it.substringAfterLast('.') in SOURCE }
                 }
                 current != null -> HUNK.find(line)?.let { m ->
@@ -34,12 +41,5 @@ object GitChangedLines {
             }
         }
         return result
-    }
-
-    private fun git(dir: File, vararg args: String): String {
-        val process = ProcessBuilder(listOf("git") + args).directory(dir).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        require(process.waitFor() == 0) { "git ${args.joinToString(" ")} failed: ${output.trim()}" }
-        return output
     }
 }

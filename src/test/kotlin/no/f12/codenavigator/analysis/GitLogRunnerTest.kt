@@ -15,7 +15,7 @@ class GitLogRunnerTest {
 
         assertEquals("git", command[0])
         assertEquals("log", command[1])
-        assertTrue(command.contains("--all"))
+        assertTrue(!command.contains("--all"), "only the current branch")
         assertTrue(command.contains("--numstat"))
         assertTrue(command.contains("--date=short"))
         assertTrue(command.contains("--pretty=format:--%h--%ad--%aN"))

@@ -1,23 +1,14 @@
 package no.f12.codenavigator.analysis
 
+import no.f12.codenavigator.git.Git
 import java.io.File
 import java.time.LocalDate
 
 object GitLogRunner {
 
+    /** Commits on HEAD after [after] that touch [projectDir], with paths relative to it. */
     fun run(projectDir: File, after: LocalDate, followRenames: Boolean = true): List<GitCommit> {
-        val command = buildCommand(after, followRenames)
-        val process = ProcessBuilder(command)
-            .directory(projectDir)
-            .redirectErrorStream(true)
-            .start()
-
-        val output = process.inputStream.bufferedReader().readText()
-        val exitCode = process.waitFor()
-
-        if (exitCode != 0) {
-            throw RuntimeException("git log failed (exit code $exitCode): $output")
-        }
+        val output = Git.run(projectDir, *buildCommand(after, followRenames).drop(1).toTypedArray())
 
         return GitLogParser.filterBuildOutput(GitLogParser.parse(output))
     }
@@ -26,7 +17,6 @@ object GitLogRunner {
         buildList {
             add("git")
             add("log")
-            add("--all")
             add("--numstat")
             add("--date=short")
             add("--pretty=format:--%h--%ad--%aN")
@@ -36,5 +26,10 @@ object GitLogRunner {
                 add("--no-renames")
             }
             add("--after=$after")
+            // This module's history on the current branch, with paths from the module: not every branch and stash,
+            // and not the other modules of the repository.
+            add("--relative")
+            add("--")
+            add(".")
         }
 }

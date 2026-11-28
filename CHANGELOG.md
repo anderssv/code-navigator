@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Fixed
+- **Git: one runner, correct paths, one meaning of "changed since".**
+  - Files with non-ASCII names (æøå) were dropped (git quoted them); paths with spaces were dropped from impact's `--changed-since`.
+  - git's warnings were read as file names; they are now kept apart, shown when git fails, and a hung git is stopped.
+  - In a multi-module repository each module got the whole repository's history and changes, with paths from the repository root (so impact's `--changed-since` couldn't open the files). Git now runs limited to the module, with paths from it, and the `build/`/`target/` filter works for every module.
+  - History (churn, hotspots, coupling, code age, authors, …) counted every branch and stash (`git log --all`); it now uses the current branch.
+  - `cnavChangedSince` only saw committed changes, and impact's `--changed-since` missed new untracked files. Both now mean the same: changed on this branch since the merge base with the ref, committed or not, including untracked files.
 - **JSON output is always valid, and JSON input is read correctly.** One escaper replaces three: control characters (e.g. in string constants) are now escaped, and NaN/Infinity are written as `null`. One parser replaces the refactor-package one and `PlanMutator`'s regex: it decodes `\uXXXX`, `\/`, `\b`, `\f`, rejects invalid escapes, and a plan value containing `}` no longer cuts the step short. A plan file that isn't a JSON array is an error.
 - **Refactoring failures no longer exit 0.** A bad parameter (Maven), a refused safe-delete, a move-class/move-file error, a rename that changed nothing because the target wasn't found, a refused change-signature and an execute-plan with failed steps now fail the build after printing the result. move-file ignored the rewriter's error and printed "No changes needed." when it refused, e.g. a move onto an existing file; it now shows the error.
 - **Recursion inside a suspend lambda was taken for a coroutine state machine.** `suspend fun poll() = runner.suspending { … poll() }` lost the lambda's call back to `poll` and the lambda body wasn't linked. A state machine is now recognised by its superclass (`ContinuationImpl`, where a suspend lambda extends `SuspendLambda`); the old call-back rule is only used for caches without supertypes.
