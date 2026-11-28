@@ -1,5 +1,21 @@
 # Plan — Completed
 
+### ~~safe-delete: refuse when it can't be sure~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (renames, both rounds)
+
+It only sees bytecode calls from main classes to the exact class, so it deletes code that is still used:
+calls from inside the same class, through an interface or superclass, inline functions, test-only use, other
+modules; and it deletes the first function with the name even if it is an override. The usages it finds are never
+shown. Until the type-resolution work below lands: check same-class and supertype calls, include test classes, and
+refuse (with the reason) whenever a usage can't be ruled out.
+
+**Done**: `SafeDeleteRewriter.methodRefusal` (callers from the call graph, same-class callers count, overrides in either
+direction refused), overloads refused, no compiled classes refused, test classes checked in both adapters, usages kept
+through the worker JSON. Tests: `SafeDeleteUnsureTest` on fixtures `variants/safedelete/Unsure.kt`,
+`ThroughSubclass.kt`. Left (in "Edit refactorings choose by name"): calls only visible in source (reflection, Java
+callers outside the build), other modules.
+
+
 ### ~~Call-graph and other caches: one versioned name, checked against what built them, safe writes~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (call graph core, build hooks, dead code, cross-cutting) + internal
 

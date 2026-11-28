@@ -52,7 +52,8 @@ class SafeDeleteMojo : AbstractMojo() {
 
         val sourceRoots = project.allSourceRoots()
 
-        val classDirectories = listOf(File(project.build.outputDirectory))
+        // Test classes too: deleting a method only tests use breaks the test build.
+        val classDirectories = listOf(File(project.build.outputDirectory), File(project.build.testOutputDirectory))
             .filter { it.exists() }
 
         val result = SafeDeleteRewriter.delete(

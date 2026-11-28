@@ -64,8 +64,9 @@ abstract class SafeDeleteTask @Inject constructor(
         }
 
         val sourceSets = project.extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java)
-        val mainSourceSet = sourceSets.getByName("main")
-        val classDirectories = mainSourceSet.output.classesDirs.files.filter { it.exists() }.map { it.absolutePath }
+        // Test classes too: deleting a method only tests use breaks the test build.
+        val classDirectories = listOfNotNull(sourceSets.findByName("main"), sourceSets.findByName("test"))
+            .flatMap { it.output.classesDirs.files }.filter { it.exists() }.map { it.absolutePath }
         val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("safe-delete-result.json")
 

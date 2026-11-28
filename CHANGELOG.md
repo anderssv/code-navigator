@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Fixed
+- **safe-delete refuses when it can't rule out a usage, instead of deleting.** It used to check only bytecode calls to the exact class, from main classes, so it deleted methods that were still in use. It now refuses when:
+  - another method of the same class calls it (those calls were filtered out);
+  - it's called through a subclass or a supertype, or inlined (callers now come from the call graph);
+  - it overrides a supertype's method, or a subclass overrides it;
+  - the class has several overloads with that name (it deleted whichever came first);
+  - there are no compiled classes to check against (that looked like "no usages");
+  - tests use it (test classes are now checked in Gradle and Maven).
+  The usages it finds are now shown in Gradle too; they were dropped on the way back from the worker.
 - **Results no longer depend on which task ran last.** Tasks reading different class sets (prod only, or prod and test) shared one cache file, checked only by timestamp: after find-callers or impact, dead code read a graph that included test classes, so code used only by tests looked alive, and the tasks kept overwriting each other's cache. Every cache file name now includes a short hash of the class directories (and, for the call graph, their source sets), so each class set has its own. This also stops the call graph from being rebuilt on every run when the test class directory exists but is empty.
 - **Caches are written safely.** Each write uses its own temp file and an atomic move, so two runs at once can no longer leave a half-written cache that reads as fresh (the run history too). A cache's time is set to when its scan started, so a class compiled during the scan makes it stale.
 - **Maven safe-delete could delete code that is still used.** The Maven refactoring goals that read compiled classes (move-class, move-package, move-file, safe-delete, rename-method, execute-plan) didn't compile first or check for stale classes, so on an uncompiled project safe-delete found no usages and deleted a method other code calls (reproduced in `mavenTest`). They now run `test-compile` first and refuse stale classes, like the analysis goals. In Gradle, rename-method now compiles first too (it reads compiled classes for call sites and overrides but was marked as not needing them).

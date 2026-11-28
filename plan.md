@@ -61,15 +61,6 @@ Agents and CI read exit codes and "No changes needed":
   change-signature with a bad `--defaults` prints a stack trace.
 - Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
 
-### safe-delete: refuse when it can't be sure
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (renames, both rounds)
-
-It only sees bytecode calls from main classes to the exact class, so it deletes code that is still used:
-calls from inside the same class, through an interface or superclass, inline functions, test-only use, other
-modules; and it deletes the first function with the name even if it is an override. The usages it finds are never
-shown. Until the type-resolution work below lands: check same-class and supertype calls, include test classes, and
-refuse (with the reason) whenever a usage can't be ruled out.
-
 ### Help and docs that tell agents false things
 **Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (help flow, cross-cutting, both rounds)
 
