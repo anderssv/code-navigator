@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "no.f12"
-version = "0.2.1"
+version = "0.2.2-SNAPSHOT"
 
 gradlePlugin {
     website.set("https://github.com/anderssv/code-navigator")
