@@ -1,0 +1,99 @@
+package no.f12.codenavigator.navigation.impact
+
+import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
+import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
+import no.f12.codenavigator.navigation.types.AnnotationName
+import no.f12.codenavigator.navigation.types.ClassName
+import no.f12.codenavigator.navigation.types.SourceSet
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ChangeImpactAnalyzerTest {
+
+    private fun m(cls: String, name: String) = MethodRef(ClassName("a.$cls"), name)
+
+    private val target = m("Person", "actionsOn")
+    private val section = m("web.Page", "section")
+    private val route = m("web.Routes", "get")
+    private val job = m("jobs.Nightly", "run")
+    private val test = m("PersonTest", "works")
+    private val viaPort = m("Service", "handle")
+    private val port = m("PersonPort", "actionsOn")
+
+    private val graph = CallGraph(
+        mapOf(
+            section to setOf(target),
+            route to setOf(section),
+            job to setOf(target),
+            test to setOf(target),
+            viaPort to setOf(port),
+        ),
+        sourceSets = mapOf(ClassName("a.PersonTest") to SourceSet.TEST),
+        sourceFiles = mapOf(ClassName("a.web.Page") to "Page.kt"),
+    )
+
+    private fun analyze(maxDepth: Int = 5, annotations: Map<MethodRef, Set<AnnotationName>> = emptyMap()) = ChangeImpactAnalyzer.analyze(
+        graph, seeds = setOf(target), maxDepth = maxDepth,
+        classToInterfaces = mapOf(ClassName("a.Person") to setOf(ClassName("a.PersonPort"))),
+        methodAnnotations = annotations,
+    )
+
+    @Test
+    fun `every caller up the chain is impacted, with its distance from the change`() {
+        val impact = analyze()
+
+        assertEquals(mapOf(section to 1, route to 2, job to 1, test to 1, viaPort to 1), impact.impacted.associate { it.method to it.distance })
+    }
+
+    @Test
+    fun `callers through an interface the class implements are impacted too`() {
+        assertTrue(analyze().impacted.any { it.method == viaPort })
+    }
+
+    @Test
+    fun `prod methods nothing calls are the entry points the change reaches, tests are listed apart`() {
+        val impact = analyze()
+
+        assertEquals(setOf(route, job, viaPort), impact.entryPoints.map { it.method }.toSet())
+        assertEquals(setOf(ClassName("a.PersonTest")), impact.testClasses)
+    }
+
+    @Test
+    fun `a framework-annotated method is an entry point even when something calls it`() {
+        val impact = analyze(annotations = mapOf(section to setOf(AnnotationName("org.springframework.web.bind.annotation.GetMapping"))))
+
+        assertTrue(impact.entryPoints.any { it.method == section })
+    }
+
+    @Test
+    fun `the depth limit is reported, and a cut method is not taken for an entry point`() {
+        val impact = analyze(maxDepth = 1)
+
+        assertFalse(impact.impacted.any { it.method == route })
+        assertEquals(1, impact.cutAtDepth)
+        assertFalse(impact.entryPoints.any { it.method == section })
+    }
+
+    @Test
+    fun `methods of the changed class itself are not reported as impacted`() {
+        val inner = m("Person", "helper")
+        val g = CallGraph(mapOf(inner to setOf(target), section to setOf(inner)))
+
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target, inner), maxDepth = 5)
+
+        assertEquals(listOf(section), impact.impacted.map { it.method })
+    }
+
+    @Test
+    fun `a class that only holds the type is listed once, and its constructor and accessors are not entry points`() {
+        val g = CallGraph(emptyMap())
+        val holder = listOf(m("Holder", "<field>"), m("Holder", "<init>"), m("Holder", "getPerson"))
+
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target), maxDepth = 5, directUsers = holder.toSet())
+
+        assertEquals(listOf(m("Holder", "<init>"), m("Holder", "getPerson")), impact.impacted.map { it.method })
+        assertTrue(impact.entryPoints.isEmpty(), "${impact.entryPoints}")
+    }
+}

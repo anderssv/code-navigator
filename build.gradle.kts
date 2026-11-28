@@ -60,6 +60,7 @@ tasks.test {
     // Tests tagged "maven" run real mvn against test-project-maven and need network and a few minutes: see mavenTest.
     useJUnitPlatform { excludeTags("maven") }
     dependsOn(gradle.includedBuild("test-project").task(":compileKotlin"))
+    dependsOn(gradle.includedBuild("test-project").task(":compileTestKotlin"))
     finalizedBy(tasks.jacocoTestReport)
 }
 

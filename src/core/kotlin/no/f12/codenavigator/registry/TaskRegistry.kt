@@ -277,6 +277,8 @@ object TaskRegistry {
     val DSM_HTML = ParamDef("dsm-html", "<path>", "Write interactive HTML matrix to file", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val CYCLES = ParamDef("cycles", "true", "Show only cyclic dependencies with class-level edges", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.BOOLEAN, optional = true)
     val CYCLE = ParamDef("cycle", "<pkgA>,<pkgB>", "Show only the cycle between two specific packages", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
+    val IMPACT_PATTERN = ParamDef("pattern", "<Class|Class.method>", "The class or method you are changing (simple class names are fine). Or give file + line", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
+    val IMPACT_DEPTH = ParamDef("depth", "<N>", "How many levels of callers to follow", flag = false, defaultValue = "5", enhancePattern = false, type = ParamType.INT)
     val POSITION_FILE = ParamDef("file", "<path>", "Source file of the declaration (with line): find usages from a position, e.g. from a diff or stack trace, without the class name", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val POSITION_LINE = ParamDef("line", "<N>", "Line in file: the method or class declared or running there", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val OWNER_CLASS = ParamDef("owner-class", "<class>", "Class name or pattern — matches method call and field owners (camelCase-aware: MyService matches com.example.MyService)", flag = false, defaultValue = null, enhancePattern = true, type = ParamType.STRING, optional = true)
@@ -438,6 +440,20 @@ object TaskRegistry {
             UsageExample(listOf(CALL_PATTERN to "resetPassword", MAXDEPTH to "3")),
             UsageExample(listOf(CALL_PATTERN to "\".*Service\\\\.find.*\"", MAXDEPTH to "5")),
             UsageExample(listOf(CALL_PATTERN to "\"Repo\\\\.save\"", MAXDEPTH to "5", PROJECTONLY to "true")),
+        ),
+    )
+
+    val IMPACT = TaskDef(
+        goal = "impact",
+        description = "Change impact of a class or method: every method that calls or references it, through every level, with the entry points it reaches and the tests to run",
+        params = FORMAT_PARAMS + listOf(IMPACT_PATTERN, POSITION_FILE, POSITION_LINE, IMPACT_DEPTH, SCOPE),
+        requiresCompilation = true,
+        requiresTestCompilation = true,
+        category = TaskCategory.NAVIGATION,
+        examples = listOf(
+            UsageExample(listOf(IMPACT_PATTERN to "Person.actionsOn")),
+            UsageExample(listOf(IMPACT_PATTERN to "Person", IMPACT_DEPTH to "3")),
+            UsageExample(listOf(POSITION_FILE to "src/main/kotlin/com/example/Person.kt", POSITION_LINE to "35")),
         ),
     )
 
@@ -1170,6 +1186,7 @@ object TaskRegistry {
     )
 
     val ALL_TASKS: List<TaskDef> = listOf(
+        IMPACT,
         LIST_CLASSES,
         FIND_CLASS,
         FIND_SYMBOL,

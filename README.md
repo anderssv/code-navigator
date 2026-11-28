@@ -105,6 +105,7 @@ All tasks support `--format=json` / `-Dformat=json` and `--llm` / `-Dllm=true` f
 | `cnavChurn` / `cnav:churn` | Lines added/deleted per file |
 | `cnavVolatility` / `cnav:volatility` | Package-level volatility (change frequency and churn) |
 | **Hybrid and composite** | |
+| `cnavImpact` / `cnav:impact` | Change impact of a class or method: everything that calls or references it through every level, the entry points it reaches and the tests to run |
 | `cnavChangedSince` / `cnav:changed-since` | Blast radius of changes since a git ref (changed classes + their callers) |
 | `cnavBalance` / `cnav:balance` | Balanced coupling analysis: strength x distance x volatility |
 | **Source analysis** (no compilation needed) | |

@@ -210,4 +210,17 @@ class MavenGoalsIntegrationTest {
         assertTrue(run.output.contains("Ignored -Dmaxdepth") && run.output.contains("-Dpattern"), run.output)
         assertTrue(run.output.contains("rename com.example.services.AuditService.auditUser -> audit"), run.output)
     }
+
+    @Test
+    fun `impact of a method lists the route that reaches it and the test to run`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+
+        val run = mvn(pom, goal("impact"), "-Dpattern=AuditService.auditUser", "-Dformat=llm")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue(run.output.contains("Change impact of com.example.services.AuditService.auditUser:"), run.output)
+        assertTrue(run.output.contains("UserRoute") && run.output.contains("com.example.services.AuditServiceTest"), run.output)
+    }
 }

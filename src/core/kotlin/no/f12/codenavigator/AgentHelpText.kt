@@ -67,6 +67,7 @@ object AgentHelpText {
         appendLine("Start here:")
         appendLine("- Who uses type X:                 ${u("find-usages", p("type", "X"))}")
         appendLine("- Who calls method X:              ${u("find-callers", p("pattern", "X"))}")
+        appendLine("- Change impact of X (before editing it): ${u("impact", p("pattern", "X"))}")
         appendLine("- Exact lines of a declaration:    ${u("find-declaration", p("pattern", "Class.method"))}")
         appendLine("- Everything about class X:        ${u("context", p("pattern", "X"))}")
         appendLine("- Architecture health:             ${u("cycles")}, ${u("rings")}, ${u("converge")}")

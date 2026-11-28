@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **`cnavImpact` / `cnav:impact`: change impact of a class or method.** Given `pattern=Person.actionsOn`, `pattern=Person`, or `file=… line=…`, lists every method that calls it, directly or through other methods and through interfaces the class implements (up to `depth`, default 5), and for a class also every place that only holds it as a type. Starts with a summary line, then the entry points the change reaches (prod methods nothing in the project calls, and framework-invoked ones such as routes and scheduled jobs), the test classes to run, and every impacted method by package with its distance from the change. Text, LLM and JSON output. `changed-since` answers the same question from a git diff instead of a named class.
+
 ## 0.1.125
 
 ### Added

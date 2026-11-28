@@ -89,6 +89,27 @@ object TaskDocs {
             related = listOf("context", "find-declaration", "type-hierarchy"),
         ),
 
+        "impact" to TaskDoc(
+            details = listOf(
+                "Change impact of a class or method you are about to change: every method that calls it, directly or through other methods and through interfaces the class implements, up to depth levels. For a class, also every place that only holds it as a type (fields, signatures).",
+                "Lists the entry points the change reaches (prod methods nothing in the project calls, and methods a framework invokes such as routes and scheduled jobs) and the test classes that exercise it, then every impacted method grouped by package with its distance from the change.",
+                "Takes the target as {p:pattern=Person.actionsOn}, {p:pattern=Person}, or a source position: {p:file=src/main/kotlin/a/Person.kt} {p:line=35}.",
+            ),
+            whenToUse = listOf("What does changing X impact?", "Which tests should I run after changing X?", "Which routes or jobs reach X?"),
+            interpretation = listOf(
+                "The first line is a summary; read it before the rest. A large number with few entry points usually means a widely used helper.",
+                "Distance 1 calls or references the changed code directly. A method with no callers in the project is an entry point only when it is prod code; tests are listed under 'Tests to run'.",
+                "Kotlin inline functions leave no call edges, so their impact is invisible to bytecode; use grep for those.",
+            ),
+            schema = listOf(
+                """{"changed": ["a.Person.actionsOn"], "summary": "...", "cutAtDepth": 0,""",
+                """ "impacted": [{"method": "a.web.Page.section", "distance": 1, "sourceFile": "Page.kt", "line": 7, "sourceSet": "prod", "framework": null}],""",
+                """ "entryPoints": [...same shape...], "testClasses": ["a.PersonTest"]}""",
+            ),
+            caveats = listOf("Default depth is 5; the summary says when the limit cut branches off."),
+            related = listOf("find-callers", "find-usages", "call-paths", "changed-since"),
+        ),
+
         "find-callers" to TaskDoc(
             details = listOf(
                 "Full call hierarchy for a method: the complete tree of callers, recursively, through interfaces and inheritance.",
