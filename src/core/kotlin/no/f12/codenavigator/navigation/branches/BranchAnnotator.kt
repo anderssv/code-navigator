@@ -40,7 +40,7 @@ object BranchAnnotator {
     fun annotateTrees(trees: List<CallTreeNode>, functions: List<FunctionBranches>): List<CallTreeNode> {
         fun annotate(node: CallTreeNode): CallTreeNode {
             val children = node.children.map(::annotate)
-            if (children.isEmpty()) return node.copy(children = children)
+            if (children.isEmpty() || BranchPlacer.isDefaultBridge(node.method)) return node.copy(children = children)
             val function = BranchPlacer.functionFor(node.method, node.lineNumber, functions)
             val branches = function?.let { BranchPlacer.place(it, children.map { child -> child.method }) }
             return node.copy(children = children, branches = branches)

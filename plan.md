@@ -13,15 +13,6 @@ Open work, ordered by value against complexity: the top of each section first. D
 
 Fix these first: each one gives wrong answers, damages code, or misleads an agent today, and none needs a redesign.
 
-### Call graph: Kotlin edge cases still wrong
-**Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (call graph core, help)
-
-Done (unreleased after 0.2.1): recursion in a suspend lambda vs. state machines (decided by superclass), inline calls
-from the inline function's own class, `copy-<hash>` with `-`/`_`, `--branches` on `internal`/value-class names. Left:
-- Inline edges match by name: every SMAP class with a same-named function gets one (needs the descriptor).
-- `$default` through `DefaultImpls` (interfaces compiled in the old mode) loses the caller: the bridge is in another
-  class.
-- `--branches` repeats the real function's branches on `$default` bridges and shows `<field:INSTANCE>`.
 
 ## 2. Next: high value, high complexity
 

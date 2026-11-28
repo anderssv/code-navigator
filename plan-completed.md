@@ -1,5 +1,21 @@
 # Plan — Completed
 
+### ~~Call graph: Kotlin edge cases still wrong~~ — DONE (0.3.0 and unreleased after)
+**Value: medium** · **Complexity: medium** · DONE · Source: review 2026-11 (call graph core, help)
+
+Done (unreleased after 0.2.1): recursion in a suspend lambda vs. state machines (decided by superclass), inline calls
+from the inline function's own class, `copy-<hash>` with `-`/`_`, `--branches` on `internal`/value-class names. Left:
+- Inline edges match by name: every SMAP class with a same-named function gets one (needs the descriptor).
+- `$default` through `DefaultImpls` (interfaces compiled in the old mode) loses the caller: the bridge is in another
+  class.
+- `--branches` repeats the real function's branches on `$default` bridges and shows `<field:INSTANCE>`.
+
+**Done after 0.3.0**: `DefaultImpls` `$default` bridges followed (`DefaultImplsCallersTest`); inline edges by SMAP line
+(`Smap`, `InlineByLineTest`), with the old every-class fallback when the line can't be mapped; `--branches` skips
+`$default` bridges and object `INSTANCE` reads. New test helper `KotlinSnippet` compiles snippets with chosen compiler
+options.
+
+
 ### ~~Moves: lost edits, wrong files, imports, atomicity~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
 

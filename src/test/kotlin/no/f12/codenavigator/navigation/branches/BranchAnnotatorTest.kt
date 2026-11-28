@@ -118,4 +118,19 @@ class BranchAnnotatorTest {
         assertEquals(listOf(emptyList()), withSource.reaching.single().paths.single()[1].conditions)
         assertNull(withoutSource.reaching.single().paths.single()[1].conditions)
     }
+
+    @Test
+    fun `a default-argument bridge gets no branches of its own, and object access is not a call`() {
+        val trees = tree(m("Scheduler", "run"), depth = 3)
+        val annotated = BranchAnnotator.annotateTrees(trees, functionsFor(BranchAnnotator.sourceFileNames(trees)))
+
+        fun all(n: CallTreeNode): List<CallTreeNode> = listOf(n) + n.children.flatMap(::all)
+        val nodes = all(annotated.single())
+        val withBranches = nodes.filter { it.branches != null }.map { it.method.methodName }
+
+        assertEquals(listOf("plan"), withBranches.filter { it.startsWith("plan") }, "${nodes.map { it.method.methodName to (it.branches != null) }}")
+        val plan = nodes.first { it.method.methodName == "plan" }.branches!!
+        assertEquals(emptyList(), plan.unplaced, "${plan.unplaced}")
+        assertTrue(BranchFormatter.renderText(plan, "", outline).lines().none { "INSTANCE" in it }, BranchFormatter.renderText(plan, "", outline))
+    }
 }

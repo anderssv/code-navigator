@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+- **Calls that leave out default arguments of an interface method compiled the pre-Kotlin-2.2 way** (`DefaultImpls`, the default before 2.2) had no caller: the call was attributed to the `DefaultImpls` bridge.
+- **Inlined calls are attributed to the class the inlined code came from**, read from the class file's SMAP line mapping. Before, every inlined class with a function of the same name got the caller (`Alpha.wrap` inlined gave `Beta.wrap` a caller too).
+- **`--branches` no longer repeats a function's branches on its `$default` bridge, and no longer lists `<field:INSTANCE>`** (the read of an object before calling it) as a call.
+
 ## 0.3.0
 
 ### Changed (may affect scripts and agents)

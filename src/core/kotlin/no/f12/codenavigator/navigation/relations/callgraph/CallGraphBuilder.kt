@@ -257,6 +257,7 @@ internal object AnonymousBodies {
     private const val ACCESSOR_PREFIX = "access$"
     private const val CONTINUATION_IMPL = "kotlin.coroutines.jvm.internal.ContinuationImpl"
     private const val DEFAULT_BRIDGE = "\$default"
+    private const val DEFAULT_IMPLS = "\$DefaultImpls"
     private val PLUMBING = setOf("<init>", "create", "invoke", INVOKE_SUSPEND)
     private const val D = "\\$"
     private val TRAILING_INDEX = Regex(D + "\\d+" + "\$")
@@ -335,13 +336,22 @@ internal object AnonymousBodies {
                 edges[accessor].orEmpty().filter { it.className == accessor.className && !it.methodName.startsWith(ACCESSOR_PREFIX) }
             } + callees.filter { it.methodName.endsWith(DEFAULT_BRIDGE) }.flatMap { bridge ->
                 val function = bridge.methodName.removeSuffix(DEFAULT_BRIDGE)
-                edges[bridge].orEmpty().filter { it.className == bridge.className && it.methodName == function }
+                edges[bridge].orEmpty().filter { it.className in bridgeOwners(bridge.className) && it.methodName == function }
             }
             if (members.isEmpty() || callees.containsAll(members)) continue
             if (result == null) result = edges.toMutableMap()
             result[caller] = callees + members
         }
         return result ?: edges
+    }
+
+    /**
+     * The class a `$default` bridge calls into: its own, or for an interface compiled with `-jvm-default=disable` (the
+     * default before Kotlin 2.2) the interface its `DefaultImpls` belongs to.
+     */
+    private fun bridgeOwners(bridgeClass: ClassName): Set<ClassName> {
+        val name = bridgeClass.toString()
+        return if (name.endsWith(DEFAULT_IMPLS)) setOf(bridgeClass, ClassName(name.removeSuffix(DEFAULT_IMPLS))) else setOf(bridgeClass)
     }
 
     private fun bodyCandidates(cls: ClassName, declared: Map<ClassName, Set<String>>): List<MethodRef> =
@@ -441,6 +451,7 @@ object CallGraphBuilder {
         val reader = createClassReader(classFile)
         var ownerClassName = ClassName("")
         var inlinedFrom: List<ClassName> = emptyList()
+        var smap: Smap? = null
         val discoveredClasses = mutableListOf<ClassName>()
 
         reader.accept(
@@ -462,7 +473,10 @@ object CallGraphBuilder {
                     if (source != null) {
                         sourceFiles[ownerClassName] = source
                     }
-                    if (debug != null) inlinedFrom = smapClasses(debug)
+                    if (debug != null) {
+                        inlinedFrom = smapClasses(debug)
+                        smap = Smap.parse(debug)
+                    }
                 }
 
                 override fun visitMethod(
@@ -477,6 +491,18 @@ object CallGraphBuilder {
 
                     return object : MethodVisitor(Opcodes.ASM9) {
                         private var firstLineNumber: Int? = null
+                        private val labelOrder = mutableListOf<org.objectweb.asm.Label>()
+                        private val lineAt = mutableMapOf<org.objectweb.asm.Label, Int>()
+
+                        override fun visitLabel(label: org.objectweb.asm.Label) {
+                            labelOrder += label
+                        }
+
+                        /** The first line at or after [label]: where an inlined body starts. */
+                        private fun lineFrom(label: org.objectweb.asm.Label?): Int? {
+                            val from = labelOrder.indexOf(label).takeIf { it >= 0 } ?: return null
+                            return labelOrder.subList(from, labelOrder.size).firstNotNullOfOrNull { lineAt[it] }
+                        }
 
                         override fun visitAnnotation(descriptor: String, visible: Boolean): org.objectweb.asm.AnnotationVisitor? {
                             if (isTestAnnotation(descriptor)) {
@@ -495,10 +521,14 @@ object CallGraphBuilder {
                         ) {
                             if (!name.startsWith(INLINE_MARKER)) return
                             val inlined = name.removePrefix(INLINE_MARKER)
-                            inlinedFrom.forEach { inlineCalls += caller to MethodRef(it, inlined) }
+                            // The marker's first line, mapped through the SMAP, names the class the body came from;
+                            // without that, every inlined class with a function of that name gets the edge.
+                            val from = lineFrom(start)?.let { smap?.classAt(it) }
+                            (from?.let(::listOf) ?: inlinedFrom).forEach { inlineCalls += caller to MethodRef(it, inlined) }
                         }
 
                         override fun visitLineNumber(line: Int, start: org.objectweb.asm.Label) {
+                            lineAt.putIfAbsent(start, line)
                             if (firstLineNumber == null) {
                                 firstLineNumber = line
                             }
@@ -592,4 +622,47 @@ object CallGraphBuilder {
 
     private fun isTestAnnotation(descriptor: String): Boolean =
         descriptor in TEST_ANNOTATION_DESCRIPTORS
+}
+
+/**
+ * The first stratum of a Kotlin SMAP: which source class each output line of a class file comes from. Inlined code is
+ * given output lines past the end of the file, each range pointing at the file (class) it was copied from.
+ */
+internal class Smap private constructor(private val ranges: List<Triple<Int, Int, ClassName>>) {
+
+    fun classAt(outputLine: Int): ClassName? = ranges.firstOrNull { (from, to, _) -> outputLine in from..to }?.third
+
+    companion object {
+        private val LINE = Regex("""^(\d+)(?:#(\d+))?(?:,(\d+))?:(\d+)(?:,(\d+))?$""")
+
+        fun parse(smap: String): Smap? {
+            val lines = smap.lines()
+            val f = lines.indexOf("*F").takeIf { it >= 0 } ?: return null
+            val files = mutableMapOf<Int, ClassName>()
+            var i = f + 1
+            while (i < lines.size && !lines[i].startsWith("*")) {
+                val header = lines[i]
+                if (header.startsWith("+ ") && i + 1 < lines.size) {
+                    header.removePrefix("+ ").substringBefore(' ').toIntOrNull()?.let { files[it] = ClassName.fromInternal(lines[i + 1]) }
+                    i += 2
+                } else i++
+            }
+            if (i >= lines.size || lines[i] != "*L") return null
+            val ranges = mutableListOf<Triple<Int, Int, ClassName>>()
+            var file = 1
+            i++
+            while (i < lines.size && !lines[i].startsWith("*")) {
+                val m = LINE.matchEntire(lines[i].trim())
+                i++
+                if (m == null) continue
+                m.groupValues[2].toIntOrNull()?.let { file = it }
+                val count = m.groupValues[3].toIntOrNull() ?: 1
+                val increment = m.groupValues[5].toIntOrNull() ?: 1
+                val out = m.groupValues[4].toInt()
+                val cls = files[file] ?: continue
+                ranges += Triple(out, out + count * increment - 1, cls)
+            }
+            return Smap(ranges)
+        }
+    }
 }

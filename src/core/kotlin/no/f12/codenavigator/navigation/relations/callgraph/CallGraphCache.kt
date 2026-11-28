@@ -12,9 +12,9 @@ object CallGraphCache : FileCache<CallGraph>() {
     /**
      * In every cache file name: freshness is only checked by timestamp, so a cache written by an older version (fewer
      * edges, another format) would be read as fresh. Bump on any change to what the graph holds or how it is written.
-     * v3: supertypes, owners resolved to the declaring class, ';' between method names. v4: inline calls from the inline function's own class.
+     * v3: supertypes, owners resolved to the declaring class, ';' between method names. v4: inline calls from the inline function's own class. v5: inline calls by SMAP line, DefaultImpls bridges.
      */
-    private const val VERSION = "v4"
+    private const val VERSION = "v5"
     const val FILE_NAME = "call-graph-$VERSION.cache"
     const val TEST_FILE_NAME = "test-call-graph-$VERSION.cache"
 

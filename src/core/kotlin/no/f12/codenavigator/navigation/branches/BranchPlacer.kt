@@ -27,8 +27,14 @@ object BranchPlacer {
 
     private val LAMBDA_SUFFIX = Regex("\\\$lambda\\\$\\d+\$")
     private const val DEFAULT_SUFFIX = "\$default"
+    private const val FIELD_PREFIX = "<field:"
 
-    fun place(function: FunctionBranches, callees: Collection<MethodRef>): PlacedBody {
+    /** A `name$default` bridge only fills in default arguments and calls `name`: the branches are that function's. */
+    fun isDefaultBridge(method: MethodRef): Boolean = method.methodName.endsWith(DEFAULT_SUFFIX)
+
+    fun place(function: FunctionBranches, allCallees: Collection<MethodRef>): PlacedBody {
+        // Reading an object's INSTANCE field is how a call on the object starts, not a call of its own.
+        val callees = allCallees.filterNot { it.methodName.startsWith(FIELD_PREFIX) }
         val placed = mutableSetOf<MethodRef>()
         val items = placeItems(function.body, callees, placed)
         val (lambdas, unplaced) = callees.filter { it !in placed }.distinct().sortedBy { it.qualifiedName }
