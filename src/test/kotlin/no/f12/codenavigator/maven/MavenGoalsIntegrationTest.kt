@@ -235,4 +235,29 @@ class MavenGoalsIntegrationTest {
         assertTrue(service.readText().contains("fun auditUser"), "deleted a method UserRoute calls:\n${run.output}")
         assertTrue(File(project, "target/classes").exists(), "did not compile first:\n${run.output}")
     }
+
+    @Test
+    fun `failures exit non-zero - a bad parameter, a refused safe-delete, a move onto an existing file`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+
+        val badParam = mvn(pom, goal("move-class"), "-Dfrom=com.example.services.AuditService")
+        val refused = mvn(pom, goal("safe-delete"), "-Dpattern=com.example.services.AuditService.auditUser")
+        val collision = mvn(
+            pom, goal("move-file"),
+            "-Dfrom-file=src/main/kotlin/com/example/services/AuditService.kt", "-Dto-package=com.example.domain",
+            "-Dpreview",
+        ).also { File(project, "src/main/kotlin/com/example/domain/AuditService.kt").writeText("package com.example.domain\n") }
+        val collisionRun = mvn(
+            pom, goal("move-file"),
+            "-Dfrom-file=src/main/kotlin/com/example/services/AuditService.kt", "-Dto-package=com.example.domain",
+        )
+
+        assertTrue(badParam.exitCode != 0, "bad parameter succeeded:\n${badParam.output}")
+        assertTrue(refused.exitCode != 0 && refused.output.contains("Cannot delete"), "refusal succeeded:\n${refused.output}")
+        assertEquals(0, collision.exitCode, collision.output)
+        assertTrue(collisionRun.exitCode != 0, "move onto an existing file succeeded:\n${collisionRun.output}")
+        assertFalse(collisionRun.output.contains("No changes needed"), collisionRun.output)
+    }
 }

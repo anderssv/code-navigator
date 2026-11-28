@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.refactor.MoveClassFormatter
@@ -46,7 +47,7 @@ class MoveFileMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "move-file failed: ${e.message}",
                 TaskRegistry.MOVE_FILE_TASK.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val sourceRoots = project.allSourceRoots()
@@ -67,7 +68,12 @@ class MoveFileMojo : AbstractMojo() {
             ).let { r -> r.copy(warnings = r.warnings.map { no.f12.codenavigator.registry.DocTemplate.render(it, BuildTool.MAVEN) }) }
         } catch (e: Exception) {
             println(OutputWrapper.emptyResult(config.format, "move-file failed: ${e.message ?: "unknown error"}", noResultsHints(config)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
+        }
+
+        if (result.error != null) {
+            println(OutputWrapper.formatAndWrap(config.format) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.MAVEN) })
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         if (result.changes.isEmpty()) {

@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.dsm.PlanMutator
@@ -44,7 +45,7 @@ open class ExecutePlanMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "execute-plan failed: ${e.message}",
                 TaskRegistry.EXECUTE_PLAN_TASK.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val planPath = File(config.planFile)
@@ -97,6 +98,7 @@ open class ExecutePlanMojo : AbstractMojo() {
         println(OutputWrapper.formatAndWrap(config.format) { format ->
             no.f12.codenavigator.registry.DocTemplate.render(ExecutePlanFormatter.format(planResult, format), no.f12.codenavigator.registry.BuildTool.MAVEN)
         })
+        if (planResult.allErrors.isNotEmpty()) throw MojoFailureException("code-navigator: ${planResult.allErrors.size} plan step(s) failed; see the output above.")
     }
 
     private fun resolveClassNames(steps: List<PlanStep>, classesRoots: List<File>): List<PlanStep> {

@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.refactor.BatchMoveRequest
@@ -46,7 +47,7 @@ open class MovePackageMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "move-package failed: ${e.message}",
                 TaskRegistry.MOVE_PACKAGE_TASK.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val classesRoots = listOfNotNull(

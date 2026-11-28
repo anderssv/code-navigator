@@ -89,7 +89,7 @@ abstract class SafeDeleteTask @Inject constructor(
 
         if (!result.deleted && result.changes.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, result.reason ?: "Cannot delete.", noResultsHints(config)))
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->

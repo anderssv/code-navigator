@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.refactor.MoveClassConfig
@@ -64,7 +65,7 @@ open class MoveClassMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "move-class failed: ${e.message}",
                 TaskRegistry.MOVE_CLASS_TASK.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val result = MoveClassRewriter.move(
@@ -78,7 +79,7 @@ open class MoveClassMojo : AbstractMojo() {
 
         if (result.error != null) {
             println(OutputWrapper.formatAndWrap(config.format) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.MAVEN) })
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         if (result.changes.isEmpty()) {
@@ -111,7 +112,7 @@ open class MoveClassMojo : AbstractMojo() {
         ).let { r -> r.copy(warnings = r.warnings.map { no.f12.codenavigator.registry.DocTemplate.render(it, BuildTool.MAVEN) }) }
         if (result.error != null) {
             println(OutputWrapper.formatAndWrap(format?.let { OutputFormat.from(it) } ?: OutputFormat.TEXT) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.MAVEN) })
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
         if (result.changes.isEmpty()) {
             println(OutputWrapper.emptyResult(format?.let { OutputFormat.from(it) } ?: OutputFormat.TEXT, "No changes needed.", noResultsHints()))

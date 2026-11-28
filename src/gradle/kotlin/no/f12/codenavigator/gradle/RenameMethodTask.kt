@@ -109,7 +109,7 @@ abstract class RenameMethodTask @Inject constructor(
         if (result.changes.isEmpty()) {
             val diagnosis = RenameMethodRewriter.diagnoseNoChanges(classesRoots, config.className, config.methodName)
             logger.quiet(OutputWrapper.emptyResult(config.format, diagnosis.message, diagnosis.hints))
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->

@@ -48,19 +48,6 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
 - Fix: one small JSON library (kotlinx.serialization or Jackson) for all of it. Merges old "Replace regex JSON
   parsing with Jackson".
 
-### Failures that report success
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (moves, renames, adapters, cross-cutting, dead code)
-
-Agents and CI read exit codes and "No changes needed":
-- Maven refactoring goals print bad-parameter errors and exit 0 (Gradle fails); refactoring errors, a refused
-  safe-delete, execute-plan step errors, a missing `--baseline` file and changed-since without `ref` exit 0 in both.
-- move-file prints "No changes needed." when the move failed (missing file, existing target, wrong-file refusal):
-  `MoveFileTask.kt:98`, `MoveFileMojo.kt:69`.
-- Maven call-tree goals replace the real error with a fixed usage line; execute-plan reports an internal error
-  instead of a Maven failure; test-coupling without `--ports` throws a raw `IllegalStateException`;
-  change-signature with a bad `--defaults` prints a stack trace.
-- Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
-
 ### Call graph: Kotlin edge cases still wrong
 **Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (call graph core, help)
 

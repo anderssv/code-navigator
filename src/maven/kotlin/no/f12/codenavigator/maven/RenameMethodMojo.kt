@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.refactor.RenameMethodConfig
@@ -49,7 +50,7 @@ class RenameMethodMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "rename-method failed: ${e.message}",
                 TaskRegistry.RENAME_METHOD_TASK.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val sourceRoots = project.allSourceRoots()
@@ -71,7 +72,7 @@ class RenameMethodMojo : AbstractMojo() {
         if (result.changes.isEmpty()) {
             val diagnosis = RenameMethodRewriter.diagnoseNoChanges(classesRoots, config.className, config.methodName)
             println(OutputWrapper.emptyResult(config.format, diagnosis.message, diagnosis.hints))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         println(OutputWrapper.formatAndWrap(config.format) { format ->

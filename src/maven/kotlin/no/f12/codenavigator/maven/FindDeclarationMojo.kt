@@ -1,6 +1,7 @@
 package no.f12.codenavigator.maven
 
 import no.f12.codenavigator.config.OutputFormat
+import org.apache.maven.plugin.MojoFailureException
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.navigation.declaration.DeclarationFilter
 import no.f12.codenavigator.navigation.declaration.DeclarationFormatter
@@ -39,7 +40,7 @@ class FindDeclarationMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "find-declaration failed: ${e.message}",
                 TaskRegistry.FIND_DECLARATION.renderExamples(BuildTool.MAVEN)))
-            return
+            throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
         val sourceRoots = (

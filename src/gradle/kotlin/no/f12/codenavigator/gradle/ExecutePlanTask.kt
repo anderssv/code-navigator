@@ -110,6 +110,7 @@ abstract class ExecutePlanTask @Inject constructor(
         logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->
             no.f12.codenavigator.registry.DocTemplate.render(ExecutePlanFormatter.format(planResult, format), no.f12.codenavigator.registry.BuildTool.GRADLE)
         })
+        if (planResult.allErrors.isNotEmpty()) throw GradleException("code-navigator: ${planResult.allErrors.size} plan step(s) failed; see the output above.")
     }
 
     private fun resolveClassNames(steps: List<PlanStep>, classesRoots: List<java.io.File>): List<PlanStep> {

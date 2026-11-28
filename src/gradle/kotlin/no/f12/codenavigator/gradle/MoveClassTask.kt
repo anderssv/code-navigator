@@ -100,7 +100,7 @@ abstract class MoveClassTask @Inject constructor(
 
         if (result.error != null) {
             logger.quiet(OutputWrapper.formatAndWrap(config.format) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.GRADLE) })
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         if (result.changes.isEmpty()) {
@@ -152,7 +152,7 @@ abstract class MoveClassTask @Inject constructor(
 
         if (result.error != null) {
             logger.quiet(OutputWrapper.formatAndWrap(config.format) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.GRADLE) })
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         if (result.changes.isEmpty()) {

@@ -1,5 +1,23 @@
 # Plan — Completed
 
+### ~~Failures that report success~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (moves, renames, adapters, cross-cutting, dead code)
+
+Agents and CI read exit codes and "No changes needed":
+- Maven refactoring goals print bad-parameter errors and exit 0 (Gradle fails); refactoring errors, a refused
+  safe-delete, execute-plan step errors, a missing `--baseline` file and changed-since without `ref` exit 0 in both.
+- move-file prints "No changes needed." when the move failed (missing file, existing target, wrong-file refusal):
+  `MoveFileTask.kt:98`, `MoveFileMojo.kt:69`.
+- Maven call-tree goals replace the real error with a fixed usage line; execute-plan reports an internal error
+  instead of a Maven failure; test-coupling without `--ports` throws a raw `IllegalStateException`;
+  change-signature with a bad `--defaults` prints a stack trace.
+- Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
+
+**Done**: adapters print the result and then throw (`GradleException`/`MojoFailureException`) on refusals and errors;
+move-file shows the rewriter's error. Test: `MavenGoalsIntegrationTest` "failures exit non-zero". Left: no Gradle TestKit
+test of exit codes.
+
+
 ### ~~Help and docs that tell agents false things~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (help flow, cross-cutting, both rounds)
 

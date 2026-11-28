@@ -85,15 +85,20 @@ abstract class MoveFileTask @Inject constructor(
             workQueue.await()
         } catch (e: Exception) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "move-file failed: ${e.message ?: "unknown error"}", noResultsHints(config)))
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         if (!resultFileLocation.exists()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "move-file failed: no result produced.", noResultsHints(config)))
-            return
+            throw GradleException("code-navigator: the task failed; see the output above.")
         }
 
         val result = MoveClassResult.fromJson(resultFileLocation.readText()).let { r -> r.copy(warnings = r.warnings.map { no.f12.codenavigator.registry.DocTemplate.render(it, BuildTool.GRADLE) }) }
+
+        if (result.error != null) {
+            logger.quiet(OutputWrapper.formatAndWrap(config.format) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.GRADLE) })
+            throw GradleException("code-navigator: the task failed; see the output above.")
+        }
 
         if (result.changes.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No changes needed.", noResultsHints(config)))

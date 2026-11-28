@@ -100,6 +100,7 @@ abstract class ChangeSignatureTask @Inject constructor(
 
         if (result.changes.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, result.reason ?: "No changes needed.", noResultsHints(config)))
+            if (result.reason != null) throw GradleException("code-navigator: the task failed; see the output above.")
             return
         }
 
