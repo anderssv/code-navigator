@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+### Added
+- **`impact` for several changes at once:** `pattern=A.m,B.n,Person` (comma-separated), or `changed-since=<git-ref>` for everything changed since a ref, committed or not (diff from the merge base to the working tree). Changed lines are mapped to the methods they are in, so a review gets one combined answer: all entry points reached and all tests to run, with the changed methods listed.
+- **Ktor routes in `impact`.** Routes are rebuilt from the compiled routing calls (shared in `navigation/ktor`): reached endpoints are listed as verb and full path with the guards around them, e.g. `POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)`, and tests that call those paths over HTTP (`testApplication`) are added to the tests to run.
+
+### Added
+- **`impact` for several changes at once:** `pattern=A.m,B.n,Person` (comma-separated), or `changed-since=<git-ref>` for everything changed since a ref, committed or not (diff from the merge base to the working tree). Changed lines are mapped to the methods they are in, so a review gets one combined answer: all entry points reached and all tests to run, with the changed methods listed.
+
 ### Changed
-- **`impact` shows one line per method as written.** Lambda, object-expression and coroutine bodies (`Routes$register$1$1.invokeSuspend`, `method$lambda$0`) collapse into the function they are written in, at the line of the call inside them, and moving out of such a body no longer counts as a call level. The mapping is shared (`CallGraph.sourceMethodOf`) for other tasks to use.
+- **`impact` shows one line per method as written** (tests too: a test's lambda counts as its test class). Lambda, object-expression and coroutine bodies (`Routes$register$1$1.invokeSuspend`, `method$lambda$0`) collapse into the function they are written in, at the line of the call inside them, and moving out of such a body no longer counts as a call level. The mapping is shared (`CallGraph.sourceMethodOf`) for other tasks to use.
 - **`impact` no longer repeats the entry-point rules on every run.** A one-line pointer instead; `verbose` lists every annotation checked for.
 
 ### Fixed
+- **`impact` no longer loses an entry point because a test calls it** (`testApplication { module() }`).
 - **Calls inside lambdas and coroutines were lost, and coroutine state machines showed up as callers and entry points.** Fixed once, in the call graph every task uses (find-callers, find-callees, call-paths, impact, dead, context, test-coupling):
   - A coroutine continuation (`Svc$submit$1.invokeSuspend`) calling its own suspend function back is no longer a caller of it, so it no longer appears as a caller or as an entry point "nothing in the project calls".
   - A lambda compiled as a class and reached through its `INSTANCE` field (non-capturing lambdas with Kotlin 1.x, `-Xlambdas=class` or `@JvmSerializableLambda`) is linked to the method that uses it, like a constructed one.

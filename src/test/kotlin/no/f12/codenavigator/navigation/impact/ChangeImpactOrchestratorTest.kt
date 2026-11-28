@@ -70,4 +70,45 @@ class ChangeImpactOrchestratorTest {
 
         assertTrue(output.impact!!.impacted.any { it.method.qualifiedName == "com.example.variants.inlinecallers.AdminRoutes.handleEdit" }, "${output.impact.impacted}")
     }
+
+    @Test
+    fun `several patterns give one combined impact`() {
+        val output = run("pattern" to "Person.actionsOn,Person.greet")
+
+        assertEquals(setOf("$pkg.Person.actionsOn", "$pkg.Person.greet"), output.impact!!.changed.map { it.qualifiedName }.toSet())
+        assertTrue(output.impact.impacted.any { it.method.qualifiedName == "$pkg.PersonRoutes.get" })
+    }
+
+    @Test
+    fun `changed-since takes the changed methods from the git diff, uncommitted changes included`() {
+        val repo = File(cache, "repo").apply { mkdirs() }
+        val rel = "src/main/kotlin/com/example/variants/position/Person.kt"
+        val file = File(repo, rel).apply { parentFile.mkdirs() }
+        File("test-project/$rel").copyTo(file)
+        fun git(vararg args: String) = check(ProcessBuilder(listOf("git", "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null") + args).directory(repo).start().waitFor() == 0) { args.toList() }
+        git("init", "-q", "-b", "main"); git("add", "."); git("commit", "-qm", "base")
+        file.writeText(file.readLines().mapIndexed { i, l -> if (i == 5) "$l // changed" else l }.joinToString("\n") + "\n")
+
+        val output = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("changed-since" to "main")), dirs, cache, repo)
+
+        assertEquals(setOf("$pkg.Person.actionsOn"), output.impact!!.changed.map { it.qualifiedName }.toSet())
+        assertTrue(output.impact.entryPoints.any { it.method.qualifiedName == "$pkg.PersonRoutes.get" })
+    }
+
+    @Test
+    fun `the change impact names the Ktor endpoints it reaches, their guards, and the tests that call them over HTTP`() {
+        val output = run("pattern" to "IdProofService.submit", "format" to "llm")
+        val impact = output.impact!!
+
+        assertEquals(
+            listOf("POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)"),
+            impact.endpoints.map { it.toString() },
+        )
+        assertEquals(setOf("com.example.variants.ktorroutes.IdProofRoutesTest"), impact.testClasses.map { it.toString() }.toSet())
+        assertTrue(impact.impacted.none { it.method.className.toString().contains('$') }, "compiler-made bodies collapse: ${impact.impacted}")
+        assertEquals(listOf("com.example.variants.ktorroutes.IdProofRoutesKt.module"), impact.entryPoints.map { it.method.qualifiedName }, "a test calling it doesn't stop it being an entry point")
+        val text = ChangeImpactFormatter.format(impact, OutputFormat.LLM)
+        assertTrue(text.contains("Endpoints:\n  POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)"), text)
+        assertTrue(text.lines().first().contains("1 endpoint"), text.lines().first())
+    }
 }

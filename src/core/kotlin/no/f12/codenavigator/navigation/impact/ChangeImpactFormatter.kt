@@ -16,7 +16,7 @@ object ChangeImpactFormatter {
         return when {
             changed.size == 1 -> changed.single().qualifiedName
             classes.size == 1 -> classes.single().toString()
-            else -> classes.joinToString(", ")
+            else -> "${plural(changed.size, "changed method")} in ${plural(classes.size, "class", "classes")}"
         }
     }
 
@@ -26,7 +26,9 @@ object ChangeImpactFormatter {
         val levels = impact.impacted.maxOfOrNull { it.distance } ?: 0
         return buildString {
             append("Change impact of ${impact.changedText()}: ${plural(impact.impacted.size, "impacted method")} in ${plural(files.size, "file")} ")
-            append("(prod ${files.size - test}, test $test), ${plural(impact.entryPoints.size, "entry point")}, ")
+            append("(prod ${files.size - test}, test $test), ")
+            if (impact.endpoints.isNotEmpty()) append("${plural(impact.endpoints.size, "endpoint")}, ")
+            append("${plural(impact.entryPoints.size, "entry point")}, ")
             append("${plural(impact.testClasses.size, "test class", "test classes")}, ${plural(levels, "level")} deep")
             if (impact.cutAtDepth > 0) append("; ${plural(impact.cutAtDepth, "branch", "branches")} cut at the depth limit, raise depth to see further")
         }
@@ -58,6 +60,16 @@ object ChangeImpactFormatter {
             appendLine()
             appendRules(verbose)
             return@buildString
+        }
+        if (impact.changed.map { it.className }.distinct().size > 1) {
+            appendLine()
+            appendLine("Changed:")
+            impact.changed.map { it.qualifiedName }.sorted().forEach { appendLine("  $it") }
+        }
+        if (impact.endpoints.isNotEmpty()) {
+            appendLine()
+            appendLine("Endpoints:")
+            impact.endpoints.forEach { appendLine("  $it") }
         }
         if (impact.entryPoints.isNotEmpty()) {
             appendLine()
@@ -93,6 +105,9 @@ object ChangeImpactFormatter {
         "summary" to summaryLine(impact),
         "impacted" to JsonRaw(jsonArray(impact.impacted) { it.toJson() }),
         "entryPoints" to JsonRaw(jsonArray(impact.entryPoints) { it.toJson() }),
+        "endpoints" to JsonRaw(jsonArray(impact.endpoints) { e ->
+            jsonObject("verb" to e.verb, "path" to e.path, "guards" to JsonRaw(jsonStringArray(e.guards)))
+        }),
         "testClasses" to JsonRaw(jsonStringArray(impact.testClasses.map { it.toString() })),
         "cutAtDepth" to impact.cutAtDepth,
         "entryPointRules" to if (verbose) JsonRaw(jsonStringArray(EntryPointAnnotations.RULES)) else null,

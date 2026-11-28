@@ -278,6 +278,7 @@ object TaskRegistry {
     val CYCLES = ParamDef("cycles", "true", "Show only cyclic dependencies with class-level edges", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.BOOLEAN, optional = true)
     val CYCLE = ParamDef("cycle", "<pkgA>,<pkgB>", "Show only the cycle between two specific packages", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val IMPACT_PATTERN = ParamDef("pattern", "<Class|Class.method>", "The class or method you are changing (simple class names are fine). Or give file + line", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
+    val IMPACT_CHANGED_SINCE = ParamDef("changed-since", "<git-ref>", "Impact of every method changed since this git ref (committed or not), e.g. main for a review", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val IMPACT_VERBOSE = ParamDef("verbose", "true", "Also list every entry-point annotation that is checked for", flag = true, defaultValue = null, enhancePattern = false, type = ParamType.FLAG)
     val IMPACT_DEPTH = ParamDef("depth", "<N>", "How many levels of callers to follow", flag = false, defaultValue = "5", enhancePattern = false, type = ParamType.INT)
     val POSITION_FILE = ParamDef("file", "<path>", "Source file of the declaration (with line): find usages from a position, e.g. from a diff or stack trace, without the class name", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
@@ -446,8 +447,8 @@ object TaskRegistry {
 
     val IMPACT = TaskDef(
         goal = "impact",
-        description = "Change impact of a class or method: every method that calls or references it, through every level, with the entry points it reaches and the tests to run",
-        params = FORMAT_PARAMS + listOf(IMPACT_PATTERN, POSITION_FILE, POSITION_LINE, IMPACT_DEPTH, SCOPE, IMPACT_VERBOSE),
+        description = "Change impact of classes or methods (or everything changed since a git ref): every method that calls or references them, through every level, with the entry points it reaches and the tests to run",
+        params = FORMAT_PARAMS + listOf(IMPACT_PATTERN, POSITION_FILE, POSITION_LINE, IMPACT_CHANGED_SINCE, IMPACT_DEPTH, SCOPE, IMPACT_VERBOSE),
         requiresCompilation = true,
         requiresTestCompilation = true,
         category = TaskCategory.NAVIGATION,
@@ -455,6 +456,7 @@ object TaskRegistry {
             UsageExample(listOf(IMPACT_PATTERN to "Person.actionsOn")),
             UsageExample(listOf(IMPACT_PATTERN to "Person", IMPACT_DEPTH to "3")),
             UsageExample(listOf(POSITION_FILE to "src/main/kotlin/com/example/Person.kt", POSITION_LINE to "35")),
+            UsageExample(listOf(IMPACT_CHANGED_SINCE to "main")),
         ),
     )
 

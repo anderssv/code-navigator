@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.impact
 
+import no.f12.codenavigator.navigation.ktor.Endpoint
+import no.f12.codenavigator.navigation.ktor.KtorRoutes
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 import no.f12.codenavigator.navigation.types.AnnotationName
@@ -25,6 +27,8 @@ data class ChangeImpact(
     val testClasses: Set<ClassName>,
     /** Impacted methods whose own callers were not followed because of the depth limit. */
     val cutAtDepth: Int,
+    /** HTTP endpoints whose handlers the change reaches (Ktor). */
+    val endpoints: List<Endpoint> = emptyList(),
 )
 
 /**
@@ -50,7 +54,8 @@ object ChangeImpactAnalyzer {
         if (graph.sourceSetOf(method.className) == SourceSet.TEST) return null
         EntryPointAnnotations.match(methodAnnotations[method].orEmpty())?.let { return it }
         if (method.methodName == "main") return "main"
-        if (method in cut || isPlumbing(method) || callersOf(method).isNotEmpty()) return null
+        // Tests calling a prod method (testApplication { module() }) don't make it any less of an entry point.
+        if (method in cut || isPlumbing(method) || callersOf(method).any { graph.sourceSetOf(it.className) != SourceSet.TEST }) return null
         return "nothing in the project calls it"
     }
 
@@ -65,6 +70,8 @@ object ChangeImpactAnalyzer {
         directUsers: Set<MethodRef> = emptySet(),
         /** When a whole class changes, its own methods are part of the change, not impacted by it. */
         changedClasses: Set<ClassName> = emptySet(),
+        /** Ktor routes, when the project has any: the endpoints reached and the tests calling them over HTTP. */
+        routes: KtorRoutes? = null,
     ): ChangeImpact {
         val distance = mutableMapOf<MethodRef, Int>()
         val cut = mutableSetOf<MethodRef>()
@@ -125,8 +132,11 @@ object ChangeImpactAnalyzer {
 
         val entryPoints = impacted.filter { it.entryReason != null }
         val tests = impacted.filter { it.sourceSet == SourceSet.TEST || graph.hasTestAnnotations(it.method.className) }
-            .mapTo(sortedSetOf(compareBy { it.toString() })) { it.method.className }
+            .mapTo(sortedSetOf(compareBy { it.toString() })) { graph.sourceMethodOf(it.method).className }
 
-        return ChangeImpact(seeds, impacted, entryPoints, tests, cutSources.size)
+        val endpoints = routes?.let { r -> (distance.keys + seeds).flatMap { r.endpointsOf(it) }.distinct().sortedBy { "${it.path} ${it.verb}" } }.orEmpty()
+        endpoints.forEach { e -> routes!!.testsCalling(e).forEach { tests += it } }
+
+        return ChangeImpact(seeds, impacted, entryPoints, tests, cutSources.size, endpoints)
     }
 }

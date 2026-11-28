@@ -28,6 +28,10 @@ abstract class ImpactTask : CodeNavigatorTask() {
     @get:Internal
     var line: String? = null
 
+    @Option(option = "changed-since", description = "Impact of every method changed since this git ref (committed or not), e.g. main for a review")
+    @get:Internal
+    var changedSince: String? = null
+
     @Option(option = "depth", description = "How many levels of callers to follow")
     @get:Internal
     var depth: String? = null
@@ -45,6 +49,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
         file?.let { put("file", it) }
         line?.let { put("line", it) }
         depth?.let { put("depth", it) }
+        changedSince?.let { put("changed-since", it) }
         scope?.let { put("scope", it) }
         if (verbose) put("verbose", "true")
     }
@@ -56,7 +61,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
         } catch (e: IllegalArgumentException) {
             throw GradleException("${e.message}\n${TaskRegistry.IMPACT.usageHint(BuildTool.GRADLE)}\n" + TaskRegistry.IMPACT.renderExamples(BuildTool.GRADLE).joinToString("\n"))
         }
-        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"))
+        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir)
         output.skippedFileWarning?.let { logger.warn(it) }
         val impact = output.impact
         if (impact == null) {

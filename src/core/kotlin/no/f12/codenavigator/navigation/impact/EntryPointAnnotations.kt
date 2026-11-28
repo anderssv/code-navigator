@@ -56,5 +56,8 @@ object EntryPointAnnotations {
     /** What counts as an entry point, for the output: so a reader knows what was looked for, and what wasn't. */
     val RULES: List<String> = listOf("main functions") +
         GROUPS.map { "${it.name}: ${it.description}" } +
-        "prod methods nothing in the project calls (Ktor routes, reflection and other frameworks show up here, at their outermost method)"
+        listOf(
+            "ktor: routes are listed as endpoints (verb, full path, and the authenticate/wrapper guards around them)",
+            "prod methods nothing in the project calls, tests aside (reflection and other frameworks show up here, at their outermost method)",
+        )
 }

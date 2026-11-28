@@ -19,62 +19,64 @@ object SourcePositionResolver {
         data class Type(val owner: String) : Target
     }
 
-    private data class MethodLines(val owner: String, val name: String, val first: Int, val last: Int)
+    internal data class MethodLines(val owner: String, val name: String, val first: Int, val last: Int)
+
+    internal data class ClassLines(val owner: String, val packageDir: String, val fileName: String, val methods: List<MethodLines>)
 
     /** A function's header sits just above its first body line; this is how far above the header may be. */
     private const val HEADER_LINES = 3
 
-    fun resolve(classDirectories: List<File>, file: String, line: Int): Target {
-        val normalized = file.replace('\\', '/')
-        val fileName = normalized.substringAfterLast('/')
-        val methods = mutableListOf<MethodLines>()
-        val classes = mutableListOf<String>()
-        classDirectories.filter { it.exists() }.forEach { dir ->
-            dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { classFile ->
-                scan(classFile, normalized, fileName, methods, classes)
+    /** Every class's source file and method line ranges, scanned once, for any number of lookups. */
+    class Index internal constructor(private val classes: List<ClassLines>) {
+
+        fun resolve(file: String, line: Int): Target {
+            val normalized = file.replace('\\', '/')
+            val fileName = normalized.substringAfterLast('/')
+            val matching = classes.filter { c ->
+                c.fileName == fileName && (!normalized.contains('/') || normalized.endsWith(if (c.packageDir.isEmpty()) fileName else "${c.packageDir}/$fileName"))
             }
-        }
-        require(classes.isNotEmpty()) {
-            "No compiled classes come from $file. Check the path (relative paths are matched by package directory and file name) and that it is compiled."
-        }
-        val constructorHeader = methods.firstOrNull { it.name == "<init>" && it.first == line }
-        if (constructorHeader != null) return Target.Type(constructorHeader.owner)
+            val topLevel = matching.map { it.owner }.filter { !it.contains('$') }
+            require(topLevel.isNotEmpty()) {
+                "No compiled classes come from $file. Check the path (relative paths are matched by package directory and file name) and that it is compiled."
+            }
+            val methods = matching.flatMap { it.methods }
+            val constructorHeader = methods.firstOrNull { it.name == "<init>" && it.first == line }
+            if (constructorHeader != null) return Target.Type(constructorHeader.owner)
 
-        val containing = methods.filter { it.name != "<init>" && line in it.first..it.last }.minByOrNull { it.last - it.first }
-        if (containing != null) return Target.Method(containing.owner, containing.name)
+            val containing = methods.filter { it.name != "<init>" && line in it.first..it.last }.minByOrNull { it.last - it.first }
+            if (containing != null) return Target.Method(containing.owner, containing.name)
 
-        val below = methods.filter { it.name != "<init>" && it.first > line && it.first - line <= HEADER_LINES }.minByOrNull { it.first }
-        if (below != null && methods.none { it.name == "<init>" && line in it.first..it.last }) return Target.Method(below.owner, below.name)
+            val below = methods.filter { it.name != "<init>" && it.first > line && it.first - line <= HEADER_LINES }.minByOrNull { it.first }
+            if (below != null && methods.none { it.name == "<init>" && line in it.first..it.last }) return Target.Method(below.owner, below.name)
 
-        val owner = classes.firstOrNull { it.substringAfterLast('.') == fileName.removeSuffix(".kt").removeSuffix(".java") } ?: classes.first()
-        return Target.Type(owner)
-    }
-
-    /** Replaces `file` + `line` with the find-usages properties they point at; other properties pass through. */
-    fun toUsageProperties(classDirectories: List<File>, properties: Map<String, String?>): Map<String, String?> {
-        val file = properties[TaskRegistry.POSITION_FILE.name] ?: return properties
-        val line = properties[TaskRegistry.POSITION_LINE.name]?.toIntOrNull()
-            ?: throw IllegalArgumentException("'${TaskRegistry.POSITION_FILE.name}' needs '${TaskRegistry.POSITION_LINE.name}' (a line number) too")
-        val rest = properties - TaskRegistry.POSITION_FILE.name - TaskRegistry.POSITION_LINE.name
-        return when (val target = resolve(classDirectories, file, line)) {
-            is Target.Method -> rest + mapOf(TaskRegistry.OWNER_CLASS.name to target.owner, TaskRegistry.METHOD.name to target.name)
-            is Target.Type -> rest + mapOf(TaskRegistry.TYPE.name to target.owner)
+            val owner = topLevel.firstOrNull { it.substringAfterLast('.') == fileName.removeSuffix(".kt").removeSuffix(".java") } ?: topLevel.first()
+            return Target.Type(owner)
         }
     }
 
-    private fun scan(classFile: File, path: String, fileName: String, methods: MutableList<MethodLines>, classes: MutableList<String>) {
+    fun index(classDirectories: List<File>): Index {
+        val classes = mutableListOf<ClassLines>()
+        classDirectories.filter { it.exists() }.forEach { dir ->
+            dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { classFile -> scan(classFile)?.let { classes += it } }
+        }
+        return Index(classes)
+    }
+
+    fun resolve(classDirectories: List<File>, file: String, line: Int): Target = index(classDirectories).resolve(file, line)
+
+    private fun scan(classFile: File): ClassLines? {
         val reader = ClassReader(classFile.readBytes())
         val owner = reader.className.replace('/', '.')
         val packageDir = reader.className.substringBeforeLast('/', "")
-        var matches = false
+        var source: String? = null
+        val methods = mutableListOf<MethodLines>()
         reader.accept(object : ClassVisitor(Opcodes.ASM9) {
-            override fun visitSource(source: String?, debug: String?) {
-                matches = source == fileName && (!path.contains('/') || path.endsWith(if (packageDir.isEmpty()) fileName else "$packageDir/$fileName"))
-                if (matches && !owner.contains('$')) classes += owner
+            override fun visitSource(s: String?, debug: String?) {
+                source = s
             }
 
             override fun visitMethod(access: Int, name: String, descriptor: String?, signature: String?, exceptions: Array<out String>?): MethodVisitor? {
-                if (!matches || access and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_BRIDGE) != 0) return null
+                if (access and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_BRIDGE) != 0) return null
                 if (name == "<clinit>" || name.contains('$')) return null
                 return object : MethodVisitor(Opcodes.ASM9) {
                     var first = Int.MAX_VALUE
@@ -88,5 +90,18 @@ object SourcePositionResolver {
                 }
             }
         }, ClassReader.SKIP_FRAMES)
+        return source?.let { ClassLines(owner, packageDir, it, methods) }
+    }
+
+    /** Replaces `file` + `line` with the find-usages properties they point at; other properties pass through. */
+    fun toUsageProperties(classDirectories: List<File>, properties: Map<String, String?>): Map<String, String?> {
+        val file = properties[TaskRegistry.POSITION_FILE.name] ?: return properties
+        val line = properties[TaskRegistry.POSITION_LINE.name]?.toIntOrNull()
+            ?: throw IllegalArgumentException("'${TaskRegistry.POSITION_FILE.name}' needs '${TaskRegistry.POSITION_LINE.name}' (a line number) too")
+        val rest = properties - TaskRegistry.POSITION_FILE.name - TaskRegistry.POSITION_LINE.name
+        return when (val target = resolve(classDirectories, file, line)) {
+            is Target.Method -> rest + mapOf(TaskRegistry.OWNER_CLASS.name to target.owner, TaskRegistry.METHOD.name to target.name)
+            is Target.Type -> rest + mapOf(TaskRegistry.TYPE.name to target.owner)
+        }
     }
 }

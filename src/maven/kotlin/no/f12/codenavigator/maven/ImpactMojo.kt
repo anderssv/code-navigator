@@ -34,6 +34,9 @@ class ImpactMojo : AbstractMojo() {
     @Parameter(property = "line")
     private var line: String? = null
 
+    @Parameter(property = "changed-since")
+    private var changedSince: String? = null
+
     @Parameter(property = "depth")
     private var depth: String? = null
 
@@ -50,7 +53,7 @@ class ImpactMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             throw MojoFailureException("${e.message}\n" + TaskRegistry.IMPACT.renderExamples(BuildTool.MAVEN).joinToString("\n"))
         }
-        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"))
+        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir)
         output.skippedFileWarning?.let { log.warn(it) }
         val impact = output.impact
         if (impact == null) {
@@ -66,6 +69,7 @@ class ImpactMojo : AbstractMojo() {
         file?.let { put("file", it) }
         line?.let { put("line", it) }
         depth?.let { put("depth", it) }
+        changedSince?.let { put("changed-since", it) }
         scope?.let { put("scope", it) }
         verbose?.let { put("verbose", it) }
     }

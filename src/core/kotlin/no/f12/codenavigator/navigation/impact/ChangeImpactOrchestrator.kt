@@ -2,6 +2,8 @@ package no.f12.codenavigator.navigation.impact
 
 import no.f12.codenavigator.navigation.annotation.AnnotationExtractor
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
+import no.f12.codenavigator.navigation.changedsince.GitChangedLines
+import no.f12.codenavigator.navigation.ktor.KtorRoutes
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache
 import no.f12.codenavigator.navigation.relations.callgraph.FindUsagesConfig
@@ -29,22 +31,30 @@ object ChangeImpactOrchestrator {
         data class Type(val classPattern: String) : Target
     }
 
-    fun run(config: ChangeImpactConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File): ChangeImpactOutput {
+    fun run(config: ChangeImpactConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File? = null): ChangeImpactOutput {
         val classDirectories = taggedDirs.map { it.first }
-        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
+        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(result.skippedFiles, File(cacheDir, "skipped-files.txt"))
         val graph = result.data
 
-        val target = resolveTarget(config, classDirectories)
-        val targetText = config.pattern ?: "${config.file}:${config.line}"
-        val classes = matchClasses(graph, when (target) { is Target.Method -> target.classPattern; is Target.Type -> target.classPattern })
-        val seeds = when (target) {
-            is Target.Method -> classes.filter { target.name in graph.declaredMethodsOf(it) }.mapTo(mutableSetOf()) { MethodRef(it, target.name) }
-            is Target.Type -> classes.flatMapTo(mutableSetOf()) { cls -> graph.declaredMethodsOf(cls).map { MethodRef(cls, it) } }
+        val targetText = listOfNotNull(config.pattern, config.file?.let { "$it:${config.line}" }, config.changedSince?.let { "changes since $it" }).joinToString(", ")
+        val targets = resolveTargets(config, classDirectories, projectDir)
+        val seeds = mutableSetOf<MethodRef>()
+        val typeClasses = mutableSetOf<ClassName>()
+        for (target in targets) {
+            when (target) {
+                is Target.Method -> matchClasses(graph, target.classPattern)
+                    .filter { target.name in graph.declaredMethodsOf(it) }
+                    .mapTo(seeds) { MethodRef(it, target.name) }
+                is Target.Type -> matchClasses(graph, target.classPattern).forEach { cls ->
+                    typeClasses += cls
+                    graph.declaredMethodsOf(cls).mapTo(seeds) { MethodRef(cls, it) }
+                }
+            }
         }
         if (seeds.isEmpty()) return ChangeImpactOutput(null, targetText, skipped)
 
-        val directUsers = if (target is Target.Type) typeUsers(classes, taggedDirs, cacheDir) else emptySet()
+        val directUsers = if (typeClasses.isNotEmpty()) typeUsers(typeClasses.toList(), taggedDirs, cacheDir) else emptySet()
         val interfaces = InterfaceRegistryCache.getOrBuild(File(cacheDir, "interface-registry.cache"), classDirectories).data
         val annotations = AnnotationExtractor.scanAll(classDirectories)
 
@@ -54,19 +64,34 @@ object ChangeImpactOrchestrator {
             classToInterfaces = interfaces.classToInterfacesMap(),
             methodAnnotations = annotations.methodAnnotations,
             directUsers = directUsers,
-            changedClasses = if (target is Target.Type) classes.toSet() else emptySet(),
+            changedClasses = typeClasses,
+            routes = KtorRoutes.scan(classDirectories, graph).takeUnless { it.isEmpty },
         )
         return ChangeImpactOutput(impact, targetText, skipped)
     }
 
-    private fun resolveTarget(config: ChangeImpactConfig, classDirectories: List<File>): Target {
-        if (config.file != null) {
-            return when (val at = SourcePositionResolver.resolve(classDirectories, config.file, config.line!!)) {
-                is SourcePositionResolver.Target.Method -> Target.Method(at.owner, at.name)
-                is SourcePositionResolver.Target.Type -> Target.Type(at.owner)
+    private fun resolveTargets(config: ChangeImpactConfig, classDirectories: List<File>, projectDir: File?): List<Target> = buildList {
+        if (config.file != null) add(fromPosition(SourcePositionResolver.resolve(classDirectories, config.file, config.line!!)))
+        config.pattern?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { add(fromPattern(it)) }
+        if (config.changedSince != null) {
+            val dir = requireNotNull(projectDir) { "changed-since needs the project directory" }
+            val index = SourcePositionResolver.index(classDirectories)
+            for ((file, lines) in GitChangedLines.run(dir, config.changedSince)) {
+                val resolved = lines.mapNotNull { line -> runCatching { index.resolve(file, line) }.getOrNull() }
+                val methods = resolved.filterIsInstance<SourcePositionResolver.Target.Method>()
+                // Lines outside any method (imports, a new field) only count when nothing in a method changed.
+                if (methods.isNotEmpty()) methods.distinct().forEach { add(fromPosition(it)) }
+                else resolved.distinct().forEach { add(fromPosition(it)) }
             }
         }
-        val pattern = config.pattern!!
+    }
+
+    private fun fromPosition(at: SourcePositionResolver.Target): Target = when (at) {
+        is SourcePositionResolver.Target.Method -> Target.Method(at.owner, at.name)
+        is SourcePositionResolver.Target.Type -> Target.Type(at.owner)
+    }
+
+    private fun fromPattern(pattern: String): Target {
         val last = pattern.substringAfterLast('.')
         return when {
             last.first().isUpperCase() -> Target.Type(pattern)

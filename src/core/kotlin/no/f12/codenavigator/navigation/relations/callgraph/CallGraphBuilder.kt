@@ -255,7 +255,7 @@ internal object AnonymousBodies {
         KOTLIN_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) ?: enclosingOf(MethodRef(cls, m.groupValues[1]), declared) }
         JAVA_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) }
         if (!TRAILING_INDEX.containsMatchIn(cls.toString())) return null
-        if (body !in preferInvokeSuspend(bodyCandidates(cls, declared))) return null
+        if (body.methodName in NOT_BODY) return null
         var outer = cls.toString().replace(TRAILING_INDEX, "")
         while (true) {
             val outerClass = ClassName(outer)
