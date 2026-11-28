@@ -787,7 +787,7 @@ class DeadCodeFinderTest {
     }
 
     @Test
-    fun `inline method is filtered from dead method results`() {
+    fun `an uncalled inline method is reported, capped at medium confidence`() {
         val graph = testCallGraph(
             method("com.example.Controller", "handle") to method("com.example.Service", "process"),
             method("com.example.Service", "inlineHelper") to method("com.example.Repo", "save"),
@@ -799,12 +799,12 @@ class DeadCodeFinderTest {
 
         val dead = findDead(graph, inlineMethods = inlineMethods)
 
-        val deadMethods = dead.deadMethodNames()
-        assertTrue("com.example.Service.inlineHelper" !in deadMethods, "inlineHelper() is inline and should be filtered from dead methods")
+        val helper = dead.single { it.memberName == "inlineHelper" }
+        assertEquals(DeadCodeConfidence.MEDIUM, helper.confidence, "inline call sites come from debug-info markers, so never HIGH")
     }
 
     @Test
-    fun `non-inline method is still reported as dead alongside inline filtering`() {
+    fun `a non-inline uncalled method keeps high confidence next to an inline one`() {
         val graph = testCallGraph(
             method("com.example.Controller", "handle") to method("com.example.Service", "process"),
             method("com.example.Service", "inlineHelper") to method("com.example.Repo", "save"),
@@ -819,7 +819,7 @@ class DeadCodeFinderTest {
 
         val deadMethods = dead.deadMethodNames()
         assertTrue("com.example.Service.reallyUnused" in deadMethods, "reallyUnused() is not inline and should still be dead")
-        assertTrue("com.example.Service.inlineHelper" !in deadMethods, "inlineHelper() is inline and should be filtered")
+        assertEquals(DeadCodeConfidence.HIGH, dead.single { it.memberName == "reallyUnused" }.confidence)
     }
 
     @Test

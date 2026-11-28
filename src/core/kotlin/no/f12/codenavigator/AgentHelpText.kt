@@ -60,7 +60,7 @@ object AgentHelpText {
         appendLine("Before first use in a session, run ${u("agent-help")} and follow it. ${u("agent-help", p("task", "<goal>"))} documents one task.")
         appendLine()
         appendLine("Rules:")
-        appendLine("- NEVER use grep, ripgrep, Glob, Read or an explore agent to find type/method/field references. Use cnav: bytecode analysis sees same-package references, extension functions, companion objects and lambdas that grep misses. grep is only for string literals, comments, file names and Kotlin `inline` functions.")
+        appendLine("- NEVER use grep, ripgrep, Glob, Read or an explore agent to find type/method/field references. Use cnav: bytecode analysis sees same-package references, extension functions, companion objects and lambdas that grep misses. Calls to Kotlin `inline` functions are found too. grep is only for string literals, comments and file names.")
         appendLine("- ALWAYS pass ${p("format", "llm")}. Read everything between ---CNAV_BEGIN--- and ---CNAV_END---; never pipe through head, tail or grep.")
         appendLine("- Rename, move and delete with cnav (${tool.taskName("move-class")}, ${tool.taskName("rename-method")}, ${tool.taskName("safe-delete")}), ${tool.paramFlag("preview")} first. Never edit imports by hand afterwards.")
         appendLine()

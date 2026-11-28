@@ -246,14 +246,16 @@ object DeadCodeFinder {
                     !method.className.isGenerated() &&
                     !method.isGenerated() &&
                     !isPropertyAccessor(method, classFields) &&
-                    method !in inlineMethods &&
                     method !in delegationMethods &&
                     method !in bridgeMethods &&
                     isDeclaredInClass(method, declaredMethods)
                 ) {
                     val referencedInTests = method in testCalledMethods
                     val reason = if (testGraph != null && referencedInTests) DeadCodeReason.TEST_ONLY else DeadCodeReason.NO_REFERENCES
-                    val conf = ConfidenceScorer.score(method.className, method, testGraph, referencedInTests, classAnnotations, methodAnnotations, classExternalInterfaces, modifierAnnotated, constValHolders)
+                    val scored = ConfidenceScorer.score(method.className, method, testGraph, referencedInTests, classAnnotations, methodAnnotations, classExternalInterfaces, modifierAnnotated, constValHolders)
+                    // Calls to an inline function are found from the compiler's inlining markers, which classes built
+                    // without debug info don't have: never certain enough for HIGH.
+                    val conf = if (method in inlineMethods && scored == DeadCodeConfidence.HIGH) DeadCodeConfidence.MEDIUM else scored
                     results.add(
                         DeadCode(
                             className = method.className,

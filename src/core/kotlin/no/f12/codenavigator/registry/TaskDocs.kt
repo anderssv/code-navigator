@@ -325,6 +325,7 @@ object TaskDocs {
             ),
             whenToUse = listOf("Is there dead code?", "What became unused after removing feature X?"),
             interpretation = listOf(
+                "Kotlin inline functions are checked too: their calls are found from the markers the compiler leaves in each caller. An uncalled one is at most MEDIUM confidence, since classes built without debug info have no markers.",
                 "Confidence HIGH = unreferenced in production and tests. MEDIUM = unreferenced in production but used by tests. LOW = carries framework annotations, likely invoked by reflection.",
                 "Reason NO_REFERENCES = nothing points at it. TEST_ONLY = referenced only from test code.",
                 "{p:scope=prod} hides TEST_ONLY items; {p:scope=test} shows only them (dead test infrastructure).",
