@@ -1029,6 +1029,7 @@ class TaskRegistryTest {
             "method" to ParamType.STRING,
             "maxdepth" to ParamType.INT,
             "depth" to ParamType.INT,
+            "verbose" to ParamType.FLAG,
             "file" to ParamType.STRING,
             "line" to ParamType.STRING,
             "project-only" to ParamType.BOOLEAN,

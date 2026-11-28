@@ -129,4 +129,28 @@ class ChangeImpactAnalyzerTest {
 
         assertFalse(impact.entryPoints.any { it.method == section })
     }
+
+    @Test
+    fun `compiler-made bodies collapse into one line for the source method they are written in`() {
+        val inner = MethodRef(ClassName("a.Routes\$register\$1\$1"), "invokeSuspend")
+        val outerLambda = MethodRef(ClassName("a.Routes\$register\$1"), "invoke")
+        val register = m("Routes", "register")
+        val module = m("AppKt", "module")
+        val g = CallGraph(
+            mapOf(inner to setOf(target), module to setOf(register)),
+            lineNumbers = mapOf(inner to 33, register to 20),
+            declaredMethods = mapOf(
+                ClassName("a.Routes") to setOf("register"),
+                ClassName("a.Routes\$register\$1") to setOf("<init>", "invoke"),
+                ClassName("a.Routes\$register\$1\$1") to setOf("<init>", "invokeSuspend", "invoke", "create"),
+                ClassName("a.AppKt") to setOf("module"),
+            ),
+        )
+
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target), maxDepth = 5)
+
+        assertEquals(listOf(module to 2, register to 1), impact.impacted.map { it.method to it.distance })
+        assertEquals(33, impact.impacted.single { it.method == register }.lineNumber, "the line of the call, inside the lambda")
+        assertEquals(listOf(module), impact.entryPoints.map { it.method })
+    }
 }

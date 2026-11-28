@@ -40,17 +40,23 @@ object ChangeImpactFormatter {
         return "$name$where$set$fw"
     }
 
-    fun format(impact: ChangeImpact, format: OutputFormat): String = when (format) {
-        OutputFormat.JSON -> formatJson(impact)
-        else -> formatText(impact)
+    fun format(impact: ChangeImpact, format: OutputFormat, verbose: Boolean = false): String = when (format) {
+        OutputFormat.JSON -> formatJson(impact, verbose)
+        else -> formatText(impact, verbose)
     }
 
-    private fun formatText(impact: ChangeImpact): String = buildString {
+    /** The full list is long and the same on every run: only with verbose, otherwise a pointer to it. */
+    private fun StringBuilder.appendRules(verbose: Boolean) {
+        if (verbose) appendLine("Entry points are: " + EntryPointAnnotations.RULES.joinToString("; ") + ".")
+        else appendLine("(Entry points: main, framework annotations and methods nothing calls; verbose lists the annotations.)")
+    }
+
+    private fun formatText(impact: ChangeImpact, verbose: Boolean): String = buildString {
         appendLine(summaryLine(impact))
         if (impact.impacted.isEmpty()) {
             appendLine("Nothing in the project calls or references it.")
             appendLine()
-            appendLine("Entry points are: " + EntryPointAnnotations.RULES.joinToString("; ") + ".")
+            appendRules(verbose)
             return@buildString
         }
         if (impact.entryPoints.isNotEmpty()) {
@@ -70,7 +76,7 @@ object ChangeImpactFormatter {
             methods.sortedWith(compareBy({ it.distance }, { it.method.qualifiedName })).forEach { appendLine("    ${it.distance} ${it.line()}") }
         }
         appendLine()
-        appendLine("Entry points are: " + EntryPointAnnotations.RULES.joinToString("; ") + ".")
+        appendRules(verbose)
     }.trimEnd()
 
     private fun ImpactedMethod.toJson() = jsonObject(
@@ -82,13 +88,13 @@ object ChangeImpactFormatter {
         "entryReason" to entryReason,
     )
 
-    private fun formatJson(impact: ChangeImpact): String = jsonObject(
+    private fun formatJson(impact: ChangeImpact, verbose: Boolean): String = jsonObject(
         "changed" to JsonRaw(jsonStringArray(impact.changed.map { it.qualifiedName }.sorted())),
         "summary" to summaryLine(impact),
         "impacted" to JsonRaw(jsonArray(impact.impacted) { it.toJson() }),
         "entryPoints" to JsonRaw(jsonArray(impact.entryPoints) { it.toJson() }),
         "testClasses" to JsonRaw(jsonStringArray(impact.testClasses.map { it.toString() })),
         "cutAtDepth" to impact.cutAtDepth,
-        "entryPointRules" to JsonRaw(jsonStringArray(EntryPointAnnotations.RULES)),
+        "entryPointRules" to if (verbose) JsonRaw(jsonStringArray(EntryPointAnnotations.RULES)) else null,
     )
 }

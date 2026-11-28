@@ -68,7 +68,6 @@ object ChangeImpactAnalyzer {
     ): ChangeImpact {
         val distance = mutableMapOf<MethodRef, Int>()
         val cut = mutableSetOf<MethodRef>()
-        var frontier: Set<MethodRef> = seeds
         directUsers.filter { it !in seeds && it.className !in changedClasses && (filter == null || filter(it)) }
             .forEach { distance[it] = 1 }
 
@@ -78,39 +77,56 @@ object ChangeImpactAnalyzer {
             return (direct + viaInterfaces).filterTo(mutableSetOf()) { filter == null || filter(it) }
         }
 
-        var depth = 0
-        while (frontier.isNotEmpty() && depth < maxDepth) {
-            depth++
-            val next = mutableSetOf<MethodRef>()
-            for (method in frontier) {
-                for (caller in callersOf(method)) {
-                    if (caller in seeds || caller.className in changedClasses || caller in distance) continue
-                    distance[caller] = depth
-                    next += caller
-                }
+        // 0-1 breadth-first walk: moving from a lambda/coroutine body out to the function it is written in is not a
+        // call level, so it costs 0; a real call costs 1. Distances are then in calls as written in the source.
+        val queue = ArrayDeque<MethodRef>()
+        seeds.forEach { queue.addLast(it) }
+        distance.keys.forEach { queue.addLast(it) }
+        fun distanceOf(m: MethodRef) = if (m in seeds) 0 else distance.getValue(m)
+        val beyondLimit = mutableSetOf<MethodRef>()
+        val callSites = distance.keys.toMutableSet()
+        while (queue.isNotEmpty()) {
+            val method = queue.removeFirst()
+            val here = distanceOf(method)
+            val source = graph.sourceMethodOf(method)
+            for (caller in callersOf(method)) {
+                if (caller in seeds || caller.className in changedClasses) continue
+                val cost = if (graph.sourceMethodOf(caller) == source) 0 else 1
+                val d = here + cost
+                if (d > maxDepth) { beyondLimit += method; continue }
+                val known = distance[caller]
+                if (known != null && known <= d) continue
+                distance[caller] = d
+                if (cost == 1) callSites += caller
+                if (cost == 0) queue.addFirst(caller) else queue.addLast(caller)
             }
-            if (depth == 1) next += distance.filterValues { it == 1 }.keys
-            frontier = next
         }
-        frontier.filterTo(cut) { method -> callersOf(method).any { it !in distance && it !in seeds && it.className !in changedClasses } }
+        beyondLimit.filterTo(cut) { it !in seeds }
 
         val classesWithMethods = distance.keys.filter { it.methodName != FIELD }.map { it.className }.toSet()
         distance.keys.removeAll { it.methodName == FIELD && it.className in classesWithMethods }
 
-        val impacted = distance.map { (method, d) ->
-            ImpactedMethod(
-                method, d,
-                graph.sourceFileOf(method.className).takeIf { it.isNotEmpty() && it != "<unknown>" },
-                graph.lineNumberOf(method),
-                graph.sourceSetOf(method.className),
-                entryReason(method, graph, methodAnnotations, cut, ::callersOf),
-            )
-        }.sortedWith(compareBy({ it.method.className.toString() }, { it.method.methodName }))
+        // One line per method as written: a lambda, object-expression or coroutine body is shown as the function it
+        // is written in, at the line of the call inside it.
+        val cutSources = cut.mapTo(mutableSetOf()) { graph.sourceMethodOf(it) }
+        val impacted = distance.entries
+            .groupBy { graph.sourceMethodOf(it.key) }
+            .filterKeys { it !in seeds && it.className !in changedClasses }
+            .map { (method, members) ->
+                val nearest = members.minWith(compareBy({ it.value }, { it.key !in callSites }, { it.key == method }))
+                ImpactedMethod(
+                    method, nearest.value,
+                    graph.sourceFileOf(method.className).takeIf { it.isNotEmpty() && it != "<unknown>" },
+                    graph.lineNumberOf(nearest.key) ?: graph.lineNumberOf(method),
+                    graph.sourceSetOf(method.className),
+                    entryReason(method, graph, methodAnnotations, cutSources, ::callersOf),
+                )
+            }.sortedWith(compareBy({ it.method.className.toString() }, { it.method.methodName }))
 
         val entryPoints = impacted.filter { it.entryReason != null }
         val tests = impacted.filter { it.sourceSet == SourceSet.TEST || graph.hasTestAnnotations(it.method.className) }
             .mapTo(sortedSetOf(compareBy { it.toString() })) { it.method.className }
 
-        return ChangeImpact(seeds, impacted, entryPoints, tests, cut.size)
+        return ChangeImpact(seeds, impacted, entryPoints, tests, cutSources.size)
     }
 }

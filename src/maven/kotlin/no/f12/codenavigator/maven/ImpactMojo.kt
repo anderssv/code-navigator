@@ -37,6 +37,9 @@ class ImpactMojo : AbstractMojo() {
     @Parameter(property = "depth")
     private var depth: String? = null
 
+    @Parameter(property = "verbose")
+    private var verbose: String? = null
+
     @Parameter(property = "scope")
     private var scope: String? = null
 
@@ -54,7 +57,7 @@ class ImpactMojo : AbstractMojo() {
             println(OutputWrapper.emptyResult(config.format, "No class or method found for '${output.target}'.", listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.")))
             return
         }
-        println(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it) })
+        println(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose) })
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
@@ -64,5 +67,6 @@ class ImpactMojo : AbstractMojo() {
         line?.let { put("line", it) }
         depth?.let { put("depth", it) }
         scope?.let { put("scope", it) }
+        verbose?.let { put("verbose", it) }
     }
 }

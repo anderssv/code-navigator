@@ -32,6 +32,10 @@ abstract class ImpactTask : CodeNavigatorTask() {
     @get:Internal
     var depth: String? = null
 
+    @Option(option = "verbose", description = "Also list every entry-point annotation that is checked for")
+    @get:Internal
+    var verbose: Boolean = false
+
     @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
     @get:Internal
     var scope: String? = null
@@ -42,6 +46,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
         line?.let { put("line", it) }
         depth?.let { put("depth", it) }
         scope?.let { put("scope", it) }
+        if (verbose) put("verbose", "true")
     }
 
     @TaskAction
@@ -58,6 +63,6 @@ abstract class ImpactTask : CodeNavigatorTask() {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No class or method found for '${output.target}'.", listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.")))
             return
         }
-        logger.quiet(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it) })
+        logger.quiet(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose) })
     }
 }

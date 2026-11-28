@@ -128,4 +128,22 @@ class AnonymousBodyLinkTest {
 
         assertEquals(emptySet(), g.callersOf(submit.className, "submit"))
     }
+
+    @Test
+    fun `every compiler-made body maps to the source method it is written in`() {
+        val g = graph(
+            emptyMap(),
+            mapOf(
+                "Routes" to setOf("register"),
+                "Routes\$register\$1" to setOf("<init>", "invoke"),
+                "Routes\$register\$1\$1" to setOf("<init>", "invokeSuspend", "invoke", "create"),
+                "Svc" to setOf("removeAll", "removeAll\$lambda\$0\$lambda\$1", "removeAll\$lambda\$0"),
+            ),
+        )
+        val register = ref("Routes", "register")
+
+        assertEquals(register, g.sourceMethodOf(ref("Routes\$register\$1\$1", "invokeSuspend")))
+        assertEquals(ref("Svc", "removeAll"), g.sourceMethodOf(ref("Svc", "removeAll\$lambda\$0\$lambda\$1")))
+        assertEquals(register, g.sourceMethodOf(register))
+    }
 }

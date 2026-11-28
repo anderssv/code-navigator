@@ -12,6 +12,7 @@ data class ChangeImpactConfig(
     val depth: Int,
     val scope: Scope,
     val format: OutputFormat,
+    val verbose: Boolean = false,
 ) {
     companion object {
         fun parse(properties: Map<String, String?>): ChangeImpactConfig {
@@ -24,7 +25,7 @@ data class ChangeImpactConfig(
             require(file == null || line != null) { "'${TaskRegistry.POSITION_FILE.name}' needs '${TaskRegistry.POSITION_LINE.name}' (a line number) too" }
             val depth = TaskRegistry.IMPACT_DEPTH.parseFrom(properties)
             require(depth > 0) { "'${TaskRegistry.IMPACT_DEPTH.name}' must be 1 or more, got $depth" }
-            return ChangeImpactConfig(pattern, file, line, depth, Scope.parse(TaskRegistry.SCOPE.parseFrom(properties)), ParamDef.parseFormat(properties))
+            return ChangeImpactConfig(pattern, file, line, depth, Scope.parse(TaskRegistry.SCOPE.parseFrom(properties)), ParamDef.parseFormat(properties), TaskRegistry.IMPACT_VERBOSE.parseFrom(properties))
         }
     }
 }

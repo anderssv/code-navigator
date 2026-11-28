@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- **`impact` shows one line per method as written.** Lambda, object-expression and coroutine bodies (`Routes$register$1$1.invokeSuspend`, `method$lambda$0`) collapse into the function they are written in, at the line of the call inside them, and moving out of such a body no longer counts as a call level. The mapping is shared (`CallGraph.sourceMethodOf`) for other tasks to use.
+- **`impact` no longer repeats the entry-point rules on every run.** A one-line pointer instead; `verbose` lists every annotation checked for.
+
 ### Fixed
 - **Calls inside lambdas and coroutines were lost, and coroutine state machines showed up as callers and entry points.** Fixed once, in the call graph every task uses (find-callers, find-callees, call-paths, impact, dead, context, test-coupling):
   - A coroutine continuation (`Svc$submit$1.invokeSuspend`) calling its own suspend function back is no longer a caller of it, so it no longer appears as a caller or as an entry point "nothing in the project calls".

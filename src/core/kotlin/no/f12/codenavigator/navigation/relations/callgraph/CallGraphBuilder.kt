@@ -54,6 +54,13 @@ class CallGraph(
             .flatten()
             .toSet()
 
+    /**
+     * The method as written in the source: a lambda body, object-expression method or coroutine body maps to the
+     * function it is written in (`Routes$register$1$1.invokeSuspend` -> `Routes.register`). Use it to show one line
+     * per place in the source instead of one per compiler-made method.
+     */
+    fun sourceMethodOf(method: MethodRef): MethodRef = AnonymousBodies.sourceMethodOf(method, declaredMethods)
+
     fun callersOf(className: ClassName, methodName: String): Set<MethodRef> =
         calleeToCallers[MethodRef(className, methodName)] ?: emptySet()
 
@@ -236,6 +243,13 @@ internal object AnonymousBodies {
     private fun preferInvokeSuspend(methods: List<MethodRef>) = methods.filter { it.methodName == INVOKE_SUSPEND }.ifEmpty { methods }
 
     /** The method a compiler-made body is written in, read from its name; null when it isn't one or that method isn't declared. */
+    /** The user-written method a compiler-made body belongs to, following nested lambdas out; [method] itself otherwise. */
+    fun sourceMethodOf(method: MethodRef, declared: Map<ClassName, Set<String>>): MethodRef {
+        var current = method
+        repeat(32) { current = enclosingOf(current, declared) ?: return current }
+        return current
+    }
+
     private fun enclosingOf(body: MethodRef, declared: Map<ClassName, Set<String>>): MethodRef? {
         val cls = body.className
         KOTLIN_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) ?: enclosingOf(MethodRef(cls, m.groupValues[1]), declared) }
