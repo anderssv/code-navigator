@@ -68,36 +68,27 @@ abstract class ExecutePlanTask @Inject constructor(
         val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
         val classpathDirs = classesRoots.map { it.absolutePath }
 
-        val stepResults = mutableListOf<ExecutePlanStepResult>()
-
-        for (step in resolvedSteps) {
+        // One batch, computed in memory and written only if every step succeeds: preview and apply are the same run.
+        val moves = resolvedSteps.map { step ->
             when (step) {
-                is PlanStep.Move -> {
-                    val from = step.classToMove.value
-                    val simpleName = step.classToMove.simpleName()
-                    val to = "${step.targetPackage.value}.$simpleName"
-
-                    val resultFile = temporaryDir.resolve("plan-step-${stepResults.size}.json")
-
-                    val workQueue = workerExecutor.classLoaderIsolation {
-                        classpath.from(psiClasspath)
-                    }
-
-                    workQueue.submit(MoveClassWorkAction::class.java) {
-                        this.from.set(from)
-                        this.to.set(to)
-                        this.preview.set(config.preview)
-                        this.sourceRoots.set(sourceRootPaths)
-                        this.classpathDirs.set(classpathDirs)
-                        this.resultFile.set(resultFile)
-                    }
-
-                    workQueue.await()
-
-                    val result = MoveClassResult.fromJson(resultFile.readText())
-                    stepResults.add(ExecutePlanStepResult(from = from, to = to, result = result))
-                }
+                is PlanStep.Move -> step.classToMove.value to "${step.targetPackage.value}.${step.classToMove.simpleName()}"
             }
+        }
+        val resultFile = temporaryDir.resolve("execute-plan-batch.json")
+        val workQueue = workerExecutor.classLoaderIsolation {
+            classpath.from(psiClasspath)
+        }
+        workQueue.submit(MoveBatchWorkAction::class.java) {
+            this.froms.set(moves.map { it.first })
+            this.tos.set(moves.map { it.second })
+            this.preview.set(config.preview)
+            this.sourceRoots.set(sourceRootPaths)
+            this.classpathDirs.set(classpathDirs)
+            this.resultFile.set(resultFile)
+        }
+        workQueue.await()
+        val stepResults = moves.zip(MoveClassResult.listFromJson(resultFile.readText())).map { (move, result) ->
+            ExecutePlanStepResult(from = move.first, to = move.second, result = result)
         }
 
         val planResult = ExecutePlanResult(steps = stepResults, preview = config.preview)

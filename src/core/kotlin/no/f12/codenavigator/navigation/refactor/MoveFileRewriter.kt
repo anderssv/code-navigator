@@ -23,13 +23,17 @@ object MoveFileRewriter {
 
         // Find the source file matching the given path
         val normalizedFrom = fromFile.replace("\\", "/")
-        val resolvedFile = ps.sources.firstOrNull { sourceFile ->
-            val filePath = resolveOriginalPath(sourceFile, ps.sourceRoots)
-            val normalizedFilePath = filePath.replace("\\", "/")
-            normalizedFilePath == normalizedFrom ||
-                normalizedFilePath.endsWith("/$normalizedFrom") ||
-                normalizedFilePath.endsWith(normalizedFrom)
-        } ?: return MoveClassResult(emptyList(), error = SourceScanMessages.fileNotFound(fromFile, ps.sources.size, sourceRoots))
+        // Whole path segments only: "Service.kt" must not match "UserService.kt".
+        val matches = ps.sources.filter { sourceFile ->
+            val normalizedFilePath = resolveOriginalPath(sourceFile, ps.sourceRoots).replace("\\", "/")
+            normalizedFilePath == normalizedFrom || normalizedFilePath.endsWith("/$normalizedFrom")
+        }
+        if (matches.size > 1) {
+            val paths = matches.map { resolveOriginalPath(it, ps.sourceRoots) }.sorted()
+            return MoveClassResult(emptyList(), error = "'$fromFile' matches ${matches.size} files; give more of the path:\n" + paths.joinToString("\n") { "  $it" })
+        }
+        val resolvedFile = matches.singleOrNull()
+            ?: return MoveClassResult(emptyList(), error = SourceScanMessages.fileNotFound(fromFile, ps.sources.size, sourceRoots))
 
         val filePath = resolveOriginalPath(resolvedFile, ps.sourceRoots)
         val content = resolvedFile.printAll()
@@ -50,15 +54,19 @@ object MoveFileRewriter {
             val ktFacadeName = "${fileName}Kt"
             val oldFqcn = "$oldPackage.$ktFacadeName"
             val newFqcn = "$toPackage.$ktFacadeName"
-            return MoveClassRewriter.move(sourceRoots, oldFqcn, newFqcn, classpath, preview, ps, allowMultiClass = true, movedFile = filePath, moveTests = moveTests).verifiedMovedFile(filePath)
+            return MoveClassRewriter.move(sourceRoots, oldFqcn, newFqcn, classpath, preview = true, ps, allowMultiClass = true, movedFile = filePath, moveTests = moveTests).verifiedMovedFile(filePath).writtenUnless(preview)
         }
 
         // Use first declared class as the entry point — the multi-class logic handles the rest
         val primaryClass = declaredClasses.first()
         val oldFqcn = "$oldPackage.$primaryClass"
         val newFqcn = "$toPackage.$primaryClass"
-        return MoveClassRewriter.move(sourceRoots, oldFqcn, newFqcn, classpath, preview, ps, allowMultiClass = true, movedFile = filePath, moveTests = moveTests).verifiedMovedFile(filePath)
+        return MoveClassRewriter.move(sourceRoots, oldFqcn, newFqcn, classpath, preview = true, ps, allowMultiClass = true, movedFile = filePath, moveTests = moveTests).verifiedMovedFile(filePath).writtenUnless(preview)
     }
+
+    /** Computed in memory and checked first; only then written, so a refused move writes nothing. */
+    private fun MoveClassResult.writtenUnless(preview: Boolean): MoveClassResult =
+        also { if (!preview && error == null) MoveClassRewriter.applyMoves(this) }
 
     /** The move must have moved the file that was asked for; anything else is a bug, so it fails instead of reporting success. */
     private fun MoveClassResult.verifiedMovedFile(requested: String): MoveClassResult {

@@ -100,11 +100,10 @@ object MoveClassRewriter {
         val tests = if (isKtFacade || oldPackage == newPackage) emptyList() else
             mirrorTests(ps, oldPackage, className.substringAfterLast("."), movedFile)
         val chainTests = moveTests && tests.isNotEmpty()
-        val mainPreview = preview || chainTests
         val result = if (isKtFacade) {
-            moveKtFacade(className, newFqcn, ps, sourceRoots, mainPreview, classpath)
+            moveKtFacade(className, newFqcn, ps, sourceRoots, classpath)
         } else {
-            moveClass(className, newFqcn, ps, sourceRoots, mainPreview, allowMultiClass, classpath, movedFile)
+            moveClass(className, newFqcn, ps, sourceRoots, allowMultiClass, classpath, movedFile)
         }
         if (result.error == null && result.changes.isEmpty() && result.movedFilePath == null) {
             return result.copy(error = SourceScanMessages.classNotFound(className, ps.sources.size, sourceRoots))
@@ -114,7 +113,7 @@ object MoveClassRewriter {
             !moveTests -> result.copy(warnings = result.warnings + tests.map { testStaysWarning(it, newPackage) })
             else -> moveTestsAlong(result, tests, className, newFqcn, ps, sourceRoots)
         }
-        if (chainTests && !preview && withTests.error == null) applyMoves(withTests)
+        if (!preview && withTests.error == null) applyMoves(withTests)
         return withTests.withNonKotlinReferenceWarnings(sourceRoots, className)
     }
 
@@ -170,7 +169,8 @@ object MoveClassRewriter {
         return MoveClassResult(changes, main.movedFilePath, main.newFilePath, warnings, alsoMoved = alsoMoved)
     }
 
-    private fun applyMoves(result: MoveClassResult) {
+    /** Writes a move computed in memory: every changed text, then every file relocation. Nothing else writes. */
+    internal fun applyMoves(result: MoveClassResult) {
         for (change in result.changes) File(change.filePath).writeText(change.after)
         for ((from, to) in result.movedFiles) {
             File(to).parentFile.mkdirs()
@@ -208,10 +208,15 @@ object MoveClassRewriter {
 
         val results = arrayOfNulls<MoveClassResult>(moves.size)
         val batchable = mutableListOf<BatchableMove>()
+        // Facades and whole multi-class files can't go through the composed rewrite; they run after it, one by one,
+        // against the texts it (and the ones before) left, so no edit is computed from a stale text.
+        val chained = mutableListOf<Pair<Int, BatchMoveRequest>>()
+        val chainedFiles = mutableSetOf<String>()
+        val requestedFqcns = moves.associate { it.className to it.newFqcn.substringBeforeLast(".") }
 
         for ((index, req) in moves.withIndex()) {
             if (isKtFacadeName(req.className)) {
-                results[index] = moveKtFacade(req.className, req.newFqcn, ps, sourceRoots, preview)
+                chained += index to req
                 continue
             }
 
@@ -244,17 +249,21 @@ object MoveClassRewriter {
             }
 
             if (movedFilePath == null) {
-                results[index] = MoveClassResult(emptyList())
+                results[index] = MoveClassResult(emptyList(), error = SourceScanMessages.classNotFound(req.className, ps.sources.size, sourceRoots))
                 continue
             }
 
             val movedSource = ps.sources.firstOrNull { resolveOriginalPath(it, ps.sourceRoots) == movedFilePath }?.printAll()
             val allClasses = movedSource?.let { extractDeclaredClassNames(it) } ?: emptyList()
             if (allClasses.size > 1) {
-                // Genuine multi-class file: two ChangeType recipes in one CompositeRecipe run would
-                // corrupt this file's package declaration. Fall back to the existing per-class path,
-                // which handles it via independent recipe runs + a manual package-line replace.
-                results[index] = moveClass(req.className, req.newFqcn, ps, sourceRoots, preview, allowMultiClass = false)
+                // A file declaring several classes moves whole when every one of them is requested to the same
+                // package (move-package does that); otherwise it's refused with the sibling error.
+                val wholeFile = allClasses.all { requestedFqcns["$oldPackage.$it"] == newPackage }
+                results[index] = when {
+                    !wholeFile -> moveClass(req.className, req.newFqcn, ps, sourceRoots, allowMultiClass = false)
+                    chainedFiles.add(movedFilePath) -> { chained += index to req; null }
+                    else -> MoveClassResult(emptyList(), warnings = listOf("${req.className} moves with the rest of ${File(movedFilePath).name}."))
+                }
                 continue
             }
 
@@ -269,11 +278,20 @@ object MoveClassRewriter {
         }
 
         if (batchable.isNotEmpty()) {
-            runBatchedMoves(ps, batchable, preview, results)
+            runBatchedMoves(ps, batchable, results)
         }
+        runChainedMoves(ps, sourceRoots, chained, batchable.mapNotNull { results[it.index] }, results)
+        // In the order they were computed: each chained move's texts include the batch's and the earlier ones'.
+        val order = batchable.map { it.index } + chained.map { it.first }
+        val all = combined(ps, order.mapNotNull { results[it] }.filter { it.error == null })
+        // All or nothing: a package or plan half moved is worse than one not moved.
+        val failed = results.count { it?.error != null }
+        if (!preview && failed == 0) applyMoves(all)
+        val notWritten = if (!preview && failed > 0) "Nothing was written: $failed of ${moves.size} moves failed. Fix those and run it again." else null
 
         return moves.mapIndexed { index, req ->
             (results[index] ?: MoveClassResult(emptyList()))
+                .let { r -> if (notWritten != null && r.error == null) r.copy(warnings = r.warnings + notWritten) else r }
                 .withZeroChangeWarning(req.className)
                 .withNonKotlinReferenceWarnings(sourceRoots, req.className)
         }
@@ -290,10 +308,60 @@ object MoveClassRewriter {
         val newFilePath: String?,
     )
 
+    /**
+     * Runs [chained] moves one after another on the sources as [before] (and each earlier chained move) left them, in
+     * memory. Each result's changes are keyed by original path with the original text as `before`.
+     */
+    private fun runChainedMoves(
+        ps: ParsedSources,
+        sourceRoots: List<File>,
+        chained: List<Pair<Int, BatchMoveRequest>>,
+        before: List<MoveClassResult>,
+        results: Array<MoveClassResult?>,
+    ) {
+        if (chained.isEmpty()) return
+        val originals = ps.sources.associate { it.path to it.content }
+        val contents = originals.toMutableMap()
+        val currentPathOf = mutableMapOf<String, String>()
+        for (r in before) {
+            r.changes.forEach { contents[it.filePath] = it.after }
+            currentPathOf.putAll(r.movedFiles)
+        }
+        for ((index, req) in chained) {
+            val inMemory = ParsedSources(contents.map { (path, content) -> SourceFileContent(currentPathOf[path] ?: path, content) }, ps.sourceRoots)
+            val originalPathOf = currentPathOf.entries.associate { (k, v) -> v to k }
+            val r = if (isKtFacadeName(req.className)) {
+                moveKtFacade(req.className, req.newFqcn, inMemory, sourceRoots)
+            } else {
+                moveClass(req.className, req.newFqcn, inMemory, sourceRoots, allowMultiClass = true)
+            }
+            if (r.error != null) { results[index] = r; continue }
+            val original = { path: String -> originalPathOf[path] ?: path }
+            r.changes.forEach { contents[original(it.filePath)] = it.after }
+            r.movedFiles.forEach { (from, to) -> currentPathOf[original(from)] = to }
+            results[index] = MoveClassResult(
+                r.changes.map { RenameChange(original(it.filePath), originals[original(it.filePath)] ?: it.before, it.after) },
+                r.movedFilePath?.let(original), r.newFilePath, r.warnings,
+            )
+        }
+    }
+
+    /** Every move's edits as one result: the last text of each file, against its original, and every file moved. */
+    private fun combined(ps: ParsedSources, results: List<MoveClassResult>): MoveClassResult {
+        val originals = ps.sources.associate { it.path to it.content }
+        val finalText = linkedMapOf<String, String>()
+        val moved = linkedMapOf<String, String>()
+        for (r in results) {
+            r.changes.forEach { finalText[it.filePath] = it.after }
+            moved.putAll(r.movedFiles)
+        }
+        val changes = finalText.map { (path, after) -> RenameChange(path, originals[path] ?: after, after) }
+        return MoveClassResult(changes, alsoMoved = moved)
+    }
+
     private fun runBatchedMoves(
         ps: ParsedSources,
         batchable: List<BatchableMove>,
-        preview: Boolean,
         results: Array<MoveClassResult?>,
     ) {
         // The old CompositeRecipe applied every move's ChangeType in one pass, so a file touched by two
@@ -376,19 +444,6 @@ object MoveClassRewriter {
             val changesForThisMove = sharedChanges.filterKeys { it in relevantPaths }.values.toList()
             results[move.index] = MoveClassResult(changesForThisMove, move.movedFilePath, move.newFilePath)
         }
-
-        if (!preview) {
-            for (change in sharedChanges.values) {
-                File(change.filePath).writeText(change.after)
-            }
-            for (move in batchable) {
-                if (move.newFilePath != null && move.movedFilePath != move.newFilePath) {
-                    val newFile = File(move.newFilePath)
-                    newFile.parentFile.mkdirs()
-                    Files.move(File(move.movedFilePath).toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
-            }
-        }
     }
 
     private fun moveClass(
@@ -396,7 +451,6 @@ object MoveClassRewriter {
         newFqcn: String,
         ps: ParsedSources,
         sourceRoots: List<File>,
-        preview: Boolean,
         allowMultiClass: Boolean = false,
         classpath: List<Path> = emptyList(),
         forcedFilePath: String? = null,
@@ -441,7 +495,7 @@ object MoveClassRewriter {
             if (movedSource != null) {
                 val allClasses = extractDeclaredClassNames(movedSource)
                 if (allClasses.size > 1) {
-                    return moveMultiClassFile(oldPackage, newPackage, movedFilePath, movedSource, allClasses, ps, sourceRoots, preview, newFilePath, classpath)
+                    return moveMultiClassFile(oldPackage, newPackage, movedFilePath, movedSource, allClasses, ps, sourceRoots, newFilePath, classpath)
                 }
             }
         }
@@ -454,7 +508,7 @@ object MoveClassRewriter {
             if (movedSource != null) {
                 val allClasses = extractDeclaredClassNames(movedSource)
                 if (allClasses.size > 1) {
-                    return moveMultiClassFile(oldPackage, newPackage, movedFilePath, movedSource, allClasses, ps, sourceRoots, preview, newFilePath, classpath)
+                    return moveMultiClassFile(oldPackage, newPackage, movedFilePath, movedSource, allClasses, ps, sourceRoots, newFilePath, classpath)
                 }
             }
         }
@@ -543,9 +597,6 @@ object MoveClassRewriter {
         }
 
         val orderedChanges = ImportOrdering.placeNewImports(changes)
-        if (!preview) {
-            applyChanges(orderedChanges, movedFilePath, newFilePath)
-        }
 
         return MoveClassResult(orderedChanges, movedFilePath, newFilePath)
     }
@@ -555,7 +606,6 @@ object MoveClassRewriter {
         newFqcn: String,
         ps: ParsedSources,
         sourceRoots: List<File>,
-        preview: Boolean,
         classpath: List<Path> = emptyList(),
     ): MoveClassResult {
         val oldPackage = className.substringBeforeLast(".")
@@ -613,9 +663,6 @@ object MoveClassRewriter {
         }
 
         val orderedChanges = ImportOrdering.placeNewImports(allChanges)
-        if (!preview) {
-            applyChanges(orderedChanges, movedFilePath, newFilePath)
-        }
 
         return MoveClassResult(orderedChanges, movedFilePath, newFilePath)
     }
@@ -628,7 +675,6 @@ object MoveClassRewriter {
         allClasses: List<String>,
         ps: ParsedSources,
         sourceRoots: List<File>,
-        preview: Boolean,
         newFilePath: String?,
         classpath: List<Path> = emptyList(),
     ): MoveClassResult {
@@ -662,9 +708,6 @@ object MoveClassRewriter {
         }
 
         val orderedChanges = ImportOrdering.placeNewImports(allChanges)
-        if (!preview) {
-            applyChanges(orderedChanges, movedFilePath, newFilePath)
-        }
 
         return MoveClassResult(orderedChanges, movedFilePath, newFilePath)
     }
@@ -826,21 +869,6 @@ object MoveClassRewriter {
         }
 
         return changes.values.toList()
-    }
-
-    private fun applyChanges(
-        changes: List<RenameChange>,
-        movedFilePath: String?,
-        newFilePath: String?,
-    ) {
-        for (change in changes) {
-            File(change.filePath).writeText(change.after)
-        }
-        if (movedFilePath != null && newFilePath != null && movedFilePath != newFilePath) {
-            val newFile = File(newFilePath)
-            newFile.parentFile.mkdirs()
-            Files.move(File(movedFilePath).toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
     }
 
     private fun computeNewFilePath(

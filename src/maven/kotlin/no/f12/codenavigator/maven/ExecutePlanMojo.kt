@@ -9,6 +9,7 @@ import no.f12.codenavigator.navigation.dsm.PlanStep
 import no.f12.codenavigator.navigation.refactor.ExecutePlanConfig
 import no.f12.codenavigator.navigation.refactor.ExecutePlanFormatter
 import no.f12.codenavigator.navigation.refactor.ExecutePlanResult
+import no.f12.codenavigator.navigation.refactor.BatchMoveRequest
 import no.f12.codenavigator.navigation.refactor.ExecutePlanStepResult
 import no.f12.codenavigator.navigation.refactor.MoveClassRewriter
 import no.f12.codenavigator.navigation.types.ClassName
@@ -66,27 +67,14 @@ open class ExecutePlanMojo : AbstractMojo() {
 
         val classpath = classesRoots.map { it.toPath() }
 
-        val stepResults = mutableListOf<ExecutePlanStepResult>()
-
-        for (step in resolvedSteps) {
+        // One batch, computed in memory and written only if every step succeeds: preview and apply are the same run.
+        val moves = resolvedSteps.map { step ->
             when (step) {
-                is PlanStep.Move -> {
-                    val from = step.classToMove.value
-                    val simpleName = step.classToMove.simpleName()
-                    val to = "${step.targetPackage.value}.$simpleName"
-
-                    val result = MoveClassRewriter.move(
-                        sourceRoots = sourceRoots,
-                        className = from,
-                        newFqcn = to,
-                        classpath = classpath,
-                        preview = config.preview,
-                    )
-
-                    stepResults.add(ExecutePlanStepResult(from = from, to = to, result = result))
-                }
+                is PlanStep.Move -> BatchMoveRequest(step.classToMove.value, "${step.targetPackage.value}.${step.classToMove.simpleName()}")
             }
         }
+        val results = MoveClassRewriter.moveBatch(sourceRoots = sourceRoots, moves = moves, classpath = classpath, preview = config.preview)
+        val stepResults = moves.zip(results).map { (move, result) -> ExecutePlanStepResult(from = move.className, to = move.newFqcn, result = result) }
 
         val planResult = ExecutePlanResult(steps = stepResults, preview = config.preview)
 

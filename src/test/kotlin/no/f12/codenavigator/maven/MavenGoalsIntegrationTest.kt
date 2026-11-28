@@ -260,4 +260,25 @@ class MavenGoalsIntegrationTest {
         assertTrue(collisionRun.exitCode != 0, "move onto an existing file succeeded:\n${collisionRun.output}")
         assertFalse(collisionRun.output.contains("No changes needed"), collisionRun.output)
     }
+
+    @Test
+    fun `execute-plan writes all steps or none`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+        val plan = File(project, "plan.json")
+        val audit = File(project, "src/main/kotlin/com/example/services/AuditService.kt")
+
+        plan.writeText("""[{"action":"move","type":"com.example.services.AuditService","to":"com.example.audit"},{"action":"move","type":"com.example.Missing","to":"com.example.audit"}]""")
+        val failing = mvn(pom, goal("execute-plan"), "-Dplan-file=${plan.path}")
+
+        assertTrue(failing.exitCode != 0, "a failed step succeeded:\n${failing.output}")
+        assertTrue(audit.exists(), "the good step was written although another failed:\n${failing.output}")
+
+        plan.writeText("""[{"action":"move","type":"com.example.services.AuditService","to":"com.example.audit"}]""")
+        val ok = mvn(pom, goal("execute-plan"), "-Dplan-file=${plan.path}")
+
+        assertEquals(0, ok.exitCode, ok.output)
+        assertTrue(!audit.exists() && File(project, "src/main/kotlin/com/example/audit/AuditService.kt").exists(), ok.output)
+    }
 }

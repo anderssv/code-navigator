@@ -46,29 +46,21 @@ Needs type resolution in the edit pass (the K1 resolver the move path already us
 "Refactoring 'compile to verify' warning is unconditional": once edits are resolved, report "all N sites updated"
 and warn only on unresolved ones.
 
-### Moves: lost edits, wrong files, imports, atomicity
-**Value: high** · **Complexity: high (parts low)** · ACTIVE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
+### Moves: imports, atomic writes, target guard
+**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
 
-Low-complexity parts first:
-- move-file picks the wrong file: no `/` boundary in the path match (`MoveFileRewriter.kt:29-31`, `Service.kt`
-  matches `UserService.kt`), duplicates not reported, and the wrong-file check runs after writing.
-- move-package refuses multi-class files even when every class is requested (batch fallback uses
-  `allowMultiClass=false`, `MoveClassRewriter.kt:247-253`), leaving the package half moved.
-- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target
-  that looks like a class, never rewrite symbols not declared in the moved file, guard on blast radius.
-
-Then the design:
-- move-package writes facade/multi-class moves to disk first, then writes the batch from the original texts:
-  their edits are lost and moved files come back (`MoveClassRewriter.kt:207-209, 251, 374-385`). The move paths copy
-  the same logic (list and map helpers, three import loops, three write helpers); unify them so every path computes
-  all changes in memory first.
+Done (unreleased after 0.2.1): every move computed in memory and written once by `MoveClassRewriter.applyMoves`;
+chained facade/multi-class moves in batches; whole multi-class files move when every class is requested; batches all or
+nothing; execute-plan as one batch; move-file path matching on segments, ambiguity an error, checked before writing.
+Tests: `MovePackageEndToEndTest`, `MoveFilePathMatchTest`, Maven "execute-plan writes all steps or none". Left:
 - Imports: `import old.pkg.*` users get no new import; aliased and indented imports aren't rewritten; nested,
   companion and constant imports (`old.Foo.Inner`, `old.Foo.Companion.x`) keep the old package; `package x;` and
   `package x // c` aren't matched (three package regexes).
-- No write is atomic; two batch moves to the same target overwrite each other; execute-plan applies plans partly
-  and its preview checks each step against the original files, so preview ≠ apply. Merges old "Post-execution
-  simulation drift detection".
-- Tests: no end-to-end test for moves in Gradle; none for move-package/execute-plan, errors or exit codes in Maven.
+- Writes aren't atomic per file (a crash halfway leaves some files written); two moves to the same target file in one
+  batch overwrite each other.
+- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target
+  that looks like a class, never rewrite symbols not declared in the moved file, guard on blast radius.
+- No end-to-end move test for Gradle (no TestKit).
 
 ### Gradle and Maven drift: shared orchestrators for every task
 **Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters, cross-cutting) + internal
