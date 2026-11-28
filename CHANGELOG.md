@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Calls that leave out default arguments were lost.** `biometric(picture)` on `fun biometric(dataUri: String, algorithm: … = S256)` compiles to a call to the generated `biometric$default`, which every task filtered as generated, so `biometric` had no callers and showed as an entry point (or dead code). Calls now go through the bridge to the function, in the shared call graph, like the `access$` accessors. Verified on user-registry's `NormalizationKt.biometric`.
+- **`impact` no longer lists static initializers (`<clinit>`, e.g. of enums) as entry points.**
+
+### Changed
+- **`impact` folds changed properties into one line per class.** A changed data class listed every generated getter (`getGaiaId`, …) and `componentN`/`copy` as changed methods; the "Changed" list now says `Proof: properties archiveId, gaiaId` and the summary counts methods and properties apart. The changed methods themselves are unchanged (`only=changed` still prints them all).
+
 ## 0.1.128
 
 ### Added

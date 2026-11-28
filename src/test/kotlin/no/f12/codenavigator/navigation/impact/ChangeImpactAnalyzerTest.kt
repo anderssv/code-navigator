@@ -153,4 +153,25 @@ class ChangeImpactAnalyzerTest {
         assertEquals(33, impact.impacted.single { it.method == register }.lineNumber, "the line of the call, inside the lambda")
         assertEquals(listOf(module), impact.entryPoints.map { it.method })
     }
+
+    @Test
+    fun `a static initializer is never an entry point`() {
+        val clinit = m("Algorithm", "<clinit>")
+        val g = CallGraph(mapOf(clinit to setOf(target)))
+
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target), maxDepth = 5)
+
+        assertTrue(impact.entryPoints.isEmpty(), "${impact.entryPoints}")
+    }
+
+    @Test
+    fun `changed property accessors fold into one line per class`() {
+        val changed = setOf(m("Proof", "getGaiaId"), m("Proof", "getArchiveId"), m("Proof", "isActive"), m("Proof", "component1"), m("Proof", "copy"), m("Svc", "run"))
+        val impact = ChangeImpactAnalyzer.analyze(CallGraph(emptyMap()), seeds = changed, maxDepth = 5)
+
+        val text = no.f12.codenavigator.navigation.impact.ChangeImpactFormatter.format(impact, no.f12.codenavigator.config.OutputFormat.LLM)
+
+        assertTrue(text.contains("Changed:\n  a.Proof: properties archiveId, gaiaId, isActive\n  a.Svc.run\n"), text)
+        assertTrue(text.lines().first().startsWith("Change impact of 1 method and 3 properties in 2 classes:"), text.lines().first())
+    }
 }

@@ -12,12 +12,38 @@ object ChangeImpactFormatter {
 
     private fun plural(n: Int, word: String, pluralWord: String = word + "s") = "$n " + if (n == 1) word else pluralWord
 
+    private val ACCESSOR = Regex("^(get|set)([A-Z].*)$")
+    private val DATA_CLASS_GENERATED = Regex("^(component\\d+|copy|copy\\\$default)$")
+
+    /** A changed property shows up as its getter/setter (and a data class's componentN/copy): one line per class. */
+    private data class ChangedList(val methods: List<String>, val properties: Map<String, Set<String>>)
+
+    private fun ChangeImpact.changedList(): ChangedList {
+        val methods = mutableListOf<String>()
+        val properties = sortedMapOf<String, MutableSet<String>>()
+        for (m in changed) {
+            val name = m.methodName
+            val property = ACCESSOR.matchEntire(name)?.groupValues?.get(2)?.replaceFirstChar { it.lowercase() }
+                ?: name.takeIf { it.startsWith("is") && it.length > 2 && it[2].isUpperCase() }
+            when {
+                property != null -> properties.getOrPut(m.className.toString()) { sortedSetOf() } += property
+                DATA_CLASS_GENERATED.matches(name) -> properties.getOrPut(m.className.toString()) { sortedSetOf() }
+                else -> methods += m.qualifiedName
+            }
+        }
+        properties.keys.removeAll { cls -> properties.getValue(cls).isEmpty() && methods.any { it.startsWith("$cls.") } }
+        return ChangedList(methods.sorted(), properties)
+    }
+
     private fun ChangeImpact.changedText(): String {
         val classes = changed.map { it.className }.distinct()
+        val list = changedList()
+        val propertyCount = list.properties.values.sumOf { it.size }
         return when {
             changed.size == 1 -> changed.single().qualifiedName
-            classes.size == 1 -> classes.single().toString()
-            else -> "${plural(changed.size, "changed method")} in ${plural(classes.size, "class", "classes")}"
+            propertyCount == 0 && classes.size == 1 -> classes.single().toString()
+            propertyCount == 0 -> "${plural(list.methods.size, "changed method")} in ${plural(classes.size, "class", "classes")}"
+            else -> "${plural(list.methods.size, "method")} and ${plural(propertyCount, "property", "properties")} in ${plural(classes.size, "class", "classes")}"
         }
     }
 
@@ -92,16 +118,19 @@ object ChangeImpactFormatter {
             appendLine("Skipped:")
             notes.forEach { appendLine("  $it") }
         }
+        if (impact.changed.map { it.className }.distinct().size > 1) {
+            appendLine()
+            appendLine("Changed:")
+            val list = impact.changedList()
+            list.properties.forEach { (cls, props) -> if (props.isNotEmpty()) appendLine("  $cls: properties ${props.joinToString(", ")}") }
+            list.methods.forEach { appendLine("  $it") }
+        }
         if (impact.impacted.isEmpty()) {
+            appendLine()
             appendLine("Nothing in the project calls or references it.")
             appendLine()
             appendRules(verbose)
             return@buildString
-        }
-        if (impact.changed.map { it.className }.distinct().size > 1) {
-            appendLine()
-            appendLine("Changed:")
-            impact.changed.map { it.qualifiedName }.sorted().forEach { appendLine("  $it") }
         }
         if (impact.endpoints.isNotEmpty()) {
             appendLine()

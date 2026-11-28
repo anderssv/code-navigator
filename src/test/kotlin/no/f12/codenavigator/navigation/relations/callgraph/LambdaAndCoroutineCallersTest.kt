@@ -55,4 +55,11 @@ class LambdaAndCoroutineCallersTest {
         assertTrue(tree.children.isNotEmpty(), "find-callers must not say (no callers)")
         assertEquals(listOf(ref("RegistryUserService", "createOrUpdate") to 1), impactOf("RegistryUserService", "createUser").impacted.map { it.method to it.distance })
     }
+
+    @Test
+    fun `a function called without its default arguments has the real caller, not the default bridge`() {
+        val facade = ClassName("com.example.variants.defaultargs.NormalizationKt")
+
+        assertTrue(MethodRef(facade, "normalize") in graph.callersOf(facade, "biometric"), "${graph.callersOf(facade, "biometric")}")
+    }
 }

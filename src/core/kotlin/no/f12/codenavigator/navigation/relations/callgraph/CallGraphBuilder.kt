@@ -191,6 +191,7 @@ internal object AnonymousBodies {
     private const val INVOKE_SUSPEND = "invokeSuspend"
     private const val INSTANCE_FIELD = "<field:INSTANCE>"
     private const val ACCESSOR_PREFIX = "access$"
+    private const val DEFAULT_BRIDGE = "\$default"
     private val PLUMBING = setOf("<init>", "create", "invoke", INVOKE_SUSPEND)
     private const val D = "\\$"
     private val TRAILING_INDEX = Regex(D + "\\d+" + "\$")
@@ -245,15 +246,19 @@ internal object AnonymousBodies {
     }
 
     /**
-     * A lambda or inner class calling a private member goes through a synthetic `access$name` accessor, which every
-     * task filters out as generated, taking the real caller with it. Calls are made through to the member. First,
-     * so the rest (a continuation calling its private function back through the accessor) sees the real target.
+     * Two compiler bridges every task filters out as generated, taking the real caller with them: a lambda or inner
+     * class calling a private member goes through `access$name`, and a call that leaves out default arguments goes
+     * through `name$default`. Calls are made through to the member. First, so the rest (a continuation calling its
+     * private function back through the accessor) sees the real target.
      */
     private fun throughAccessors(edges: Map<MethodRef, Set<MethodRef>>): Map<MethodRef, Set<MethodRef>> {
         var result: MutableMap<MethodRef, Set<MethodRef>>? = null
         for ((caller, callees) in edges) {
             val members = callees.filter { it.methodName.startsWith(ACCESSOR_PREFIX) }.flatMap { accessor ->
                 edges[accessor].orEmpty().filter { it.className == accessor.className && !it.methodName.startsWith(ACCESSOR_PREFIX) }
+            } + callees.filter { it.methodName.endsWith(DEFAULT_BRIDGE) }.flatMap { bridge ->
+                val function = bridge.methodName.removeSuffix(DEFAULT_BRIDGE)
+                edges[bridge].orEmpty().filter { it.className == bridge.className && it.methodName == function }
             }
             if (members.isEmpty() || callees.containsAll(members)) continue
             if (result == null) result = edges.toMutableMap()

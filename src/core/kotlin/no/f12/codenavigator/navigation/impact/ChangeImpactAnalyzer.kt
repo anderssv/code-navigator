@@ -42,7 +42,7 @@ object ChangeImpactAnalyzer {
 
     /** Constructors, property accessors and field declarations: nobody calling them is not what makes an entry point. */
     private fun isPlumbing(method: MethodRef) =
-        method.methodName == FIELD || method.methodName == "<init>" || ACCESSOR.matches(method.methodName)
+        method.methodName == FIELD || method.methodName == "<init>" || method.methodName == "<clinit>" || ACCESSOR.matches(method.methodName)
 
     private fun entryReason(
         method: MethodRef,
