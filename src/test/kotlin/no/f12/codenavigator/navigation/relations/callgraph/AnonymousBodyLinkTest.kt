@@ -86,4 +86,46 @@ class AnonymousBodyLinkTest {
 
         assertTrue(lambdaBody in CallGraphCache.read(file).calleesOf(outer.className, outer.methodName))
     }
+
+    @Test
+    fun `a non-capturing lambda class fetched through its INSTANCE field is linked like a constructed one`() {
+        val g = graph(
+            mapOf(outer to setOf(ref(lambdaClass, "<field:INSTANCE>")), ref(lambdaClass, "invoke") to setOf(delete)),
+            mapOf(lambdaClass to setOf("<init>", "invoke", "<clinit>")),
+        )
+
+        assertTrue(outer in g.callersOf(ClassName("p.$lambdaClass"), "invoke"))
+    }
+
+    @Test
+    fun `a lambda body nothing reaches is linked to the method its name belongs to`() {
+        val nested = "Routes\$register\$1\$1\$1"
+        val parent = "Routes\$register\$1"
+        val register = ref("Routes", "register")
+        val g = graph(
+            mapOf(ref(nested, "invokeSuspend") to setOf(delete), ref("Svc", "removeAll\$lambda\$0\$lambda\$1") to setOf(delete)),
+            mapOf(
+                "Routes" to setOf("register"),
+                nested to setOf("<init>", "invokeSuspend", "invoke", "create"),
+                parent to setOf("<init>", "invoke"),
+                "Svc" to setOf("removeAll", "removeAll\$lambda\$0\$lambda\$1"),
+            ),
+        )
+
+        assertTrue(ref("Svc", "removeAll") in g.callersOf(ClassName("p.Svc"), "removeAll\$lambda\$0\$lambda\$1"))
+        assertEquals(setOf(ref(parent, "invoke")), g.callersOf(ClassName("p.$nested"), "invokeSuspend"), "a nested lambda is written in the lambda around it")
+        assertEquals(setOf(register), g.callersOf(ClassName("p.$parent"), "invoke"))
+    }
+
+    @Test
+    fun `a coroutine continuation calling its own function back is not a caller`() {
+        val submit = ref("Svc", "submit")
+        val continuation = "Svc\$submit\$1"
+        val g = graph(
+            mapOf(submit to setOf(ref(continuation, "<init>"), delete), ref(continuation, "invokeSuspend") to setOf(submit)),
+            mapOf("Svc" to setOf("submit"), continuation to setOf("<init>", "invokeSuspend")),
+        )
+
+        assertEquals(emptySet(), g.callersOf(submit.className, "submit"))
+    }
 }

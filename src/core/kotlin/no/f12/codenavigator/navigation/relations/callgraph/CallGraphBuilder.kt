@@ -172,34 +172,92 @@ class CallGraph(
  * A suspend function's continuation class (`Svc$remove$1`) has the same shape, but its `invokeSuspend` calls
  * the function back; that class is skipped.
  */
+/**
+ * Links compiler-made bodies (lambdas, object expressions, coroutine state machines) to the method they are
+ * written in. Nothing in bytecode calls such a body directly, so without this a call inside a lambda has no path
+ * back to the function containing it. Applied in [CallGraph]'s constructor, so every task built on the call graph
+ * (and graphs read back from the cache) sees the same edges: this is the one place to fix it.
+ */
 internal object AnonymousBodies {
 
     private val NOT_BODY = setOf("<init>", "<clinit>", "create")
     private const val INVOKE_SUSPEND = "invokeSuspend"
+    private const val INSTANCE_FIELD = "<field:INSTANCE>"
+    private const val D = "\\$"
+    private val TRAILING_INDEX = Regex(D + "\\d+" + "\$")
+    private val KOTLIN_LAMBDA_METHOD = Regex("^(.+)" + D + "lambda" + D + "\\d+" + "\$")
+    private val JAVA_LAMBDA_METHOD = Regex("^lambda" + D + "(.+)" + D + "\\d+" + "\$")
 
     fun link(edges: Map<MethodRef, Set<MethodRef>>, declared: Map<ClassName, Set<String>>): Map<MethodRef, Set<MethodRef>> {
         if (declared.isEmpty()) return edges
-        var result: MutableMap<MethodRef, Set<MethodRef>>? = null
+        val result = edges.mapValuesTo(mutableMapOf()) { it.value.toMutableSet() }
+        var changed = false
+        val continuations = mutableSetOf<ClassName>()
+
         for ((caller, callees) in edges) {
-            val bodies = callees
-                .filter { it.methodName == "<init>" && it.className != caller.className && it.className.isSynthetic() }
-                .flatMap { ctor -> bodyMethods(ctor.className, caller, edges, declared) }
-            if (bodies.isEmpty()) continue
-            if (result == null) result = edges.toMutableMap()
-            result[caller] = callees + bodies
+            for (created in callees) {
+                if (created.className == caller.className || !created.className.isSynthetic()) continue
+                if (created.methodName != "<init>" && created.methodName != INSTANCE_FIELD) continue
+                val methods = bodyCandidates(created.className, declared)
+                // A coroutine continuation's invokeSuspend calls its own function back: plumbing, not a caller.
+                val callsBack = methods.filter { caller in edges[it].orEmpty() }
+                if (callsBack.isNotEmpty()) {
+                    continuations += created.className
+                    callsBack.forEach { result[it]?.remove(caller) }
+                    changed = true
+                    continue
+                }
+                val bodies = preferInvokeSuspend(methods)
+                if (bodies.isNotEmpty() && result.getValue(caller).addAll(bodies)) changed = true
+            }
         }
-        return result ?: edges
+
+        // Fallback by name, for bodies still unreached: lambda classes the compiler reached in a way not seen above,
+        // and lambda methods. The name says where the body is written (Outer$method$1, method$lambda$0).
+        val reached = result.values.flatMapTo(mutableSetOf()) { it }
+        for ((cls, methods) in declared) {
+            for (name in methods) {
+                val body = MethodRef(cls, name)
+                if (body in reached || name in NOT_BODY || cls in continuations) continue
+                val enclosing = enclosingOf(body, declared) ?: continue
+                result.getOrPut(enclosing) { mutableSetOf() }.add(body)
+                changed = true
+            }
+        }
+        return if (changed) result else edges
     }
 
-    private fun bodyMethods(cls: ClassName, constructor: MethodRef, edges: Map<MethodRef, Set<MethodRef>>, declared: Map<ClassName, Set<String>>): List<MethodRef> {
-        val methods = declared[cls].orEmpty()
+    private fun bodyCandidates(cls: ClassName, declared: Map<ClassName, Set<String>>): List<MethodRef> =
+        declared[cls].orEmpty()
             .filter { it !in NOT_BODY && !KotlinMethodFilter.isGenerated(it, treatLambdaBodyAsGenerated = false) }
             .map { MethodRef(cls, it) }
-        val callsBack = methods.any { constructor in edges[it].orEmpty() }
-        if (callsBack) return emptyList()
-        // A suspend lambda's invoke only creates a copy and calls invokeSuspend, where the body is.
-        return methods.filter { it.methodName == INVOKE_SUSPEND }.ifEmpty { methods }
+
+    // A suspend lambda's invoke only creates a copy and calls invokeSuspend, where the body is.
+    private fun preferInvokeSuspend(methods: List<MethodRef>) = methods.filter { it.methodName == INVOKE_SUSPEND }.ifEmpty { methods }
+
+    /** The method a compiler-made body is written in, read from its name; null when it isn't one or that method isn't declared. */
+    private fun enclosingOf(body: MethodRef, declared: Map<ClassName, Set<String>>): MethodRef? {
+        val cls = body.className
+        KOTLIN_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) ?: enclosingOf(MethodRef(cls, m.groupValues[1]), declared) }
+        JAVA_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) }
+        if (!TRAILING_INDEX.containsMatchIn(cls.toString())) return null
+        if (body !in preferInvokeSuspend(bodyCandidates(cls, declared))) return null
+        var outer = cls.toString().replace(TRAILING_INDEX, "")
+        while (true) {
+            val outerClass = ClassName(outer)
+            if (outerClass in declared) {
+                return preferInvokeSuspend(bodyCandidates(outerClass, declared)).firstOrNull()
+            }
+            val owner = ClassName(outer.substringBeforeLast('$', ""))
+            val method = outer.substringAfterLast('$')
+            if (owner.toString().isNotEmpty() && method.isNotEmpty() && method in declared[owner].orEmpty()) return MethodRef(owner, method)
+            if (!TRAILING_INDEX.containsMatchIn(outer)) return null
+            outer = outer.replace(TRAILING_INDEX, "")
+        }
     }
+
+    private fun declaredOrNull(cls: ClassName, name: String, declared: Map<ClassName, Set<String>>) =
+        MethodRef(cls, name).takeIf { name in declared[cls].orEmpty() }
 }
 
 object CallGraphBuilder {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Calls inside lambdas and coroutines were lost, and coroutine state machines showed up as callers and entry points.** Fixed once, in the call graph every task uses (find-callers, find-callees, call-paths, impact, dead, context, test-coupling):
+  - A coroutine continuation (`Svc$submit$1.invokeSuspend`) calling its own suspend function back is no longer a caller of it, so it no longer appears as a caller or as an entry point "nothing in the project calls".
+  - A lambda compiled as a class and reached through its `INSTANCE` field (non-capturing lambdas with Kotlin 1.x, `-Xlambdas=class` or `@JvmSerializableLambda`) is linked to the method that uses it, like a constructed one.
+  - Any compiler-made body still unreached is linked by its name to the method it is written in (`Outer$method$1$1`, `method$lambda$0$lambda$1`, Java `lambda$method$0`), nested lambdas through the lambda around them.
+
 ## 0.1.126
 
 ### Added

@@ -1,0 +1,40 @@
+package no.f12.codenavigator.navigation.relations.callgraph
+
+import no.f12.codenavigator.navigation.impact.ChangeImpactAnalyzer
+import no.f12.codenavigator.navigation.types.ClassName
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Calls inside transaction lambdas and suspend functions, compiled by the real Kotlin compiler (fixtures: variants/lambdacallers). */
+class LambdaAndCoroutineCallersTest {
+
+    private val graph = CallGraphBuilder.build(listOf(File("test-project/build/classes/kotlin/main"))).data
+    private val pkg = "com.example.variants.lambdacallers"
+    private fun ref(cls: String, m: String) = MethodRef(ClassName("$pkg.$cls"), m)
+
+    private fun impactOf(cls: String, m: String) =
+        ChangeImpactAnalyzer.analyze(graph, setOf(ref(cls, m)), maxDepth = 5, filter = { !it.isGenerated(treatLambdaBodyAsGenerated = false, treatInitializersAsGenerated = false) })
+
+    @Test
+    fun `a call inside a transaction lambda reaches the method that writes the lambda`() {
+        assertTrue(impactOf("UserService", "createUser").impacted.any { it.method == ref("UserFacade", "createOrUpdate") })
+        assertTrue(impactOf("UserService", "updateUser").impacted.any { it.method == ref("UserFacade", "update") })
+        assertTrue(impactOf("UserService", "store").impacted.any { it.method == ref("UserFacade", "save") })
+    }
+
+    @Test
+    fun `a suspend function's state machine is neither a caller nor an entry point`() {
+        assertEquals(setOf(ref("SubmitRoute", "handle")), graph.callersOf(ClassName("$pkg.SubmitService"), "submit"))
+
+        val entryPoints = impactOf("UserService", "store").entryPoints.map { it.method.methodName }
+        assertTrue("invokeSuspend" !in entryPoints, "$entryPoints")
+    }
+
+    @Test
+    fun `calls inside lambdas compiled as classes, capturing or not, reach the method that writes them`() {
+        assertTrue(impactOf("UserService", "createUser").impacted.any { it.method == ref("LegacyFacade", "capturing") })
+        assertTrue(impactOf("Pinger", "ping").impacted.any { it.method == ref("LegacyFacade", "nonCapturing") }, "${impactOf("Pinger", "ping").impacted}")
+    }
+}
