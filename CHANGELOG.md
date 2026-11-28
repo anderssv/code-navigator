@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- **Help and docs no longer tell agents things that aren't true.**
+  - The `| jq` recipes in agent help failed: the documented shell helper kept the CNAV marker lines. It now extracts only the result (tested by running it) and uses `-q`.
+  - config-help said `-Pllm=true`/`-Pprod-only=true` still work (they are ignored) and offered `--llm` (it fails the build); it also showed one task's description and default for every task with an option of the same name (impact's `pattern` everywhere, `depth` default 5 on find-callers, find-usages' `method` as deprecated). Each task's own option and default is now shown.
+  - `doc/tasks.md` is generated from the task registry, like `cnavHelp`, and a test fails when it is out of date. It covered about 20 of 59 tasks, used `-P` options that now fail, and described the removed `cnavLayerCheck`.
+  - README: current task names, `--format=llm` instead of `--llm`, `cnavRings` instead of `cnavLayerCheck`. AGENTS.md/CLAUDE.md: `--format=llm` instead of `-Pllm=true`, and a source layout that matches the code.
 - **safe-delete refuses when it can't rule out a usage, instead of deleting.** It used to check only bytecode calls to the exact class, from main classes, so it deleted methods that were still in use. It now refuses when:
   - another method of the same class calls it (those calls were filtered out);
   - it's called through a subclass or a supertype, or inlined (callers now come from the call graph);

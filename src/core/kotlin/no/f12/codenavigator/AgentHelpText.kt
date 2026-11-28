@@ -279,7 +279,7 @@ object AgentHelpText {
         appendLine(HelpRender.schemas(tool))
         appendLine()
         appendLine("Empty results:")
-        appendLine("  {\"results\":[],\"hints\":[\"Try ${tool.param("methods", "true")} to include method-level annotations\"]}")
+        appendLine("  {\"results\":[],\"hints\":[\"Only searching target(s): class. Use ${tool.param("target", "class,method,field")} to search everything.\"]}")
         appendLine("  hints holds actionable suggestions and may be empty. TEXT output appends the hints as plain lines.")
     }
 
@@ -294,8 +294,8 @@ object AgentHelpText {
         appendLine("  [{\"className\":\"...\"}]")
         appendLine("  ---CNAV_END---")
         appendLine()
-        appendLine("Extract the JSON:  ${u("list-classes", p("format", "json"))} | sed -n '/CNAV_BEGIN/,/CNAV_END/p'")
-        appendLine("Shell helper:      cnav() { ${tool.command} \"\$@\" | sed -n '/CNAV_BEGIN/,/CNAV_END/p'; }")
+        appendLine("Extract the JSON:  ${u("list-classes", p("format", "json"))} | sed -n '/CNAV_BEGIN/,/CNAV_END/{//!p;}'")
+        appendLine("Shell helper:      cnav() { ${tool.command} -q \"\$@\" | sed -n '/CNAV_BEGIN/,/CNAV_END/{//!p;}'; }")
         appendLine()
         appendLine("## jq examples (with the helper)")
         appendLine("  cnav ${t("list-classes")} ${p("format", "json")} | jq '.[].className'")

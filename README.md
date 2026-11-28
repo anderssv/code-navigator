@@ -48,7 +48,7 @@ plugins {
 
 Text search (grep, ripgrep) requires iterative discovery. You search for `cache.get(`, find some results, then realize you missed the Kotlin safe-call `cache?.get(`, then extension functions, then delegation patterns. Each iteration requires you to know what syntactic variant you haven't tried yet.
 
-Code Navigator sidesteps this entirely. All syntax variants compile to the same bytecode call. One `cnavCallers` query returns all call sites — complete, correct, no false positives, no missed calls. For an agent, each grep iteration is a tool call round-trip. Code Navigator eliminates that loop.
+Code Navigator sidesteps this entirely. All syntax variants compile to the same bytecode call. One `cnavFindCallers` query returns all call sites — complete, correct, no false positives, no missed calls. For an agent, each grep iteration is a tool call round-trip. Code Navigator eliminates that loop.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ Code Navigator sidesteps this entirely. All syntax variants compile to the same 
 
 ## Tasks
 
-All tasks support `--format=json` / `-Dformat=json` and `--llm` / `-Dllm=true` for compact agent output. See [doc/tasks.md](doc/tasks.md) for detailed usage with examples.
+All tasks support `--format=json` / `-Dformat=json` and `--format=llm` / `-Dformat=llm` for compact agent output. See [doc/tasks.md](doc/tasks.md) for detailed usage with examples.
 
 | Task (Gradle / Maven) | Description |
 |---|---|
@@ -69,14 +69,14 @@ All tasks support `--format=json` / `-Dformat=json` and `--llm` / `-Dllm=true` f
 | `cnavListClasses` / `cnav:list-classes` | List all classes with source files |
 | `cnavFindClass` / `cnav:find-class` | Find classes by regex pattern |
 | `cnavFindSymbol` / `cnav:find-symbol` | Find methods and fields by regex |
-| `cnavClass` / `cnav:class-detail` | Show class signature (fields, methods, interfaces) |
+| `cnavClassDetail` / `cnav:class-detail` | Show class signature (fields, methods, interfaces) |
 | `cnavContext` / `cnav:context` | Full context for a class: detail, callers, callees, interfaces |
-| `cnavCallers` / `cnav:find-callers` | Call tree: who calls this method? |
-| `cnavCallees` / `cnav:find-callees` | Call tree: what does this method call? (`branches=true`: inside the if/when/try it runs in) |
+| `cnavFindCallers` / `cnav:find-callers` | Call tree: who calls this method? |
+| `cnavFindCallees` / `cnav:find-callees` | Call tree: what does this method call? (`branches=true`: inside the if/when/try it runs in) |
 | `cnavCallPaths` / `cnav:call-paths` | Call paths from entry points to a method; with a guard, only those that skip the check |
-| `cnavInterfaces` / `cnav:find-interfaces` | Find all implementors of an interface |
+| `cnavFindInterfaces` / `cnav:find-interfaces` | Find all implementors of an interface |
 | `cnavTypeHierarchy` / `cnav:type-hierarchy` | Show inheritance tree (up and down) |
-| `cnavUsages` / `cnav:find-usages` | Find references to types, methods, fields |
+| `cnavFindUsages` / `cnav:find-usages` | Find references to types, methods, fields |
 | `cnavAnnotations` / `cnav:annotations` | Find classes/methods by annotation |
 | `cnavFindStringConstant` / `cnav:find-string-constant` | Search string literals in compiled code |
 | `cnavDead` / `cnav:dead` | Detect dead code with framework-aware filtering |
@@ -84,7 +84,7 @@ All tasks support `--format=json` / `-Dformat=json` and `--llm` / `-Dllm=true` f
 | `cnavComplexity` / `cnav:complexity` | Fan-in/fan-out complexity per class |
 | `cnavMetrics` / `cnav:metrics` | Quick project health snapshot |
 | **Package structure** (requires compilation) | |
-| `cnavDeps` / `cnav:package-deps` | Package-level dependency edges |
+| `cnavPackageDeps` / `cnav:package-deps` | Package-level dependency edges |
 | `cnavDsm` / `cnav:dsm` | Dependency Structure Matrix with cycle detection |
 | `cnavCycles` / `cnav:cycles` | Detect dependency cycles (Tarjan's SCC) |
 | `cnavStrength` / `cnav:strength` | Classify integration strength of inter-package dependencies |
@@ -100,7 +100,7 @@ All tasks support `--format=json` / `-Dformat=json` and `--llm` / `-Dllm=true` f
 | **Git activity analysis** (no compilation needed) | |
 | `cnavHotspots` / `cnav:hotspots` | Files ranked by change frequency |
 | `cnavCoupling` / `cnav:coupling` | Files that change together (temporal coupling) |
-| `cnavAge` / `cnav:code-age` | Time since last change per file |
+| `cnavCodeAge` / `cnav:code-age` | Time since last change per file |
 | `cnavAuthors` / `cnav:authors` | Distinct contributors per file |
 | `cnavChurn` / `cnav:churn` | Lines added/deleted per file |
 | `cnavVolatility` / `cnav:volatility` | Package-level volatility (change frequency and churn) |
@@ -132,7 +132,7 @@ Run these tasks in order to assess and improve your codebase structure:
 4. **`cnavMoveSuggest`** — Find classes that belong in a different package
 5. **`cnavStrength`** — Are dependencies going through contracts or concrete classes?
 6. **`cnavBalance`** — Combined verdict: which package pairs need attention?
-7. **`cnavLayerCheck`** — Enforce hexagonal layers (define in `.cnav-layers.json`)
+7. **`cnavRings`** — Rings derived from dependency inversions: adapters, service tier, domain, and the violations between them
 
 The ideal hexagonal structure:
 - **Domain packages**: COHESIVE, high internal edges, few external, no framework deps

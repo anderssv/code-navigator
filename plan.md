@@ -61,22 +61,6 @@ Agents and CI read exit codes and "No changes needed":
   change-signature with a bad `--defaults` prints a stack trace.
 - Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
 
-### Help and docs that tell agents false things
-**Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (help flow, cross-cutting, both rounds)
-
-Agents follow these literally. All 134 commands in the help texts use real options; these are wrong:
-- The agent-help `cnav()` jq helper (`AgentHelpText.kt:296`) keeps the CNAV markers, so every `| jq` recipe fails.
-- `ConfigHelpText` says `-Pllm=true`/`-Pprod-only=true` still work (silently ignored) and lists `--llm=true` (fails
-  the build); it shows one task's description and default for every task sharing an option name (`--pattern`,
-  `--depth` default 5 on callers, `--method` "deprecated" on find-usages, `--top` 50 on metrics/balance).
-- `doc/tasks.md` uses `-P` syntax 33 times (fails now) and covers ~20 of 59 tasks; README and docs describe
-  `cnavLayerCheck` (removed) and `--exclude-framework` (it is `treat-as-dead`), use deprecated task names, and
-  `rootPackage` only works for some tasks.
-- AGENTS.md: tells agents to use `-Pllm=true`; its source layout lists files that don't exist (`JsonFormatter.kt`,
-  `LlmFormatter.kt`) and calls `config/` dependency-free (it imports the refactor JSON parser).
-- dead's scope notice says the default is `all`; it is `prod`.
-- The `schemas` section example uses the deprecated `--methods=true`.
-
 ### Call graph: Kotlin edge cases still wrong
 **Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (call graph core, dead code)
 

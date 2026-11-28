@@ -2,7 +2,7 @@
 
 ## Using code-navigator on a target project
 
-When working on a project that has code-navigator installed, run `./gradlew cnavAgentHelp -Pllm=true` (or `mvn cnav:agent-help -Dllm=true` for Maven) to get detailed, up-to-date instructions on available tasks, parameters, recommended workflows, result interpretation heuristics, and JSON schemas. That output is the primary reference for using code-navigator as an agent.
+When working on a project that has code-navigator installed, run `./gradlew cnavAgentHelp --format=llm` (or `mvn cnav:agent-help -Dformat=llm` for Maven) to get detailed, up-to-date instructions on available tasks, parameters, recommended workflows, result interpretation heuristics, and JSON schemas. That output is the primary reference for using code-navigator as an agent.
 
 Refactoring operations try to be as deterministic as possible, but sometimes resort to heuristics when full type resolution is unavailable. Your LLM should be able to solve the remaining issues if the result is incorrect.
 
@@ -11,6 +11,7 @@ Refactoring operations try to be as deterministic as possible, but sometimes res
 ### Quick Reference
 
 - **Run tests**: `mise exec -- ./gradlew test`
+- **Regenerate `doc/tasks.md`** after changing tasks, params or `TaskDocs`: `CNAV_UPDATE_DOCS=1 mise exec -- ./gradlew test --tests '*TasksDocTest'` (the test fails when it is out of date)
 - **No `mise`?** (e.g. cloud sandboxes) Run `./gradlew` directly; a JDK 21 on the PATH is enough. Run one test class with `./gradlew test --tests '*CallPathFinderTest'`.
 - **Run the Maven goals end to end**: `mise exec -- ./gradlew mavenTest` — installs the plugin into `~/.m2`, then runs real `mvn` goals against `test-project-maven` (needs network the first time, ~1 min warm). Not part of `test` (Gradle excludes the JUnit tag `maven`) or of the Maven build (surefire `excludedGroups` in `pom.xml` — `mvnw deploy` runs the whole test tree, so a new tagged test needs that exclusion too); run it after touching `src/maven`, the pom, or anything the mojos depend on, and before a release. Unit tests can't see how a mojo derives source roots from a `MavenProject` or whether the plugin's own classpath is complete — both broke every refactoring goal in Kotlin projects while the unit suite was green.
 - **Publish locally**: `mise exec -- ./gradlew publishToMavenLocal`
@@ -48,22 +49,25 @@ src/
 
 **`registry/`** — task registration and build tool support:
 - `TaskRegistry.kt` — `ParamDef`/`TaskDef` DSL, all task+param definitions
+- `TaskDocs.kt`, `TaskDoc.kt` — per-task help text (`DocTemplate` placeholders)
 - `BuildTool.kt` — goal-to-task-name mapping (Gradle/Maven)
-- `CacheFreshness.kt` — cache staleness detection
+- `ClassFileStaleness.kt` — stale-class check and the compile-first policy (`StalenessPolicy`)
 
-**`formatting/`** — output formatters:
-- `JsonFormatter.kt`, `LlmFormatter.kt`, `TableFormatter.kt` — output formatters
-- `OutputWrapper.kt` — wraps output with LLM markers
+**`formatting/`** — shared output building (each feature has its own `*Formatter` next to its analysis):
+- `JsonBuilder.kt` — JSON building helpers; `LlmFormatting.kt`, `TableFormatter.kt` — shared text helpers
+- `OutputWrapper.kt` — wraps output with the CNAV markers
+- `TaskGuidance.kt` — structured purpose/parameters/interpretation for a task's output
 - `DsmOutputFormatter.kt` — formats DSM orchestrator results (distance/strength)
 
-**`config/`** — dependency-free leaf package:
+**`config/`**:
 - `OutputFormat.kt` — `OutputFormat` enum (TEXT/JSON/LLM), imported by all `*Config` classes
+- `CnavConfig.kt` — reads `cnav-config.json` (uses the refactor package's JSON parser; see plan.md "JSON in and out")
 
 **`navigation/`** — bytecode-based analysis (requires compiled `classes`). Organized into sub-packages by feature:
 
 - **`types/`**: `DomainTypes.kt` (`ClassName`, `PackageName`, `AnnotationName`, `SourceSet`), `TypeMatcher.kt`, `FrameworkPresets.kt`, `PatternEnhancer.kt`
 - **`bytecode/`**: `BytecodeReader.kt` (`ScanResult<T>`), `KotlinMethodFilter.kt`, `LambdaCollapser.kt`, `SkippedFileReporter.kt`, `ProjectClassScanner.kt`, `RootPackageDetector.kt`, `SourceSetResolver.kt`, `AnnotationParameterCollector.kt`
-- **`cache/`**: `FileCache.kt`, `CacheFreshness.kt`
+- **`cache/`**: `FileCache.kt` (one cache file per class set: a hash of the class directories in the name), `CacheFreshness.kt` (timestamp check, atomic writes)
 - **`annotation/`**: `AnnotationExtractor`, `AnnotationQueryBuilder`, `AnnotationQueryConfig`, `AnnotationQueryFormatter`
 - **`relations/callgraph/`**: `CallGraphBuilder` (ASM → `CallGraph`; `AnonymousBodies` links a lambda/object class's construction to its body), `CallGraphCache`, `CallGraphConfig`, `CallTreeBuilder` (→ `CallTreeNode`), `CallTreeFormatter`, `CallPathFinder`/`CallPathFormatter`/`CallPathConfig`/`CallPathOrchestrator` (call-paths), `FindUsagesConfig`, `UsageFormatter`, `UsageScanner`
 - **`branches/`** (`branches=true` on find-callees and call-paths): `BranchScanner` (Kotlin PSI → compiler-free `FunctionBranches`; needs the PSI worker in Gradle), `BranchCodec` (crosses the worker boundary), `BranchPlacer` (bytecode callees into branches), `BranchFormatter`, `BranchAnnotator` (call trees and paths)
@@ -88,7 +92,7 @@ src/
 - `CodeNavigatorPlugin.kt` — registers all tasks
 - One `*Task.kt` per task (e.g. `FindCallersTask`, `FindUsagesTask`, `DeadCodeTask`)
 - Each task declares `@Option`-annotated properties matching its `TaskDef.params` from TaskRegistry
-- `CodeNavigatorTask` — abstract base class providing shared options (`format`, `llm`) and `buildOptionsMap()` helper
+- `CodeNavigatorTask` — abstract base class providing the shared `format` option and the `buildOptionsMap()` helper
 
 ### Maven mojos (`src/maven/kotlin/.../maven/`)
 

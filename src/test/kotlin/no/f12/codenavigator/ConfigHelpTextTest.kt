@@ -13,7 +13,7 @@ class ConfigHelpTextTest {
         val text = ConfigHelpText.generate(BuildTool.GRADLE)
 
         assertTrue(text.contains(TaskRegistry.FORMAT.render(BuildTool.GRADLE)))
-        assertTrue(text.contains(TaskRegistry.LLM.render(BuildTool.GRADLE)))
+        kotlin.test.assertFalse(text.lines().any { it.trimStart().startsWith(TaskRegistry.LLM.render(BuildTool.GRADLE)) }, "llm is deprecated and not offered")
     }
 
     @Test
@@ -21,7 +21,7 @@ class ConfigHelpTextTest {
         val text = ConfigHelpText.generate(BuildTool.MAVEN)
 
         assertTrue(text.contains(TaskRegistry.FORMAT.render(BuildTool.MAVEN)))
-        assertTrue(text.contains(TaskRegistry.LLM.render(BuildTool.MAVEN)))
+        kotlin.test.assertFalse(text.lines().any { it.trimStart().startsWith(TaskRegistry.LLM.render(BuildTool.MAVEN)) }, "llm is deprecated and not offered")
     }
 
     @Test
@@ -177,9 +177,8 @@ class ConfigHelpTextTest {
     fun `method parameter mentions find-usages task`() {
         val text = ConfigHelpText.generate(BuildTool.GRADLE)
 
-        val methodLine = text.lines().first { it.contains(TaskRegistry.METHOD.render(BuildTool.GRADLE)) }
         assertTrue(
-            methodLine.contains(TaskRegistry.FIND_USAGES.taskName(BuildTool.GRADLE)),
+            text.lines().any { it.contains(TaskRegistry.METHOD.render(BuildTool.GRADLE)) && it.contains(TaskRegistry.FIND_USAGES.taskName(BuildTool.GRADLE)) },
             "method parameter should mention usages task",
         )
     }

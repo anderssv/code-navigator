@@ -19,9 +19,8 @@ object ConfigHelpText {
         appendLine("Example: ${tool.usage("find-class", tool.param("pattern", "Service"), tool.param("format", "json"))}")
         if (tool == BuildTool.GRADLE) {
             appendLine()
-            appendLine("Canonical flags: --format=llm|json|text and --scope=all|prod|test.")
-            appendLine("The legacy `-Pllm=true` and `-Pprod-only=true` project properties are deprecated aliases")
-            appendLine("(still honored, but prefer --format / --scope).")
+            appendLine("Output and scope: --format=llm|json|text and --scope=all|prod|test. Task options go after the task name;")
+            appendLine("`-P` project properties are not read (except -Pcnav.compile and -Pcnav.allowStale).")
         }
         if (tool == BuildTool.GRADLE) {
             appendLine()
@@ -38,7 +37,6 @@ object ConfigHelpText {
         appendLine("--- Global Parameters (all tasks) ---")
         appendLine()
         appendLine("  ${TaskRegistry.FORMAT.render(tool)}             ${TaskRegistry.FORMAT.description}")
-        appendLine("  ${TaskRegistry.LLM.render(tool)}                ${TaskRegistry.LLM.description}")
 
         val sections = buildParamSections()
         for (section in sections) {
@@ -139,17 +137,11 @@ object ConfigHelpText {
                 .filter { it.name !in excludeNames }
                 .map { param -> param to task }
         }
-        val grouped = allParams.groupBy(
-            keySelector = { it.first.name },
-            valueTransform = { it },
-        )
-        return grouped.map { (_, pairs) ->
-            val param = pairs.first().first
-            ParamEntry(
-                param = param,
-                tasks = pairs.map { it.second },
-                defaultNote = param.defaultValue?.let { "default: $it" },
-            )
+        // Grouped by the option itself and its default for the task, not by name: tasks give the same name different
+        // meanings (impact's pattern, find-usages' method) and different defaults.
+        val grouped = allParams.groupBy { (param, task) -> param to defaultFor(param, task) }
+        return grouped.map { (key, pairs) ->
+            ParamEntry(param = key.first, tasks = pairs.map { it.second }, defaultNote = key.second?.let { "default: $it" })
         }
     }
 
@@ -162,7 +154,9 @@ object ConfigHelpText {
             ParamEntry(
                 param = param,
                 tasks = listOf(task),
-                defaultNote = param.defaultValue?.let { "default: $it" },
+                defaultNote = defaultFor(param, task)?.let { "default: $it" },
             )
         }
+
+    private fun defaultFor(param: ParamDef<*>, task: TaskDef): String? = task.paramDefaultOverrides[param.name] ?: param.defaultValue
 }
