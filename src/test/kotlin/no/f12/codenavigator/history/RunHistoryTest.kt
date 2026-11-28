@@ -250,4 +250,12 @@ class RunHistoryTest {
         )
         assertTrue(RunHistory.fingerprint(base) != RunHistory.fingerprint(base + ("scope" to "all")))
     }
+
+    @Test
+    fun `huge numbers in history options are ignored with a warning, never thrown`() {
+        for (opts in listOf(mapOf("compare-with" to "99999999999"), mapOf("compare-with" to "99999999999999999999d"), mapOf("trend" to "999999999999999w"))) {
+            val parsed = HistoryOptions.from(opts)
+            assertEquals(1, parsed.warnings.size, "$opts")
+        }
+    }
 }

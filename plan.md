@@ -13,14 +13,6 @@ Open work, ordered by value against complexity: the top of each section first. D
 
 Fix these first: each one gives wrong answers, damages code, or misleads an agent today, and none needs a redesign.
 
-### Flags and numbers: parse what was given, reject what can't be parsed
-**Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (registry)
-
-- Done: flags take `true`/`false` (`ParamDef.flagValue`), and adapters no longer test flags themselves.
-- INT/DOUBLE/BOOLEAN that don't parse silently become the default (`top=abc` gives 50); DATE fails. Fail with the
-  task's usage hint. (Hard to decide for config files that rely on today's leniency: warn first?)
-- Long numbers in `--compare-with`/durations throw in `RunHistory` although history must never fail a task.
-
 ### Call graph: Kotlin edge cases still wrong
 **Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (call graph core, help)
 

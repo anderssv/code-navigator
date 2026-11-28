@@ -1,5 +1,18 @@
 # Plan — Completed
 
+### ~~Flags and numbers: parse what was given, reject what can't be parsed~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (registry)
+
+- Done: flags take `true`/`false` (`ParamDef.flagValue`), and adapters no longer test flags themselves.
+- INT/DOUBLE/BOOLEAN that don't parse silently become the default (`top=abc` gives 50); DATE fails. Fail with the
+  task's usage hint. (Hard to decide for config files that rely on today's leniency: warn first?)
+- Long numbers in `--compare-with`/durations throw in `RunHistory` although history must never fail a task.
+
+**Done**: `ParamType` INT/DOUBLE/BOOLEAN/DATE reject what doesn't parse; `ParamDef.parse` trims and names the option.
+Config files get the same error (decided against warn-first: a wrong value silently ignored is the bug). Tests:
+`ParamValueTest`, `RunHistoryTest`.
+
+
 ### ~~Git: one runner, refs validated, paths decoded~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (git flow, cross-cutting, both rounds)
 

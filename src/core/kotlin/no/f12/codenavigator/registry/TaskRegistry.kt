@@ -31,19 +31,19 @@ sealed class ParamType<T>(val parse: (value: String?, defaultValue: String?) -> 
 
     data object BOOLEAN : ParamType<Boolean>(
         parse = { value, defaultValue ->
-            value?.toBoolean() ?: (defaultValue?.toBoolean() ?: false)
+            (value ?: defaultValue)?.let { v -> v.toBooleanStrictOrNull() ?: throw IllegalArgumentException("expected true or false, got '$v'") } ?: false
         },
     )
 
     data object INT : ParamType<Int>(
         parse = { value, defaultValue ->
-            value?.toIntOrNull() ?: defaultValue?.toIntOrNull() ?: 0
+            (value ?: defaultValue)?.let { v -> v.toIntOrNull() ?: throw IllegalArgumentException("expected a whole number, got '$v'") } ?: 0
         },
     )
 
     data object DOUBLE : ParamType<Double>(
         parse = { value, defaultValue ->
-            value?.toDoubleOrNull() ?: defaultValue?.toDoubleOrNull() ?: 0.0
+            (value ?: defaultValue)?.let { v -> v.toDoubleOrNull() ?: throw IllegalArgumentException("expected a number, got '$v'") } ?: 0.0
         },
     )
 
@@ -55,7 +55,9 @@ sealed class ParamType<T>(val parse: (value: String?, defaultValue: String?) -> 
 
     data object DATE : ParamType<LocalDate>(
         parse = { value, _ ->
-            value?.let { LocalDate.parse(it) } ?: LocalDate.now().minusYears(1)
+            value?.let { v ->
+                try { LocalDate.parse(v) } catch (_: java.time.format.DateTimeParseException) { throw IllegalArgumentException("expected a date like 2026-01-31, got '$v'") }
+            } ?: LocalDate.now().minusYears(1)
         },
     )
 }
@@ -82,7 +84,12 @@ data class ParamDef<T>(
         false -> tool.param(name, valuePlaceholder)
     }
 
-    fun parse(value: String?): T = type.parse(value, defaultValue)
+    fun parse(value: String?): T =
+        try {
+            type.parse(value?.trim(), defaultValue)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("'$name': ${e.message}", e)
+        }
 
     fun parseFrom(properties: Map<String, String?>): T =
         if (type is ParamType.FLAG) {

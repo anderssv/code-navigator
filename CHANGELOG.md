@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **Option values that don't parse are an error naming the option, not a silent default.** `--top=abc` gave 50, `--min-...=high` gave the default, a boolean option took `yes` as `false`; a bad date threw a raw parse exception. This includes values from `cnav-config.json`. Report's `top` and type-affinity's `threshold` now go through the same parsing. Very large numbers in `--compare-with`/`--trend` no longer crash; they are ignored with a warning like other bad values.
 - **Git: one runner, correct paths, one meaning of "changed since".**
   - Files with non-ASCII names (æøå) were dropped (git quoted them); paths with spaces were dropped from impact's `--changed-since`.
   - git's warnings were read as file names; they are now kept apart, shown when git fails, and a hung git is stopped.

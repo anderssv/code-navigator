@@ -27,7 +27,7 @@ data class ReportConfig(
         fun parse(properties: Map<String, String?>): ReportConfig = ReportConfig(
             scope = Scope.parse(properties["scope"]),
             packageFilter = properties["package-filter"]?.let { PackageName(it) },
-            top = properties["top"]?.toIntOrNull() ?: 20,
+            top = TaskRegistry.TOP.copy(defaultValue = "20").parseFrom(properties),
             deadCode = DeadCodeConfig.parse(properties),
             moveSuggest = MoveSuggestConfig.parse(properties),
             cohesion = CohesionConfig.parse(properties),

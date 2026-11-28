@@ -106,10 +106,10 @@ class ParamDefTest {
     }
 
     @Test
-    fun `parse returns default when value is non-numeric for INT`() {
+    fun `parse rejects a non-numeric INT instead of using the default`() {
         val param = ParamDef("top", "<N>", "Max results", flag = false, defaultValue = "50", enhancePattern = false, type = ParamType.INT)
 
-        assertEquals(50, param.parse("abc"))
+        kotlin.test.assertFailsWith<IllegalArgumentException> { param.parse("abc") }
     }
 
     @Test

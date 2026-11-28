@@ -62,7 +62,7 @@ data class HistoryOptions(
             val compareText = properties["compare-with"]
             val compareWith = when {
                 compareText.isNullOrBlank() -> CompareWith.Previous
-                compareText.all { it.isDigit() } && compareText.toInt() >= 1 -> CompareWith.RunsBack(compareText.toInt())
+                compareText.all { it.isDigit() } && (compareText.toIntOrNull() ?: 0) >= 1 -> CompareWith.RunsBack(compareText.toInt())
                 else -> parseDuration(compareText)?.let { CompareWith.AtLeastOld(it, compareText) }
                     ?: CompareWith.Previous.also { warnings += "Ignoring --compare-with=$compareText: expected a run count (3) or an age (12h, 7d, 2w)." }
             }
@@ -76,7 +76,7 @@ data class HistoryOptions(
 
         private fun parseDuration(text: String): Long? {
             val match = DURATION.matchEntire(text.trim().lowercase()) ?: return null
-            val amount = match.groupValues[1].toLong()
+            val amount = match.groupValues[1].toLongOrNull() ?: return null
             if (amount < 1) return null
             val unit = when (match.groupValues[2]) {
                 "s" -> 1_000L
@@ -85,7 +85,7 @@ data class HistoryOptions(
                 "d" -> 86_400_000L
                 else -> 7 * 86_400_000L
             }
-            return amount * unit
+            return runCatching { Math.multiplyExact(amount, unit) }.getOrNull()
         }
     }
 }

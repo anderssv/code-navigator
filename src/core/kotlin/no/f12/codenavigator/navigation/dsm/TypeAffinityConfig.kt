@@ -14,7 +14,7 @@ data class TypeAffinityConfig(
         fun parse(properties: Map<String, String?>): TypeAffinityConfig {
             val format = ParamDef.parseFormat(properties)
             val pkg = TaskRegistry.PACKAGE.parseRequiredFrom(properties)
-            val threshold = properties["threshold"]?.toIntOrNull() ?: 1
+            val threshold = TaskRegistry.AFFINITY_THRESHOLD.copy(defaultValue = "1").parseFrom(properties)
 
             return TypeAffinityConfig(
                 targetPackage = PackageName(pkg),
