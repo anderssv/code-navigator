@@ -51,7 +51,7 @@ class RankMojo : AbstractMojo() {
 
         val config = RankConfig.parse(TaskRegistry.RANK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.RANK, buildPropertyMap())))
 
-        val result = CallGraphCache.getOrBuildTagged(File(project.build.directory, "cnav/call-graph.cache"), taggedDirs)
+        val result = CallGraphCache.getOrBuildTagged(File(project.build.directory, "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
         SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { log.warn(it) }
         val graph = result.data

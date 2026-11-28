@@ -369,4 +369,31 @@ class CallGraphCacheTest {
         }
         File(dir, simpleFileName).writeBytes(writer.toByteArray())
     }
+
+    @Test
+    fun `supertypes and method names with commas survive the cache`(@org.junit.jupiter.api.io.TempDir dir: java.io.File) {
+        val graph = CallGraphBuilder.build(listOf(java.io.File("test-project/build/classes/kotlin/main"))).data
+        val file = java.io.File(dir, "cache")
+        val named = no.f12.codenavigator.navigation.types.ClassName("a.Test")
+        val withComma = CallGraph(emptyMap(), declaredMethods = mapOf(named to setOf("handles a, b and c")))
+
+        CallGraphCache.write(file, graph)
+        val read = CallGraphCache.read(file)
+        CallGraphCache.write(file, withComma)
+
+        val impl = no.f12.codenavigator.navigation.types.ClassName("com.example.variants.inherited.Impl")
+        kotlin.test.assertEquals(graph.allSupertypesOf(impl), read.allSupertypesOf(impl))
+        kotlin.test.assertEquals(setOf("handles a, b and c"), CallGraphCache.read(file).declaredMethodsOf(named))
+    }
+
+    @Test
+    fun `call-graph cache file names only come from CallGraphCache, so a version bump reaches every task`() {
+        val literal = Regex(""""[^"]*call-graph[^"]*\.cache"""")
+        val offenders = listOf("src/core", "src/gradle", "src/maven").flatMap { root ->
+            java.io.File(root).walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "CallGraphCache.kt" }
+                .filter { literal.containsMatchIn(it.readText()) }.map { it.path }.toList()
+        }
+
+        kotlin.test.assertEquals(emptyList(), offenders)
+    }
 }

@@ -200,9 +200,9 @@ object CallTreeBuilder {
         method: MethodRef,
         classToInterfaces: Map<ClassName, Set<ClassName>>,
     ): Set<MethodRef> {
-        if (classToInterfaces.isEmpty()) return emptySet()
-        // When looking for callers of Impl.method(), also find callers of Interface.method()
-        val interfaces = classToInterfaces[method.className] ?: emptySet()
+        // When looking for callers of Impl.method(), also find callers of every supertype's method(): an interface
+        // implemented directly, through an abstract base, or through a sub-interface.
+        val interfaces = classToInterfaces[method.className].orEmpty() + graph.allSupertypesOf(method.className)
         return interfaces.flatMap { iface ->
             graph.callersOf(iface, method.methodName)
         }.toSet()

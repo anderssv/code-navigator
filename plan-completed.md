@@ -1,5 +1,31 @@
 # Plan — Completed
 
+### ~~Inherited members lose their callers (call graph)~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (queries, dead code, both rounds; confirmed by running cnav on itself)
+
+A call through a subclass is recorded on the subclass (`Sub.foo`) and never mapped to the class that declares `foo`.
+Verified: `cnavFindCallers --pattern='CodeNavigatorTask.buildOptionsMap$'` gives 0 callers; 57 Gradle tasks call it.
+Everything built on the call graph inherits it:
+- find-callers, impact, find-usages, call-paths: no callers or usages for inherited methods.
+- dead code: they are reported HIGH (on cnav: `FileCache.getOrBuild`/`read`/`write`, every `taskOptionsMap`).
+  `DeadCodeFinder.kt:142-202` spreads liveness down to subclasses, never up.
+- Interfaces and abstract bases are looked up one level only (`CallTreeBuilder.resolveInterfaceDispatchCallers`,
+  `ChangeImpactAnalyzer.callersOf`): `Impl : AbstractBase : Port` and sub-interfaces lose callers and callees.
+
+Fix once, in the call graph: resolve a call's owner up the superclass chain to the declaring class (the class files
+have the hierarchy), and walk all supertypes, not one level. Tests with real fixtures (inherited method, abstract
+base, sub-interface).
+
+Merges: "Potentially dead code in cnav's own codebase" (the `FileCache`/`*Cache.build()` methods it lists are this
+bug), and the dead-code "base-class method only called through a subclass" finding.
+
+**Done**: `DeclaringClasses.resolve` (applied in `CallGraph`'s constructor, so cached graphs get it too) rewrites each
+callee to the project class that declares the method, walking superclasses then interfaces at any depth; the builder
+records each class's supertypes and the cache stores them. `CallGraph.allSupertypesOf` replaced the one-level
+interface lookup in `CallTreeBuilder` and `ChangeImpactAnalyzer`. Tests: `InheritedCallersTest` and
+`DeadInheritedMethodsTest` on real fixtures (`variants/inherited`); on cnav itself `buildOptionsMap` has 57 callers.
+
+
 ## Moved from plan.md in the 2026-11-28 clean-up
 
 Done, fixed, not reproduced or superseded items that were still in plan.md.

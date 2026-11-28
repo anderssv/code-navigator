@@ -104,7 +104,7 @@ abstract class DeadCodeTask : WorkspaceAnalysisTask() {
         val testClassDirectories = workspace.classDirectories(Scope.TEST).filter { it.exists() }
         val testGraph = if (testClassDirectories.isNotEmpty()) {
             CallGraphCache.getOrBuild(
-                File(cacheDir, "test-call-graph.cache"),
+                File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.TEST_FILE_NAME),
                 testClassDirectories,
             ).data
         } else {

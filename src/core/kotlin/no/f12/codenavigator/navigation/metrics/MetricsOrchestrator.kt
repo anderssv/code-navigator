@@ -52,7 +52,7 @@ object MetricsOrchestrator {
 
         val testClassDirectories = taggedDirs.filter { it.second == SourceSet.TEST }.map { it.first }
         val testGraph = if (testClassDirectories.isNotEmpty()) {
-            CallGraphCache.getOrBuild(File(cacheDir, "test-call-graph.cache"), testClassDirectories).data
+            CallGraphCache.getOrBuild(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.TEST_FILE_NAME), testClassDirectories).data
         } else {
             null
         }

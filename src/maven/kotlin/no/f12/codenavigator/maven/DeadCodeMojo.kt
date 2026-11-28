@@ -87,7 +87,7 @@ class DeadCodeMojo : AbstractMojo() {
 
         val testClassesDir = File(project.build.testOutputDirectory)
         val testGraph = if (testClassesDir.exists()) {
-            CallGraphCache.getOrBuild(File(cacheDir, "test-call-graph.cache"), listOf(testClassesDir)).data
+            CallGraphCache.getOrBuild(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.TEST_FILE_NAME), listOf(testClassesDir)).data
         } else {
             null
         }

@@ -13,25 +13,6 @@ Open work, ordered by value against complexity: the top of each section first. D
 
 Fix these first: each one gives wrong answers, damages code, or misleads an agent today, and none needs a redesign.
 
-### Inherited members lose their callers (call graph)
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (queries, dead code, both rounds; confirmed by running cnav on itself)
-
-A call through a subclass is recorded on the subclass (`Sub.foo`) and never mapped to the class that declares `foo`.
-Verified: `cnavFindCallers --pattern='CodeNavigatorTask.buildOptionsMap$'` gives 0 callers; 57 Gradle tasks call it.
-Everything built on the call graph inherits it:
-- find-callers, impact, find-usages, call-paths: no callers or usages for inherited methods.
-- dead code: they are reported HIGH (on cnav: `FileCache.getOrBuild`/`read`/`write`, every `taskOptionsMap`).
-  `DeadCodeFinder.kt:142-202` spreads liveness down to subclasses, never up.
-- Interfaces and abstract bases are looked up one level only (`CallTreeBuilder.resolveInterfaceDispatchCallers`,
-  `ChangeImpactAnalyzer.callersOf`): `Impl : AbstractBase : Port` and sub-interfaces lose callers and callees.
-
-Fix once, in the call graph: resolve a call's owner up the superclass chain to the declaring class (the class files
-have the hierarchy), and walk all supertypes, not one level. Tests with real fixtures (inherited method, abstract
-base, sub-interface).
-
-Merges: "Potentially dead code in cnav's own codebase" (the `FileCache`/`*Cache.build()` methods it lists are this
-bug), and the dead-code "base-class method only called through a subclass" finding.
-
 ### Call-graph and other caches: one versioned name, checked against what built them, safe writes
 **Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (call graph core, build hooks, dead code, cross-cutting) + internal
 
@@ -39,18 +20,14 @@ Results depend on which task ran last, and upgrades keep old graphs:
 - Tasks share `call-graph-v2.cache`/`interface-registry.cache` but build them from different class sets (prod only vs
   prod+test). `FileCache.getOrBuild` only compares timestamps of the reader's own directories, so dead code reads a
   graph with test classes (on cnav: 0 TEST_ONLY findings, and with `--scope=all` every test class HIGH dead).
-- The `-v2` rename only reached half the callers: `CallGraphCache.cacheFileFor` (`call-graph.cache`,
-  `call-graph-<scope>.cache`), `test-call-graph.cache`, and Rank/Complexity/ChangedSince/Converge/Metrics/Report/
-  PackageDeps still use old names, so they read graphs without inline/lambda/accessor edges.
 - `FileCache.atomicWrite` uses one fixed `.tmp` name and ignores `renameTo`'s result: concurrent runs can leave a
   truncated cache that reads as fresh. Same for the run history (`RunHistory.kt:134/287`).
-- Declared method names are joined with `,`; Kotlin backtick test names can contain commas, so a cached graph differs
-  from a fresh one.
 - Skipped-file warnings are lost on a cache hit; an empty test class directory makes the tagged graph rebuild on
   every run; the cache timestamp is taken after the scan; a removed directory still counts as fresh.
 - With `-Pcnav.compile=false` the staleness check compares newest source and class across all modules at once.
 
-Fix: one cache key per (format version, task's class set); store the set and check it on read; unique temp file +
+Done: every call-graph cache name carries the format version (`CallGraphCache.VERSION`, guarded by a test), and
+method names are stored with `;`. Left: a key per task's class set; store the set and check it on read; unique temp file +
 atomic move; a structured format (merges the old "Structured cache format"); measure whether the cache is worth
 keeping at all (old idea "Remove cnav disk cache entirely").
 

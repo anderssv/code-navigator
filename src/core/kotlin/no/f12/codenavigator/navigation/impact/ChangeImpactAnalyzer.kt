@@ -80,7 +80,8 @@ object ChangeImpactAnalyzer {
 
         fun callersOf(method: MethodRef): Set<MethodRef> {
             val direct = graph.callersOf(method.className, method.methodName)
-            val viaInterfaces = classToInterfaces[method.className].orEmpty().flatMap { graph.callersOf(it, method.methodName) }
+            val supertypes = classToInterfaces[method.className].orEmpty() + graph.allSupertypesOf(method.className)
+            val viaInterfaces = supertypes.flatMap { graph.callersOf(it, method.methodName) }
             return (direct + viaInterfaces).filterTo(mutableSetOf()) { filter == null || filter(it) }
         }
 

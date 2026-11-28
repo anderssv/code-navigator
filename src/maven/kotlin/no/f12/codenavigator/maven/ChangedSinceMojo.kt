@@ -82,7 +82,7 @@ class ChangedSinceMojo : AbstractMojo() {
             return
         }
 
-        val result = CallGraphCache.getOrBuild(File(project.build.directory, "cnav/call-graph.cache"), resolver.classDirectories)
+        val result = CallGraphCache.getOrBuild(File(project.build.directory, "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), resolver.classDirectories)
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
         SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { log.warn(it) }
         val graph = result.data

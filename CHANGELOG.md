@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Methods called through a subclass or a sub-interface had no callers.** Bytecode names the class a call is made through (`ConcreteTask.buildOptions`), not the class that declares the method (`BaseTask.buildOptions`), and the call graph kept it that way, so find-callers, impact, find-usages and call-paths found nothing for inherited methods, and dead code reported them dead with HIGH confidence. On cnav's own code, `CodeNavigatorTask.buildOptionsMap` went from 0 callers to the 57 tasks that call it. The call graph now resolves every call to the declaring project class, through superclasses and interfaces at any depth, once, so every task sees it. Callers through an interface are also found when the interface is reached through an abstract base class or a sub-interface (`Impl : AbstractBase : Port`), in call trees and impact.
+- **Every call-graph cache file name now carries the format version** (`call-graph-v3.cache`, `test-call-graph-v3.cache`, the per-scope files). The previous rename missed Rank, Complexity, ChangedSince, Converge, Metrics, Report, PackageDeps and dead code's test cache, which kept reading graphs from before the inline and lambda fixes. A test now fails on any cache name written outside `CallGraphCache`.
+- **Test names containing a comma no longer break the call-graph cache** (method names were stored comma-separated, so a cached graph differed from a fresh one).
+
 ## 0.2.1
 
 ### Fixed

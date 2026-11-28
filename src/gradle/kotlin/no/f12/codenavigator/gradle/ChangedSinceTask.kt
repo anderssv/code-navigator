@@ -76,7 +76,7 @@ abstract class ChangedSinceTask : CodeNavigatorTask() {
             return
         }
 
-        val cacheFile = File(project.layout.buildDirectory.asFile.get(), "cnav/call-graph.cache")
+        val cacheFile = File(project.layout.buildDirectory.asFile.get(), "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val result = CallGraphCache.getOrBuild(cacheFile, resolver.classDirectories)
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
         SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { logger.warn(it) }

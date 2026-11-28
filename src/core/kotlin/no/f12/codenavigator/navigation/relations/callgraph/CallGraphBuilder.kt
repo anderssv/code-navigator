@@ -30,8 +30,11 @@ class CallGraph(
     private val sourceSets: Map<ClassName, SourceSet> = emptyMap(),
     private val declaredMethods: Map<ClassName, Set<String>> = emptyMap(),
     private val testAnnotatedClasses: Set<ClassName> = emptySet(),
+    /** Each class's direct superclass and interfaces, project and library alike. */
+    private val supertypes: Map<ClassName, List<ClassName>> = emptyMap(),
 ) {
-    private val callerToCallees: Map<MethodRef, Set<MethodRef>> = AnonymousBodies.link(callerToCallees, declaredMethods)
+    private val callerToCallees: Map<MethodRef, Set<MethodRef>> =
+        AnonymousBodies.link(DeclaringClasses.resolve(callerToCallees, declaredMethods, supertypes), declaredMethods)
 
     private val calleeToCallers: Map<MethodRef, Set<MethodRef>> by lazy {
         val inverted = mutableMapOf<MethodRef, MutableSet<MethodRef>>()
@@ -164,6 +167,13 @@ class CallGraph(
 
     fun testAnnotatedClasses(): Set<ClassName> = testAnnotatedClasses
 
+    /** Every superclass and interface of [className], at any depth. */
+    fun allSupertypesOf(className: ClassName): Set<ClassName> = DeclaringClasses.allSupertypes(className, supertypes)
+
+    fun forEachSupertype(action: (className: ClassName, supertypes: List<ClassName>) -> Unit) {
+        supertypes.forEach { (cls, types) -> action(cls, types) }
+    }
+
     fun forEachDeclaredMethod(action: (className: ClassName, methods: Set<String>) -> Unit) {
         declaredMethods.forEach { (className, methods) -> action(className, methods) }
     }
@@ -179,6 +189,60 @@ class CallGraph(
  * A suspend function's continuation class (`Svc$remove$1`) has the same shape, but its `invokeSuspend` calls
  * the function back; that class is skipped.
  */
+/**
+ * A call names the class it is made through, not the class that declares the method: `sub.buildOptions()` is
+ * `ConcreteTask.buildOptions` in bytecode even when `BaseTask` declares it, and `subPort.op()` names the sub-interface.
+ * Resolved here, once, to the declaring project class (superclasses before interfaces, at any depth), so callers,
+ * usages, impact, paths and dead code all see the call on the method that has it. Applied in [CallGraph]'s
+ * constructor, so graphs read back from the cache get it too. Library classes, and methods no project supertype
+ * declares, are left as they are.
+ */
+internal object DeclaringClasses {
+
+    fun resolve(
+        edges: Map<MethodRef, Set<MethodRef>>,
+        declared: Map<ClassName, Set<String>>,
+        supertypes: Map<ClassName, List<ClassName>>,
+    ): Map<MethodRef, Set<MethodRef>> {
+        if (supertypes.isEmpty()) return edges
+        val cache = mutableMapOf<MethodRef, MethodRef>()
+        var result: MutableMap<MethodRef, Set<MethodRef>>? = null
+        for ((caller, callees) in edges) {
+            val resolved = callees.mapTo(mutableSetOf()) { callee -> cache.getOrPut(callee) { declaringOf(callee, declared, supertypes) } }
+            if (resolved != callees) {
+                if (result == null) result = edges.toMutableMap()
+                result[caller] = resolved
+            }
+        }
+        return result ?: edges
+    }
+
+    private fun declaringOf(callee: MethodRef, declared: Map<ClassName, Set<String>>, supertypes: Map<ClassName, List<ClassName>>): MethodRef {
+        val name = callee.methodName
+        if (callee.className !in supertypes || name.startsWith("<")) return callee
+        if (name in declared[callee.className].orEmpty()) return callee
+        val queue = ArrayDeque(supertypes[callee.className].orEmpty())
+        val seen = mutableSetOf(callee.className)
+        while (queue.isNotEmpty()) {
+            val type = queue.removeFirst()
+            if (!seen.add(type)) continue
+            if (name in declared[type].orEmpty()) return MethodRef(type, name)
+            queue.addAll(supertypes[type].orEmpty())
+        }
+        return callee
+    }
+
+    fun allSupertypes(cls: ClassName, supertypes: Map<ClassName, List<ClassName>>): Set<ClassName> {
+        val result = linkedSetOf<ClassName>()
+        val queue = ArrayDeque(supertypes[cls].orEmpty())
+        while (queue.isNotEmpty()) {
+            val type = queue.removeFirst()
+            if (result.add(type)) queue.addAll(supertypes[type].orEmpty())
+        }
+        return result
+    }
+}
+
 /**
  * Links compiler-made bodies (lambdas, object expressions, coroutine state machines) to the method they are
  * written in. Nothing in bytecode calls such a body directly, so without this a call inside a lambda has no path
@@ -319,6 +383,7 @@ object CallGraphBuilder {
         val testAnnotatedClasses = mutableSetOf<ClassName>()
         val skipped = mutableListOf<UnsupportedBytecodeVersionException>()
         val inlineCalls = mutableListOf<Pair<MethodRef, MethodRef>>()
+        val supertypes = mutableMapOf<ClassName, List<ClassName>>()
 
         taggedDirectories
             .filter { it.first.exists() }
@@ -327,7 +392,7 @@ object CallGraphBuilder {
                     .filter { it.isFile && it.extension == "class" }
                     .forEach { classFile ->
                         try {
-                            val classNames = extractCalls(classFile, callerToCallees, sourceFiles, lineNumbers, declaredMethods, testAnnotatedClasses, inlineCalls)
+                            val classNames = extractCalls(classFile, callerToCallees, sourceFiles, lineNumbers, declaredMethods, testAnnotatedClasses, inlineCalls, supertypes)
                             classNames.forEach { className -> sourceSets[className] = sourceSet }
                         } catch (e: UnsupportedBytecodeVersionException) {
                             skipped.add(e)
@@ -344,7 +409,7 @@ object CallGraphBuilder {
         }
 
         return ScanResult(
-            data = CallGraph(callerToCallees, sourceFiles, lineNumbers, sourceSets, declaredMethods, testAnnotatedClasses),
+            data = CallGraph(callerToCallees, sourceFiles, lineNumbers, sourceSets, declaredMethods, testAnnotatedClasses, supertypes),
             skippedFiles = skipped,
         )
     }
@@ -357,6 +422,7 @@ object CallGraphBuilder {
         declaredMethods: MutableMap<ClassName, MutableSet<String>>,
         testAnnotatedClasses: MutableSet<ClassName>,
         inlineCalls: MutableList<Pair<MethodRef, MethodRef>> = mutableListOf(),
+        supertypes: MutableMap<ClassName, List<ClassName>> = mutableMapOf(),
     ): List<ClassName> {
         val reader = createClassReader(classFile)
         var ownerClassName = ClassName("")
@@ -375,6 +441,7 @@ object CallGraphBuilder {
                 ) {
                     ownerClassName = ClassName.fromInternal(name)
                     discoveredClasses.add(ownerClassName)
+                    supertypes[ownerClassName] = (listOfNotNull(superName) + interfaces.orEmpty()).map { ClassName.fromInternal(it) }
                 }
 
                 override fun visitSource(source: String?, debug: String?) {
