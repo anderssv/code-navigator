@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **A suspend lambda assigned to a local variable was not tied to the function it is written in.** `val result = runner.withNewTransaction { tx -> createUser(tx) }` compiles to `UserService$createOrUpdate$result$1`, and the name rule only knew `Outer$method$1`, so the body was neither collapsed into `createOrUpdate` nor linked back to it by name when no constructor call was seen. Class names are now read from the longest prefix down, so local-variable and nested segments resolve. Fixed in the shared call graph (`AnonymousBodies`), so every task gets it.
+
 ## 0.1.127
 
 ### Added

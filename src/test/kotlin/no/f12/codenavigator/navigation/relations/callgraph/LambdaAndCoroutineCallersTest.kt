@@ -37,4 +37,11 @@ class LambdaAndCoroutineCallersTest {
         assertTrue(impactOf("UserService", "createUser").impacted.any { it.method == ref("LegacyFacade", "capturing") })
         assertTrue(impactOf("Pinger", "ping").impacted.any { it.method == ref("LegacyFacade", "nonCapturing") }, "${impactOf("Pinger", "ping").impacted}")
     }
+
+    @Test
+    fun `a suspend lambda passed to an interface's suspend function, assigned to a variable, is the function that writes it`() {
+        val impact = impactOf("AccountService", "createAccount")
+
+        assertEquals(listOf(ref("AccountService", "createOrUpdate") to 1), impact.impacted.map { it.method to it.distance })
+    }
 }

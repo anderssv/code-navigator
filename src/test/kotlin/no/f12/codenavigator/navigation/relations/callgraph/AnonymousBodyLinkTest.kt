@@ -146,4 +146,13 @@ class AnonymousBodyLinkTest {
         assertEquals(ref("Svc", "removeAll"), g.sourceMethodOf(ref("Svc", "removeAll\$lambda\$0\$lambda\$1")))
         assertEquals(register, g.sourceMethodOf(register))
     }
+
+    @Test
+    fun `a lambda class named after the local variable it is assigned to maps to its function`() {
+        val body = "Svc\$createOrUpdate\$result\$1"
+        val g = graph(emptyMap(), mapOf("Svc" to setOf("createOrUpdate"), body to setOf("<init>", "invokeSuspend", "invoke", "create")))
+
+        assertEquals(ref("Svc", "createOrUpdate"), g.sourceMethodOf(ref(body, "invokeSuspend")))
+        assertEquals(ref("Svc", "createOrUpdate"), g.sourceMethodOf(ref(body, "invoke")))
+    }
 }

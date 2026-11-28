@@ -256,18 +256,16 @@ internal object AnonymousBodies {
         JAVA_LAMBDA_METHOD.matchEntire(body.methodName)?.let { m -> return declaredOrNull(cls, m.groupValues[1], declared) }
         if (!TRAILING_INDEX.containsMatchIn(cls.toString())) return null
         if (body.methodName in NOT_BODY) return null
-        var outer = cls.toString().replace(TRAILING_INDEX, "")
-        while (true) {
-            val outerClass = ClassName(outer)
-            if (outerClass in declared) {
-                return preferInvokeSuspend(bodyCandidates(outerClass, declared)).firstOrNull()
-            }
-            val owner = ClassName(outer.substringBeforeLast('$', ""))
-            val method = outer.substringAfterLast('$')
-            if (owner.toString().isNotEmpty() && method.isNotEmpty() && method in declared[owner].orEmpty()) return MethodRef(owner, method)
-            if (!TRAILING_INDEX.containsMatchIn(outer)) return null
-            outer = outer.replace(TRAILING_INDEX, "")
+        // Outer$method$1, Outer$method$1$1 (nested), Outer$method$result$1 (assigned to a local variable): walk the
+        // name's prefixes from the longest. The nearest enclosing lambda class wins, else the declared method.
+        val parts = cls.toString().split('$')
+        for (i in parts.size - 1 downTo 1) {
+            val prefix = ClassName(parts.subList(0, i).joinToString("$"))
+            val methods = declared[prefix] ?: continue
+            if (prefix.isSynthetic()) return preferInvokeSuspend(bodyCandidates(prefix, declared)).firstOrNull()
+            if (parts[i] in methods) return MethodRef(prefix, parts[i])
         }
+        return null
     }
 
     private fun declaredOrNull(cls: ClassName, name: String, declared: Map<ClassName, Set<String>>) =
