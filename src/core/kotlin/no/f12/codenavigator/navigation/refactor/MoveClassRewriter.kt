@@ -7,9 +7,7 @@ import no.f12.codenavigator.formatting.parseJsonObjectArray
 import no.f12.codenavigator.formatting.escapeJson
 
 import java.io.File
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 /** One requested class move for [MoveClassRewriter.moveBatch]. */
 data class BatchMoveRequest(val className: String, val newFqcn: String)
@@ -171,11 +169,9 @@ object MoveClassRewriter {
 
     /** Writes a move computed in memory: every changed text, then every file relocation. Nothing else writes. */
     internal fun applyMoves(result: MoveClassResult) {
-        for (change in result.changes) File(change.filePath).writeText(change.after)
-        for ((from, to) in result.movedFiles) {
-            File(to).parentFile.mkdirs()
-            Files.move(File(from).toPath(), File(to).toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
+        val textOf = result.changes.associate { it.filePath to it.after }
+        for ((path, text) in textOf) if (path !in result.movedFiles) SourceWriter.write(path, text)
+        for ((from, to) in result.movedFiles) SourceWriter.move(from, to, textOf[from] ?: File(from).readText())
     }
 
     /**
@@ -281,6 +277,12 @@ object MoveClassRewriter {
             runBatchedMoves(ps, batchable, results)
         }
         runChainedMoves(ps, sourceRoots, chained, batchable.mapNotNull { results[it.index] }, results)
+        // Two moves onto one file would leave only the last one written.
+        val byTarget = results.withIndex().filter { it.value?.error == null }
+            .flatMap { (i, r) -> r!!.movedFiles.values.map { it to i } }.groupBy({ it.first }, { it.second })
+        for ((target, indexes) in byTarget.filterValues { it.size > 1 }) {
+            for (i in indexes) results[i] = MoveClassResult(emptyList(), error = "${indexes.size} moves in this batch go to $target; only one file can be there.")
+        }
         // In the order they were computed: each chained move's texts include the batch's and the earlier ones'.
         val order = batchable.map { it.index } + chained.map { it.first }
         val all = combined(ps, order.mapNotNull { results[it] }.filter { it.error == null })

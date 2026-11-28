@@ -119,7 +119,7 @@ object PsiRenameParamRewriter {
 
             if (!preview) {
                 for (change in changes) {
-                    File(change.filePath).writeText(change.after)
+                    SourceWriter.write(change.filePath, change.after)
                 }
             }
 

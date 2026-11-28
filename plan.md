@@ -46,21 +46,6 @@ Needs type resolution in the edit pass (the K1 resolver the move path already us
 "Refactoring 'compile to verify' warning is unconditional": once edits are resolved, report "all N sites updated"
 and warn only on unresolved ones.
 
-### Moves: imports, atomic writes, target guard
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
-
-Done (unreleased after 0.2.1): every move computed in memory and written once by `MoveClassRewriter.applyMoves`;
-chained facade/multi-class moves in batches; whole multi-class files move when every class is requested; batches all or
-nothing; execute-plan as one batch; move-file path matching on segments, ambiguity an error, checked before writing.
-Tests: `MovePackageEndToEndTest`, `MoveFilePathMatchTest`, Maven "execute-plan writes all steps or none". Left:
-- Imports: done for star imports, aliases, nested/companion imports and `package x;`/comments
-  (`MoveImportShapesTest`); nested classes no longer count as siblings.
-- Writes aren't atomic per file (a crash halfway leaves some files written); two moves to the same target file in one
-  batch overwrite each other.
-- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target
-  that looks like a class, never rewrite symbols not declared in the moved file, guard on blast radius.
-- No end-to-end move test for Gradle (no TestKit).
-
 ### Gradle and Maven drift: shared orchestrators for every task
 **Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters, cross-cutting) + internal
 

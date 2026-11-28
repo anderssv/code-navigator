@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Move targets in the wrong shape are refused before anything is parsed**: move-class `--to=a.c` (a package where a class is expected, e.g. `a.c.Foo`) and an unqualified `--from`; move-file and move-package `--to-package=a.c.Foo` (a class where a package is expected). A mixed-up target once rewrote 67 files in a field test.
+- **Two moves in one batch onto the same file are refused**; before, the last one silently overwrote the first.
+- **Refactorings write each file whole**: every write goes through a temp file and an atomic move, and a moved file is written at its new place before the old one is removed, so a failure can't leave a half-written or lost file.
 - **A class with a nested class couldn't be moved**: the nested class was taken for a second top-level class in the file, so move-class refused ("the entire file moves together") and move-package refused the file. Only top-level declarations count now.
 - **Moves rewrite more import and package shapes**: a file with `import old.*` that uses the moved class gets an import of it; `package old;` and `package old // comment` are rewritten; a file without a package declaration is an error instead of "no changes". (Aliased, nested-class and companion-member imports were already handled, but the nested-class bug above blocked them.)
 - **Moves are computed in full before anything is written, and batches are all or nothing.**

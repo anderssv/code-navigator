@@ -57,3 +57,15 @@ fun matchesClassOrCompanion(fqn: String?, targetClassName: String): Boolean {
     if (fqn == "${targetClassName}\$Companion") return true
     return false
 }
+
+/** The one way refactorings write source files: each file whole, through a temp file and an atomic move. */
+internal object SourceWriter {
+    fun write(path: String, text: String) =
+        no.f12.codenavigator.navigation.cache.CacheFreshness.atomicWrite(File(path)) { it.writeText(text) }
+
+    /** Writes [text] at [to] first, then removes [from]: a failure in between leaves a copy, never a lost file. */
+    fun move(from: String, to: String, text: String) {
+        write(to, text)
+        if (File(from).absolutePath != File(to).absolutePath) File(from).delete()
+    }
+}

@@ -1,5 +1,26 @@
 # Plan — Completed
 
+### ~~Moves: lost edits, wrong files, imports, atomicity~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
+
+Done (unreleased after 0.2.1): every move computed in memory and written once by `MoveClassRewriter.applyMoves`;
+chained facade/multi-class moves in batches; whole multi-class files move when every class is requested; batches all or
+nothing; execute-plan as one batch; move-file path matching on segments, ambiguity an error, checked before writing.
+Tests: `MovePackageEndToEndTest`, `MoveFilePathMatchTest`, Maven "execute-plan writes all steps or none". Left:
+- Imports: done for star imports, aliases, nested/companion imports and `package x;`/comments
+  (`MoveImportShapesTest`); nested classes no longer count as siblings.
+- Writes aren't atomic per file (a crash halfway leaves some files written); two moves to the same target file in one
+  batch overwrite each other.
+- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target
+  that looks like a class, never rewrite symbols not declared in the moved file, guard on blast radius.
+- No end-to-end move test for Gradle (no TestKit).
+
+**Also done**: `MoveTargets` refuses targets in the wrong shape (`MoveTargetShapeTest`); duplicate targets in a batch
+refused; `SourceWriter` is the one writer for all refactorings (atomic per file). Left, moved to other items: "never
+rewrite symbols not declared in the moved file" and a blast-radius guard (no reproduction of the greitt run); a Gradle
+end-to-end move test (in "Gradle tasks tested end to end"). A batch is still not atomic across files.
+
+
 ### ~~Flags and numbers: parse what was given, reject what can't be parsed~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (registry)
 

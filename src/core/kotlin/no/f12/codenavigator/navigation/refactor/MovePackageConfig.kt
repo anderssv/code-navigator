@@ -14,6 +14,7 @@ data class MovePackageConfig(
         fun parse(properties: Map<String, String?>): MovePackageConfig {
             val fromPackage = TaskRegistry.FROM_PACKAGE.parseRequiredFrom(properties)
             val toPackage = TaskRegistry.TO_PACKAGE.parseRequiredFrom(properties)
+            MoveTargets.requirePackage(TaskRegistry.TO_PACKAGE.name, toPackage)
             val preview: Boolean = TaskRegistry.PREVIEW.parseFrom(properties)
             return MovePackageConfig(
                 fromPackage = fromPackage,

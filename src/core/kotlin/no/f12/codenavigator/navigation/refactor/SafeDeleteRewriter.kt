@@ -168,7 +168,7 @@ object SafeDeleteRewriter {
         val result = (before.trimEnd('\n', ' ') + "\n" + after.trimStart('\n')).trim() + "\n"
 
         if (!preview) {
-            file.writeText(result)
+            SourceWriter.write(file.path, result)
         }
 
         return SafeDeleteResult(
@@ -204,7 +204,7 @@ object SafeDeleteRewriter {
         val result = before.trimEnd(' ') + after.trimStart('\n')
 
         if (!preview) {
-            file.writeText(result)
+            SourceWriter.write(file.path, result)
         }
 
         return SafeDeleteResult(

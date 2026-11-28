@@ -20,6 +20,8 @@ data class MoveClassConfig(
         fun parse(properties: Map<String, String?>): MoveClassConfig {
             val from = TaskRegistry.MOVE_FROM.parseRequiredFrom(properties)
             val to = TaskRegistry.MOVE_TO.parseRequiredFrom(properties)
+            MoveTargets.requireClass(TaskRegistry.MOVE_FROM.name, from)
+            MoveTargets.requireClass(TaskRegistry.MOVE_TO.name, to, from = from)
             val preview: Boolean = TaskRegistry.PREVIEW.parseFrom(properties)
             return MoveClassConfig(
                 from = from,

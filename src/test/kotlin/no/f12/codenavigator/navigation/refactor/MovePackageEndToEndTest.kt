@@ -52,4 +52,15 @@ class MovePackageEndToEndTest {
         assertTrue(File(src, "old/Single.kt").exists() && !File(src, "new").exists(), "half moved")
         assertTrue(results[1].warnings.any { "Nothing was written" in it }, "${results[1].warnings}")
     }
+
+    @Test
+    fun `two moves onto the same file are refused, not one overwriting the other`() {
+        write("x/Same.kt", "package x\n\nclass Same\n")
+        write("y/Same.kt", "package y\n\nclass Same\n")
+
+        val results = MoveClassRewriter.moveBatch(listOf(src), listOf(BatchMoveRequest("x.Same", "z.Same"), BatchMoveRequest("y.Same", "z.Same")), preview = false)
+
+        assertTrue(results.all { it.error != null }, "${results.map { it.error }}")
+        assertTrue(File(src, "x/Same.kt").exists() && File(src, "y/Same.kt").exists())
+    }
 }
