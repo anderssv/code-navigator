@@ -43,6 +43,9 @@ class ImpactMojo : AbstractMojo() {
     @Parameter(property = "verbose")
     private var verbose: String? = null
 
+    @Parameter(property = "only")
+    private var only: String? = null
+
     @Parameter(property = "scope")
     private var scope: String? = null
 
@@ -57,10 +60,14 @@ class ImpactMojo : AbstractMojo() {
         output.skippedFileWarning?.let { log.warn(it) }
         val impact = output.impact
         if (impact == null) {
-            println(OutputWrapper.emptyResult(config.format, "No class or method found for '${output.target}'.", listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.")))
+            println(OutputWrapper.emptyResult(config.format, if (output.notes.isNotEmpty()) "Nothing to analyse at '${output.target}'." else "No class or method found for '${output.target}'.", output.notes.ifEmpty { listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.") }))
             return
         }
-        println(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose) })
+        if (config.only != null) {
+            println(ChangeImpactFormatter.format(impact, config.format, only = config.only))
+            return
+        }
+        println(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose, notes = output.notes) })
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
@@ -71,6 +78,7 @@ class ImpactMojo : AbstractMojo() {
         depth?.let { put("depth", it) }
         changedSince?.let { put("changed-since", it) }
         scope?.let { put("scope", it) }
+        only?.let { put("only", it) }
         verbose?.let { put("verbose", it) }
     }
 }

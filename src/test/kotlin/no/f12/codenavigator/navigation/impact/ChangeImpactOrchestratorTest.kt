@@ -20,7 +20,7 @@ class ChangeImpactOrchestratorTest {
     private val pkg = "com.example.variants.position"
 
     private fun run(vararg props: Pair<String, String>) =
-        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf(*props)), dirs, cache)
+        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf(*props)), dirs, cache, File("test-project"))
 
     @Test
     fun `a method's change impact reaches through callers to the entry point and the tests`() {
@@ -110,5 +110,43 @@ class ChangeImpactOrchestratorTest {
         val text = ChangeImpactFormatter.format(impact, OutputFormat.LLM)
         assertTrue(text.contains("Endpoints:\n  POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)"), text)
         assertTrue(text.lines().first().contains("1 endpoint"), text.lines().first())
+    }
+
+    @Test
+    fun `several file positions at once, and a position outside any declaration is skipped with a note`() {
+        val file = "src/main/kotlin/com/example/variants/position/Person.kt"
+        val output = run("file" to "$file:6,$file:10,$file:1")
+
+        assertEquals(setOf("$pkg.Person.actionsOn", "$pkg.Person.greet"), output.impact!!.changed.map { it.qualifiedName }.toSet())
+        assertEquals(listOf("$file:1 is not inside a declaration (package, imports or between declarations); skipped"), output.notes)
+    }
+
+    @Test
+    fun `only a position outside any declaration gives no impact and says why`() {
+        val output = run("file" to "src/main/kotlin/com/example/variants/position/Person.kt", "line" to "1")
+
+        assertEquals(null, output.impact)
+        assertTrue(output.notes.single().contains("not inside a declaration"), "${output.notes}")
+    }
+
+    @Test
+    fun `only prints one section, one per line, for scripts`() {
+        val impact = run("pattern" to "IdProofService.submit").impact!!
+
+        assertEquals(
+            "POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)",
+            ChangeImpactFormatter.format(impact, OutputFormat.LLM, only = "endpoints"),
+        )
+        assertEquals("com.example.variants.ktorroutes.IdProofRoutesTest", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "tests"))
+        assertEquals("""[{"verb":"POST","path":"/api/v1/id-proof/submit","guards":["withRegistrySubmitRole","authenticate(registry)"]}]""", ChangeImpactFormatter.format(impact, OutputFormat.JSON, only = "endpoints"))
+    }
+
+    @Test
+    fun `skipped positions are listed in the output`() {
+        val file = "src/main/kotlin/com/example/variants/position/Person.kt"
+        val output = run("file" to "$file:6,$file:1")
+
+        val text = ChangeImpactFormatter.format(output.impact!!, OutputFormat.LLM, notes = output.notes)
+        assertTrue(text.contains("Skipped:\n  $file:1 is not inside a declaration"), text)
     }
 }

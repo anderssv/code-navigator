@@ -70,7 +70,7 @@ class FindUsagesMojo : AbstractMojo() {
         val config = try {
             FindUsagesConfig.parse(TaskRegistry.FIND_USAGES.enhanceProperties(project.applyConfigDefaults(TaskRegistry.FIND_USAGES,
                 no.f12.codenavigator.navigation.relations.callgraph.SourcePositionResolver.toUsageProperties(
-                    project.taggedClassDirectories().map { it.first }, buildPropertyMap(),
+                    project.taggedClassDirectories().map { it.first }, buildPropertyMap(), project.basedir,
                 ),
             )))
         } catch (e: IllegalArgumentException) {

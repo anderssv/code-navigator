@@ -44,4 +44,15 @@ class LambdaAndCoroutineCallersTest {
 
         assertEquals(listOf(ref("AccountService", "createOrUpdate") to 1), impact.impacted.map { it.method to it.distance })
     }
+
+    @Test
+    fun `a private function called from a transaction lambda through its synthetic accessor has the lambda's function as caller`() {
+        val tree = CallTreeBuilder.build(
+            graph, listOf(ref("RegistryUserService", "createUser")), maxDepth = 3, direction = CallDirection.CALLERS,
+            filter = CallGraphConfig("x", 3, projectOnly = true, filterSynthetic = true, scope = no.f12.codenavigator.navigation.types.Scope.ALL, format = no.f12.codenavigator.config.OutputFormat.TEXT).buildFilter(graph),
+        ).single()
+
+        assertTrue(tree.children.isNotEmpty(), "find-callers must not say (no callers)")
+        assertEquals(listOf(ref("RegistryUserService", "createOrUpdate") to 1), impactOf("RegistryUserService", "createUser").impacted.map { it.method to it.distance })
+    }
 }

@@ -155,4 +155,52 @@ class AnonymousBodyLinkTest {
         assertEquals(ref("Svc", "createOrUpdate"), g.sourceMethodOf(ref(body, "invokeSuspend")))
         assertEquals(ref("Svc", "createOrUpdate"), g.sourceMethodOf(ref(body, "invoke")))
     }
+
+    @Test
+    fun `a private suspend function's continuation calling back through its accessor is not a caller`() {
+        val fn = ref("Svc", "createOrUpdateUser")
+        val accessor = ref("Svc", "access\$createOrUpdateUser")
+        val continuation = "Svc\$createOrUpdateUser\$1"
+        val g = graph(
+            mapOf(
+                fn to setOf(ref(continuation, "<init>")),
+                ref(continuation, "invokeSuspend") to setOf(accessor),
+                accessor to setOf(fn),
+                ref("Svc", "submit") to setOf(fn),
+            ),
+            mapOf("Svc" to setOf("createOrUpdateUser", "access\$createOrUpdateUser", "submit"), continuation to setOf("<init>", "invokeSuspend")),
+        )
+
+        assertEquals(setOf(ref("Svc", "submit"), accessor), g.callersOf(fn.className, fn.methodName))
+    }
+
+    @Test
+    fun `a lambda method with indexes after the lambda index maps to its function`() {
+        val g = graph(emptyMap(), mapOf("RoutesKt" to setOf("register", "register\$lambda\$0\$0")))
+
+        assertEquals(ref("RoutesKt", "register"), g.sourceMethodOf(ref("RoutesKt", "register\$lambda\$0\$0")))
+    }
+
+    @Test
+    fun `a lambda in a function with a mangled JVM name (Result or value-class return) maps to that function`() {
+        val body = "Client\$submitIdProof\$2"
+        val g = graph(emptyMap(), mapOf("Client" to setOf("submitIdProof-gIAlu-s"), body to setOf("<init>", "invokeSuspend", "invoke", "create")))
+
+        assertEquals(ref("Client", "submitIdProof-gIAlu-s"), g.sourceMethodOf(ref(body, "invokeSuspend")))
+    }
+
+    @Test
+    fun `calls between a lambda class's own plumbing methods are not callers`() {
+        val g = graph(
+            mapOf(
+                outer to setOf(lambdaInit),
+                ref(lambdaClass, "invoke") to setOf(ref(lambdaClass, "create"), lambdaBody, ref(lambdaClass, "invoke")),
+                ref(lambdaClass, "create") to setOf(lambdaInit),
+                lambdaBody to setOf(delete),
+            ),
+            mapOf(lambdaClass to setOf("<init>", "invokeSuspend", "create", "invoke")),
+        )
+
+        assertEquals(setOf(outer), g.callersOf(lambdaBody.className, lambdaBody.methodName))
+    }
 }

@@ -93,9 +93,11 @@ object TaskDocs {
             details = listOf(
                 "Change impact of a class or method you are about to change: every method that calls it, directly or through other methods and through interfaces the class implements, up to depth levels. For a class, also every place that only holds it as a type (fields, signatures).",
                 "Lists the entry points the change reaches (prod methods nothing in the project calls, and methods a framework invokes such as routes and scheduled jobs) and the test classes that exercise it, then every impacted method grouped by package with its distance from the change.",
-                "Takes the target as {p:pattern=Person.actionsOn}, {p:pattern=Person}, several separated by commas, a source position ({p:file=src/main/kotlin/a/Person.kt} {p:line=35}), or {p:changed-since=main} for every method changed since a git ref (committed or not), e.g. for a review.",
+                "Takes the target as {p:pattern=Person.actionsOn}, {p:pattern=Person}, several separated by commas, a source position ({p:file=src/main/kotlin/a/Person.kt} {p:line=35}, or several as {p:file=a.kt:12,b.kt:30}), or {p:changed-since=main} for every method changed since a git ref (committed or not), e.g. for a review.",
                 "Ktor routes are recognised from the compiled routing calls: reached endpoints are listed as verb + full path with the guards around them (authenticate(...) and the project's own wrapper functions), and tests that call those paths over HTTP (testApplication) are added to the tests to run.",
                 "Lambda, object-expression and coroutine bodies are shown as the function they are written in, at the line of the call.",
+                "A position outside any declaration (package, imports, a comment, a blank line between declarations) is skipped and listed under 'Skipped'; with only that, the result is empty with the reason as a hint, so a script can move on.",
+                "For scripts: {p:only=endpoints} (or tests, entry-points, impacted, changed) prints just that list, one per line, without markers; with {p:format=json} a JSON array.",
             ),
             whenToUse = listOf("What does changing X impact?", "Which tests should I run after changing X?", "Which routes or jobs reach X?", "Which endpoints, behind which roles, does this branch touch?"),
             interpretation = listOf(

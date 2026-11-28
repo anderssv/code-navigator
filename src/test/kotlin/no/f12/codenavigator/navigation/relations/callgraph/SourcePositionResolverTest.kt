@@ -12,7 +12,7 @@ class SourcePositionResolverTest {
     private val file = "src/main/kotlin/com/example/variants/position/Person.kt"
     private val person = "com.example.variants.position.Person"
 
-    private fun at(line: Int) = SourcePositionResolver.resolve(classes, file, line)
+    private fun at(line: Int) = SourcePositionResolver.resolve(classes, file, line, File("test-project"))
 
     @Test
     fun `a line inside a method body resolves to that method`() {
@@ -45,5 +45,17 @@ class SourcePositionResolverTest {
         val props = SourcePositionResolver.toUsageProperties(classes, mapOf("file" to file, "line" to "6", "format" to "llm"))
 
         assertEquals(mapOf("owner-class" to person, "method" to "actionsOn", "format" to "llm"), props)
+    }
+
+    @Test
+    fun `a line outside any declaration says so instead of falling back to the whole class`() {
+        assertEquals(SourcePositionResolver.Target.None("not inside a declaration (package, imports or between declarations)"), at(1))
+        assertEquals(SourcePositionResolver.Target.None("not inside a declaration (package, imports or between declarations)"), at(9))
+    }
+
+    @Test
+    fun `find-usages on a line outside any declaration is an error naming the line`() {
+        val e = assertFailsWith<IllegalArgumentException> { SourcePositionResolver.toUsageProperties(classes, mapOf("file" to file, "line" to "1"), File("test-project")) }
+        assertTrue(e.message!!.contains("Person.kt:1") && e.message!!.contains("not inside a declaration"), e.message)
     }
 }

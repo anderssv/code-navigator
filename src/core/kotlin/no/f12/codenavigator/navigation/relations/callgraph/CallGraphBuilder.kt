@@ -190,15 +190,18 @@ internal object AnonymousBodies {
     private val NOT_BODY = setOf("<init>", "<clinit>", "create")
     private const val INVOKE_SUSPEND = "invokeSuspend"
     private const val INSTANCE_FIELD = "<field:INSTANCE>"
+    private const val ACCESSOR_PREFIX = "access$"
+    private val PLUMBING = setOf("<init>", "create", "invoke", INVOKE_SUSPEND)
     private const val D = "\\$"
     private val TRAILING_INDEX = Regex(D + "\\d+" + "\$")
-    private val KOTLIN_LAMBDA_METHOD = Regex("^(.+)" + D + "lambda" + D + "\\d+" + "\$")
+    private val KOTLIN_LAMBDA_METHOD = Regex("^(.+)" + D + "lambda" + D + "\\d+(?:" + D + "\\d+)*" + "\$")
     private val JAVA_LAMBDA_METHOD = Regex("^lambda" + D + "(.+)" + D + "\\d+" + "\$")
 
-    fun link(edges: Map<MethodRef, Set<MethodRef>>, declared: Map<ClassName, Set<String>>): Map<MethodRef, Set<MethodRef>> {
-        if (declared.isEmpty()) return edges
+    fun link(original: Map<MethodRef, Set<MethodRef>>, declared: Map<ClassName, Set<String>>): Map<MethodRef, Set<MethodRef>> {
+        if (declared.isEmpty()) return original
+        val edges = throughAccessors(original)
         val result = edges.mapValuesTo(mutableMapOf()) { it.value.toMutableSet() }
-        var changed = false
+        var changed = edges !== original
         val continuations = mutableSetOf<ClassName>()
 
         for ((caller, callees) in edges) {
@@ -219,6 +222,13 @@ internal object AnonymousBodies {
             }
         }
 
+        // invoke -> create -> <init>, invoke -> invokeSuspend, the invoke bridge: plumbing inside one compiler-made class.
+        // Not in the source, and only noise as callers.
+        for ((caller, callees) in result) {
+            if (!caller.className.isSynthetic() || !TRAILING_INDEX.containsMatchIn(caller.className.toString())) continue
+            if (callees.removeAll { it.className == caller.className && it.methodName in PLUMBING }) changed = true
+        }
+
         // Fallback by name, for bodies still unreached: lambda classes the compiler reached in a way not seen above,
         // and lambda methods. The name says where the body is written (Outer$method$1, method$lambda$0).
         val reached = result.values.flatMapTo(mutableSetOf()) { it }
@@ -232,6 +242,24 @@ internal object AnonymousBodies {
             }
         }
         return if (changed) result else edges
+    }
+
+    /**
+     * A lambda or inner class calling a private member goes through a synthetic `access$name` accessor, which every
+     * task filters out as generated, taking the real caller with it. Calls are made through to the member. First,
+     * so the rest (a continuation calling its private function back through the accessor) sees the real target.
+     */
+    private fun throughAccessors(edges: Map<MethodRef, Set<MethodRef>>): Map<MethodRef, Set<MethodRef>> {
+        var result: MutableMap<MethodRef, Set<MethodRef>>? = null
+        for ((caller, callees) in edges) {
+            val members = callees.filter { it.methodName.startsWith(ACCESSOR_PREFIX) }.flatMap { accessor ->
+                edges[accessor].orEmpty().filter { it.className == accessor.className && !it.methodName.startsWith(ACCESSOR_PREFIX) }
+            }
+            if (members.isEmpty() || callees.containsAll(members)) continue
+            if (result == null) result = edges.toMutableMap()
+            result[caller] = callees + members
+        }
+        return result ?: edges
     }
 
     private fun bodyCandidates(cls: ClassName, declared: Map<ClassName, Set<String>>): List<MethodRef> =
@@ -263,7 +291,8 @@ internal object AnonymousBodies {
             val prefix = ClassName(parts.subList(0, i).joinToString("$"))
             val methods = declared[prefix] ?: continue
             if (prefix.isSynthetic()) return preferInvokeSuspend(bodyCandidates(prefix, declared)).firstOrNull()
-            if (parts[i] in methods) return MethodRef(prefix, parts[i])
+            // Functions taking or returning a value class (Result too) get a mangled JVM name: name-hash.
+            methods.firstOrNull { it == parts[i] || it.substringBefore('-') == parts[i] }?.let { return MethodRef(prefix, it) }
         }
         return null
     }

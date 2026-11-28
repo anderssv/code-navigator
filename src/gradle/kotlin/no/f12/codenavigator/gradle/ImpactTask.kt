@@ -40,6 +40,10 @@ abstract class ImpactTask : CodeNavigatorTask() {
     @get:Internal
     var verbose: Boolean = false
 
+    @Option(option = "only", description = "Print only this list, one per line (JSON: an array), without markers: for scripts")
+    @get:Internal
+    var only: String? = null
+
     @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
     @get:Internal
     var scope: String? = null
@@ -51,6 +55,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
         depth?.let { put("depth", it) }
         changedSince?.let { put("changed-since", it) }
         scope?.let { put("scope", it) }
+        only?.let { put("only", it) }
         if (verbose) put("verbose", "true")
     }
 
@@ -65,9 +70,13 @@ abstract class ImpactTask : CodeNavigatorTask() {
         output.skippedFileWarning?.let { logger.warn(it) }
         val impact = output.impact
         if (impact == null) {
-            logger.quiet(OutputWrapper.emptyResult(config.format, "No class or method found for '${output.target}'.", listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.")))
+            logger.quiet(OutputWrapper.emptyResult(config.format, if (output.notes.isNotEmpty()) "Nothing to analyse at '${output.target}'." else "No class or method found for '${output.target}'.", output.notes.ifEmpty { listOf("Use the class name (Person) or Class.method (Person.actionsOn); the class must be compiled.") }))
             return
         }
-        logger.quiet(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose) })
+        if (config.only != null) {
+            logger.quiet(ChangeImpactFormatter.format(impact, config.format, only = config.only))
+            return
+        }
+        logger.quiet(OutputWrapper.formatAndWrap(config.format) { ChangeImpactFormatter.format(impact, it, config.verbose, notes = output.notes) })
     }
 }

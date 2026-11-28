@@ -17,6 +17,8 @@ object SourcePositionResolver {
     sealed interface Target {
         data class Method(val owner: String, val name: String) : Target
         data class Type(val owner: String) : Target
+        /** The line is not inside any declaration: package, imports, a comment or a blank line between declarations. */
+        data class None(val reason: String) : Target
     }
 
     internal data class MethodLines(val owner: String, val name: String, val first: Int, val last: Int)
@@ -29,7 +31,8 @@ object SourcePositionResolver {
     /** Every class's source file and method line ranges, scanned once, for any number of lookups. */
     class Index internal constructor(private val classes: List<ClassLines>) {
 
-        fun resolve(file: String, line: Int): Target {
+        /** [sourceLines] is the file's text when it can be read; it tells a blank or import line from an annotation line. */
+        fun resolve(file: String, line: Int, sourceLines: List<String>? = null): Target {
             val normalized = file.replace('\\', '/')
             val fileName = normalized.substringAfterLast('/')
             val matching = classes.filter { c ->
@@ -40,6 +43,10 @@ object SourcePositionResolver {
                 "No compiled classes come from $file. Check the path (relative paths are matched by package directory and file name) and that it is compiled."
             }
             val methods = matching.flatMap { it.methods }
+            val text = sourceLines?.getOrNull(line - 1)?.trim()
+            if (text != null && (text.isEmpty() || text.startsWith("import ") || text.startsWith("package ") || text.startsWith("//") || text.startsWith("/*") || text.startsWith("*"))) {
+                return Target.None(OUTSIDE)
+            }
             val constructorHeader = methods.firstOrNull { it.name == "<init>" && it.first == line }
             if (constructorHeader != null) return Target.Type(constructorHeader.owner)
 
@@ -49,8 +56,9 @@ object SourcePositionResolver {
             val below = methods.filter { it.name != "<init>" && it.first > line && it.first - line <= HEADER_LINES }.minByOrNull { it.first }
             if (below != null && methods.none { it.name == "<init>" && line in it.first..it.last }) return Target.Method(below.owner, below.name)
 
-            val owner = topLevel.firstOrNull { it.substringAfterLast('.') == fileName.removeSuffix(".kt").removeSuffix(".java") } ?: topLevel.first()
-            return Target.Type(owner)
+            // Property initialisers and init blocks run in the constructor: a change there is a change to the class.
+            methods.firstOrNull { it.name == "<init>" && line in it.first..it.last }?.let { return Target.Type(it.owner) }
+            return Target.None(OUTSIDE)
         }
     }
 
@@ -62,7 +70,14 @@ object SourcePositionResolver {
         return Index(classes)
     }
 
-    fun resolve(classDirectories: List<File>, file: String, line: Int): Target = index(classDirectories).resolve(file, line)
+    private const val OUTSIDE = "not inside a declaration (package, imports or between declarations)"
+
+    fun resolve(classDirectories: List<File>, file: String, line: Int, baseDir: File? = null): Target =
+        index(classDirectories).resolve(file, line, sourceLines(file, baseDir))
+
+    /** The file's lines, when [file] can be found as given or under [baseDir]. */
+    fun sourceLines(file: String, baseDir: File?): List<String>? =
+        listOfNotNull(baseDir?.let { File(it, file) }, File(file)).firstOrNull { it.isFile }?.readLines()
 
     private fun scan(classFile: File): ClassLines? {
         val reader = ClassReader(classFile.readBytes())
@@ -94,12 +109,13 @@ object SourcePositionResolver {
     }
 
     /** Replaces `file` + `line` with the find-usages properties they point at; other properties pass through. */
-    fun toUsageProperties(classDirectories: List<File>, properties: Map<String, String?>): Map<String, String?> {
+    fun toUsageProperties(classDirectories: List<File>, properties: Map<String, String?>, baseDir: File? = null): Map<String, String?> {
         val file = properties[TaskRegistry.POSITION_FILE.name] ?: return properties
         val line = properties[TaskRegistry.POSITION_LINE.name]?.toIntOrNull()
             ?: throw IllegalArgumentException("'${TaskRegistry.POSITION_FILE.name}' needs '${TaskRegistry.POSITION_LINE.name}' (a line number) too")
         val rest = properties - TaskRegistry.POSITION_FILE.name - TaskRegistry.POSITION_LINE.name
-        return when (val target = resolve(classDirectories, file, line)) {
+        return when (val target = resolve(classDirectories, file, line, baseDir)) {
+            is Target.None -> throw IllegalArgumentException("$file:$line is ${target.reason}; give the line of a method or class")
             is Target.Method -> rest + mapOf(TaskRegistry.OWNER_CLASS.name to target.owner, TaskRegistry.METHOD.name to target.name)
             is Target.Type -> rest + mapOf(TaskRegistry.TYPE.name to target.owner)
         }

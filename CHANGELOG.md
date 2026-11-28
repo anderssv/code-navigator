@@ -2,7 +2,18 @@
 
 ## Unreleased
 
+### Added
+- **`impact` takes several file positions:** `file=a.kt:12,b.kt:30`.
+- **`impact only=endpoints|tests|entry-points|impacted|changed`:** just that list, one per line (JSON: an array), without markers, for scripts.
+
+### Changed
+- **A position outside any declaration is said to be one.** `file`/`line` on the package line, an import, a comment or a blank line between declarations used to fall back to the whole class. Now: `impact` skips it and lists it under "Skipped" (an empty result with the reason when nothing else is left), and `find-usages` fails with the reason. The source line is read when the file can be found, to tell a blank line from an annotation above a function. A line in a property initialiser or init block still means the class.
+
 ### Fixed
+- **Calls into private functions from lambdas were lost.** A lambda (or inner class) calling a private function goes through a synthetic `access$name` accessor, which every task filters as generated, so the real call disappeared: a private `createUser` called inside `transactionRunner.withNewTransaction { tx -> … }` had "no callers" and became a made-up entry point. Calls now go through to the member, in the shared call graph, so every task sees them. The same applied to a private suspend function's continuation calling back through its accessor, which showed as a caller. Verified on user-registry's `IdProofSubmitService`.
+- **`find-string-constant` missed literals written inside lambdas.** Compiler-made classes and `$lambda$` methods were skipped entirely, so `call { post("/api/v1/id-proof/submit", request) }` found nothing. They are now read, and a match is shown under the function it is written in. Verified on bass-self-service's `HttpUserRegistryClient`.
+- **Lambda bodies in functions with mangled JVM names** (taking or returning `Result` or another value class, e.g. `submitIdProof-gIAlu-s`) and lambda methods with extra indexes (`register$lambda$0$0`) are now tied to their function.
+- **Lambda plumbing is gone from call trees:** `invoke → create → <init>`, `invoke → invokeSuspend` and the `invoke` bridge inside one compiler-made class no longer show as callers.
 - **A suspend lambda assigned to a local variable was not tied to the function it is written in.** `val result = runner.withNewTransaction { tx -> createUser(tx) }` compiles to `UserService$createOrUpdate$result$1`, and the name rule only knew `Outer$method$1`, so the body was neither collapsed into `createOrUpdate` nor linked back to it by name when no constructor call was seen. Class names are now read from the longest prefix down, so local-variable and nested segments resolve. Fixed in the shared call graph (`AnonymousBodies`), so every task gets it.
 
 ## 0.1.127

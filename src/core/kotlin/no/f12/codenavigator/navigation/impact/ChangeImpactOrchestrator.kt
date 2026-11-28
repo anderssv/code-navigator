@@ -22,6 +22,8 @@ data class ChangeImpactOutput(
     /** What was looked for, for the "not found" message. */
     val target: String,
     val skippedFileWarning: String?,
+    /** Positions that point at nothing to analyse (imports, blank lines), each with why it was skipped. */
+    val notes: List<String> = emptyList(),
 )
 
 object ChangeImpactOrchestrator {
@@ -37,8 +39,9 @@ object ChangeImpactOrchestrator {
         val skipped = SkippedFileReporter.report(result.skippedFiles, File(cacheDir, "skipped-files.txt"))
         val graph = result.data
 
-        val targetText = listOfNotNull(config.pattern, config.file?.let { "$it:${config.line}" }, config.changedSince?.let { "changes since $it" }).joinToString(", ")
-        val targets = resolveTargets(config, classDirectories, projectDir)
+        val targetText = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }, config.changedSince?.let { "changes since $it" }).joinToString(", ")
+        val notes = mutableListOf<String>()
+        val targets = resolveTargets(config, classDirectories, projectDir, notes)
         val seeds = mutableSetOf<MethodRef>()
         val typeClasses = mutableSetOf<ClassName>()
         for (target in targets) {
@@ -52,7 +55,7 @@ object ChangeImpactOrchestrator {
                 }
             }
         }
-        if (seeds.isEmpty()) return ChangeImpactOutput(null, targetText, skipped)
+        if (seeds.isEmpty()) return ChangeImpactOutput(null, targetText, skipped, notes)
 
         val directUsers = if (typeClasses.isNotEmpty()) typeUsers(typeClasses.toList(), taggedDirs, cacheDir) else emptySet()
         val interfaces = InterfaceRegistryCache.getOrBuild(File(cacheDir, "interface-registry.cache"), classDirectories).data
@@ -67,17 +70,27 @@ object ChangeImpactOrchestrator {
             changedClasses = typeClasses,
             routes = KtorRoutes.scan(classDirectories, graph).takeUnless { it.isEmpty },
         )
-        return ChangeImpactOutput(impact, targetText, skipped)
+        return ChangeImpactOutput(impact, targetText, skipped, notes)
     }
 
-    private fun resolveTargets(config: ChangeImpactConfig, classDirectories: List<File>, projectDir: File?): List<Target> = buildList {
-        if (config.file != null) add(fromPosition(SourcePositionResolver.resolve(classDirectories, config.file, config.line!!)))
+    private fun resolveTargets(config: ChangeImpactConfig, classDirectories: List<File>, projectDir: File?, notes: MutableList<String>): List<Target> = buildList {
+        if (config.positions.isNotEmpty()) {
+            val index = SourcePositionResolver.index(classDirectories)
+            for ((file, line) in config.positions) {
+                when (val at = index.resolve(file, line, SourcePositionResolver.sourceLines(file, projectDir))) {
+                    is SourcePositionResolver.Target.None -> notes += "$file:$line is ${at.reason}; skipped"
+                    else -> add(fromPosition(at))
+                }
+            }
+        }
         config.pattern?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { add(fromPattern(it)) }
         if (config.changedSince != null) {
             val dir = requireNotNull(projectDir) { "changed-since needs the project directory" }
             val index = SourcePositionResolver.index(classDirectories)
             for ((file, lines) in GitChangedLines.run(dir, config.changedSince)) {
-                val resolved = lines.mapNotNull { line -> runCatching { index.resolve(file, line) }.getOrNull() }
+                val source = SourcePositionResolver.sourceLines(file, dir)
+                val resolved = lines.mapNotNull { line -> runCatching { index.resolve(file, line, source) }.getOrNull() }
+                    .filter { it !is SourcePositionResolver.Target.None }
                 val methods = resolved.filterIsInstance<SourcePositionResolver.Target.Method>()
                 // Lines outside any method (imports, a new field) only count when nothing in a method changed.
                 if (methods.isNotEmpty()) methods.distinct().forEach { add(fromPosition(it)) }
@@ -89,6 +102,7 @@ object ChangeImpactOrchestrator {
     private fun fromPosition(at: SourcePositionResolver.Target): Target = when (at) {
         is SourcePositionResolver.Target.Method -> Target.Method(at.owner, at.name)
         is SourcePositionResolver.Target.Type -> Target.Type(at.owner)
+        is SourcePositionResolver.Target.None -> error("not a declaration")
     }
 
     private fun fromPattern(pattern: String): Target {

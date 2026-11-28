@@ -89,7 +89,7 @@ abstract class FindUsagesTask : CodeNavigatorTask() {
             FindUsagesConfig.parse(
                 TaskRegistry.FIND_USAGES.enhanceProperties(
                     no.f12.codenavigator.navigation.relations.callgraph.SourcePositionResolver.toUsageProperties(
-                        project.taggedClassDirectories().map { it.first }, buildOptionsMap(),
+                        project.taggedClassDirectories().map { it.first }, buildOptionsMap(), project.projectDir,
                     ),
                 ),
             )

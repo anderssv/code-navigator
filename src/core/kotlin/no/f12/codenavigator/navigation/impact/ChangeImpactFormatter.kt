@@ -5,6 +5,7 @@ import no.f12.codenavigator.formatting.JsonRaw
 import no.f12.codenavigator.formatting.jsonArray
 import no.f12.codenavigator.formatting.jsonStringArray
 import no.f12.codenavigator.formatting.jsonObject
+import no.f12.codenavigator.navigation.ktor.Endpoint
 import no.f12.codenavigator.navigation.types.SourceSet
 
 object ChangeImpactFormatter {
@@ -42,10 +43,41 @@ object ChangeImpactFormatter {
         return "$name$where$set$fw"
     }
 
-    fun format(impact: ChangeImpact, format: OutputFormat, verbose: Boolean = false): String = when (format) {
-        OutputFormat.JSON -> formatJson(impact, verbose)
-        else -> formatText(impact, verbose)
+    /** The sections `only` can select, for scripts that want one list. */
+    val SECTIONS = listOf("endpoints", "tests", "entry-points", "impacted", "changed")
+
+    fun format(
+        impact: ChangeImpact,
+        format: OutputFormat,
+        verbose: Boolean = false,
+        only: String? = null,
+        notes: List<String> = emptyList(),
+    ): String = when {
+        only != null -> formatOnly(impact, format, only)
+        format == OutputFormat.JSON -> formatJson(impact, verbose, notes)
+        else -> formatText(impact, verbose, notes)
     }
+
+    /** One section, one item per line (JSON: an array), nothing else: for scripts. */
+    private fun formatOnly(impact: ChangeImpact, format: OutputFormat, only: String): String {
+        require(only in SECTIONS) { "only must be one of ${SECTIONS.joinToString(", ")}, got '$only'" }
+        if (format == OutputFormat.JSON) return when (only) {
+            "endpoints" -> jsonArray(impact.endpoints) { it.toJson() }
+            "tests" -> jsonStringArray(impact.testClasses.map { it.toString() })
+            "entry-points" -> jsonArray(impact.entryPoints) { it.toJson() }
+            "impacted" -> jsonArray(impact.impacted) { it.toJson() }
+            else -> jsonStringArray(impact.changed.map { it.qualifiedName }.sorted())
+        }
+        return when (only) {
+            "endpoints" -> impact.endpoints.map { it.toString() }
+            "tests" -> impact.testClasses.map { it.toString() }
+            "entry-points" -> impact.entryPoints.map { it.method.qualifiedName }
+            "impacted" -> impact.impacted.map { it.method.qualifiedName }
+            else -> impact.changed.map { it.qualifiedName }.sorted()
+        }.joinToString("\n")
+    }
+
+    private fun Endpoint.toJson() = jsonObject("verb" to verb, "path" to path, "guards" to JsonRaw(jsonStringArray(guards)))
 
     /** The full list is long and the same on every run: only with verbose, otherwise a pointer to it. */
     private fun StringBuilder.appendRules(verbose: Boolean) {
@@ -53,8 +85,13 @@ object ChangeImpactFormatter {
         else appendLine("(Entry points: main, framework annotations and methods nothing calls; verbose lists the annotations.)")
     }
 
-    private fun formatText(impact: ChangeImpact, verbose: Boolean): String = buildString {
+    private fun formatText(impact: ChangeImpact, verbose: Boolean, notes: List<String>): String = buildString {
         appendLine(summaryLine(impact))
+        if (notes.isNotEmpty()) {
+            appendLine()
+            appendLine("Skipped:")
+            notes.forEach { appendLine("  $it") }
+        }
         if (impact.impacted.isEmpty()) {
             appendLine("Nothing in the project calls or references it.")
             appendLine()
@@ -100,14 +137,13 @@ object ChangeImpactFormatter {
         "entryReason" to entryReason,
     )
 
-    private fun formatJson(impact: ChangeImpact, verbose: Boolean): String = jsonObject(
+    private fun formatJson(impact: ChangeImpact, verbose: Boolean, notes: List<String>): String = jsonObject(
         "changed" to JsonRaw(jsonStringArray(impact.changed.map { it.qualifiedName }.sorted())),
         "summary" to summaryLine(impact),
         "impacted" to JsonRaw(jsonArray(impact.impacted) { it.toJson() }),
         "entryPoints" to JsonRaw(jsonArray(impact.entryPoints) { it.toJson() }),
-        "endpoints" to JsonRaw(jsonArray(impact.endpoints) { e ->
-            jsonObject("verb" to e.verb, "path" to e.path, "guards" to JsonRaw(jsonStringArray(e.guards)))
-        }),
+        "endpoints" to JsonRaw(jsonArray(impact.endpoints) { it.toJson() }),
+        "skipped" to if (notes.isEmpty()) null else JsonRaw(jsonStringArray(notes)),
         "testClasses" to JsonRaw(jsonStringArray(impact.testClasses.map { it.toString() })),
         "cutAtDepth" to impact.cutAtDepth,
         "entryPointRules" to if (verbose) JsonRaw(jsonStringArray(EntryPointAnnotations.RULES)) else null,

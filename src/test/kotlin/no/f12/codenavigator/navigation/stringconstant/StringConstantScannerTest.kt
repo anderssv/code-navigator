@@ -50,4 +50,16 @@ class StringConstantScannerTest {
 
         assertTrue(result.data.isEmpty())
     }
+
+    @Test
+    fun `literals written inside lambdas and suspend lambdas are found, under the function they are written in`() {
+        val dirs = listOf(java.io.File("test-project/build/classes/kotlin/main"))
+        val client = "com.example.variants.lambdacallers.RegistryClient"
+
+        val submit = StringConstantScanner.scan(dirs, Regex("id-proof/submit")).data
+        val lambda = StringConstantScanner.scan(dirs, Regex("in-a-lambda")).data
+
+        kotlin.test.assertEquals(listOf("$client.submitIdProof"), submit.map { "${it.className.value}.${it.methodName}" })
+        kotlin.test.assertEquals(listOf("$client.plainLambda"), lambda.map { "${it.className.value}.${it.methodName}" })
+    }
 }
