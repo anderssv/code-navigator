@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.126
 
 ### Added
 - **Calls to Kotlin `inline` functions are found.** The compiler leaves no call instruction, but it leaves a `$i$f$<function>` marker in each caller and names the function's class in the caller's debug info; those are now read as call edges. `find-callers`, `impact` and everything else built on the call graph see them, and `find-callers` only warns about an inline function when it found no callers at all. `dead` now checks inline functions instead of skipping them all: a called one is not reported, an uncalled one is, at no more than MEDIUM confidence. Inline functions from libraries are not turned into edges. The call-graph cache file is versioned (`call-graph-v2.cache`), so existing caches are rebuilt.
