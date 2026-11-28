@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Added
-- **`cnavImpact` / `cnav:impact`: change impact of a class or method.** Given `pattern=Person.actionsOn`, `pattern=Person`, or `file=… line=…`, lists every method that calls it, directly or through other methods and through interfaces the class implements (up to `depth`, default 5), and for a class also every place that only holds it as a type. Starts with a summary line, then the entry points the change reaches (prod methods nothing in the project calls, and framework-invoked ones such as routes and scheduled jobs), the test classes to run, and every impacted method by package with its distance from the change. Text, LLM and JSON output. `changed-since` answers the same question from a git diff instead of a named class.
+- **Calls to Kotlin `inline` functions are found.** The compiler leaves no call instruction, but it leaves a `$i$f$<function>` marker in each caller and names the function's class in the caller's debug info; those are now read as call edges. `find-callers`, `impact` and everything else built on the call graph see them, and `find-callers` only warns about an inline function when it found no callers at all. Inline functions from libraries are not turned into edges. The call-graph cache file is versioned (`call-graph-v2.cache`), so existing caches are rebuilt.
+- **`cnavImpact` / `cnav:impact`: change impact of a class or method.** Each entry point says why it is one (`spring @GetMapping`, `main`, `nothing in the project calls it`), and the output ends with the list of entry-point rules used, so frameworks that aren't covered are visible. Given `pattern=Person.actionsOn`, `pattern=Person`, or `file=… line=…`, lists every method that calls it, directly or through other methods and through interfaces the class implements (up to `depth`, default 5), and for a class also every place that only holds it as a type. Starts with a summary line, then the entry points the change reaches (prod methods nothing in the project calls, and framework-invoked ones such as routes and scheduled jobs), the test classes to run, and every impacted method by package with its distance from the change. Text, LLM and JSON output. `changed-since` answers the same question from a git diff instead of a named class.
 
 ## 0.1.125
 
@@ -14,6 +15,9 @@
 - **`depth` as another name for `maxdepth`** on `find-callers`/`find-callees`. The call hierarchy was already multi-level (default 3); the summary now says when raising it would show more.
 - **Maven: an option of another cnav goal is reported** (`Ignored -Dmaxdepth: not an option of cnav:rename-method. Its options: ...`) instead of silently dropped. Gradle already rejects unknown options and points to `help --task`.
 - Agent help recommends running with `-q`, which drops Gradle's and Maven's own lines (daemon start, problems report, BUILD SUCCESSFUL) and keeps cnav's output.
+
+### Fixed
+- **Calls made from `main` were missing from `find-callers` (and every call-graph task).** `main` was treated as compiler-generated in the caller role too, so whatever it called looked uncalled from there. It is still hidden as a callee.
 
 ### Changed
 - **Bytecode tasks no longer answer from stale classes.** A run on class files older than the sources warned "STALE BUILD", then answered anyway, and the answer could be confidently wrong (callers missing, the wrong file). An agent reading the result easily missed the warning.

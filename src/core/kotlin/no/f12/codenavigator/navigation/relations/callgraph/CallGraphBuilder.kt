@@ -214,6 +214,7 @@ object CallGraphBuilder {
         val declaredMethods = mutableMapOf<ClassName, MutableSet<String>>()
         val testAnnotatedClasses = mutableSetOf<ClassName>()
         val skipped = mutableListOf<UnsupportedBytecodeVersionException>()
+        val inlineCalls = mutableListOf<Pair<MethodRef, MethodRef>>()
 
         taggedDirectories
             .filter { it.first.exists() }
@@ -222,13 +223,21 @@ object CallGraphBuilder {
                     .filter { it.isFile && it.extension == "class" }
                     .forEach { classFile ->
                         try {
-                            val classNames = extractCalls(classFile, callerToCallees, sourceFiles, lineNumbers, declaredMethods, testAnnotatedClasses)
+                            val classNames = extractCalls(classFile, callerToCallees, sourceFiles, lineNumbers, declaredMethods, testAnnotatedClasses, inlineCalls)
                             classNames.forEach { className -> sourceSets[className] = sourceSet }
                         } catch (e: UnsupportedBytecodeVersionException) {
                             skipped.add(e)
                         }
                     }
             }
+
+        // Only edges to inline functions the project itself declares: the markers also name every inlined stdlib
+        // function (let, map, ...), and an edge to a class we don't scan would invent a method.
+        for ((caller, callee) in inlineCalls) {
+            if (callee.methodName in declaredMethods[callee.className].orEmpty()) {
+                callerToCallees.getOrPut(caller) { mutableSetOf() }.add(callee)
+            }
+        }
 
         return ScanResult(
             data = CallGraph(callerToCallees, sourceFiles, lineNumbers, sourceSets, declaredMethods, testAnnotatedClasses),
@@ -243,9 +252,11 @@ object CallGraphBuilder {
         lineNumbers: MutableMap<MethodRef, Int>,
         declaredMethods: MutableMap<ClassName, MutableSet<String>>,
         testAnnotatedClasses: MutableSet<ClassName>,
+        inlineCalls: MutableList<Pair<MethodRef, MethodRef>> = mutableListOf(),
     ): List<ClassName> {
         val reader = createClassReader(classFile)
         var ownerClassName = ClassName("")
+        var inlinedFrom: List<ClassName> = emptyList()
         val discoveredClasses = mutableListOf<ClassName>()
 
         reader.accept(
@@ -266,6 +277,7 @@ object CallGraphBuilder {
                     if (source != null) {
                         sourceFiles[ownerClassName] = source
                     }
+                    if (debug != null) inlinedFrom = smapClasses(debug).filter { it != ownerClassName }
                 }
 
                 override fun visitMethod(
@@ -286,6 +298,19 @@ object CallGraphBuilder {
                                 testAnnotatedClasses.add(ownerClassName)
                             }
                             return null
+                        }
+
+                        override fun visitLocalVariable(
+                            name: String,
+                            descriptor: String?,
+                            signature: String?,
+                            start: org.objectweb.asm.Label?,
+                            end: org.objectweb.asm.Label?,
+                            index: Int,
+                        ) {
+                            if (!name.startsWith(INLINE_MARKER)) return
+                            val inlined = name.removePrefix(INLINE_MARKER)
+                            inlinedFrom.forEach { inlineCalls += caller to MethodRef(it, inlined) }
                         }
 
                         override fun visitLineNumber(line: Int, start: org.objectweb.asm.Label) {
@@ -351,6 +376,26 @@ object CallGraphBuilder {
             ClassReader.SKIP_FRAMES,
         )
         return discoveredClasses
+    }
+
+    /** The compiler's marker for an inlined call of a function: a local variable `$i$f$<function>` in the caller. */
+    private const val INLINE_MARKER = "\$i\$f\$"
+
+    /** The classes named in the first stratum's file section of an SMAP (`+ 2 File.kt` then `a/b/FileKt`). */
+    internal fun smapClasses(smap: String): List<ClassName> {
+        val lines = smap.lines()
+        val start = lines.indexOf("*F").takeIf { it >= 0 } ?: return emptyList()
+        val result = mutableListOf<ClassName>()
+        var i = start + 1
+        while (i < lines.size && !lines[i].startsWith("*")) {
+            if (lines[i].startsWith("+ ") && i + 1 < lines.size) {
+                result += ClassName.fromInternal(lines[i + 1])
+                i += 2
+            } else {
+                i++
+            }
+        }
+        return result
     }
 
     private val TEST_ANNOTATION_DESCRIPTORS = setOf(

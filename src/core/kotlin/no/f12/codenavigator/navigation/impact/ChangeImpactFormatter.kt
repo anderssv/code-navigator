@@ -35,7 +35,7 @@ object ChangeImpactFormatter {
     private fun ImpactedMethod.line(): String {
         val where = sourceFile?.let { " $it" + (lineNumber?.let { n -> ":$n" } ?: "") } ?: ""
         val set = sourceSet?.let { " [${it.label}]" } ?: ""
-        val fw = framework?.let { " ($it)" } ?: ""
+        val fw = entryReason?.let { " — $it" } ?: ""
         val name = if (method.methodName == "<field>") "${method.className} (holds the type)" else method.qualifiedName
         return "$name$where$set$fw"
     }
@@ -48,7 +48,9 @@ object ChangeImpactFormatter {
     private fun formatText(impact: ChangeImpact): String = buildString {
         appendLine(summaryLine(impact))
         if (impact.impacted.isEmpty()) {
-            append("Nothing in the project calls or references it.")
+            appendLine("Nothing in the project calls or references it.")
+            appendLine()
+            appendLine("Entry points are: " + EntryPointAnnotations.RULES.joinToString("; ") + ".")
             return@buildString
         }
         if (impact.entryPoints.isNotEmpty()) {
@@ -67,6 +69,8 @@ object ChangeImpactFormatter {
             appendLine("  ${pkg.ifEmpty { "(default package)" }}")
             methods.sortedWith(compareBy({ it.distance }, { it.method.qualifiedName })).forEach { appendLine("    ${it.distance} ${it.line()}") }
         }
+        appendLine()
+        appendLine("Entry points are: " + EntryPointAnnotations.RULES.joinToString("; ") + ".")
     }.trimEnd()
 
     private fun ImpactedMethod.toJson() = jsonObject(
@@ -75,7 +79,7 @@ object ChangeImpactFormatter {
         "sourceFile" to sourceFile,
         "line" to lineNumber,
         "sourceSet" to sourceSet?.label,
-        "framework" to framework,
+        "entryReason" to entryReason,
     )
 
     private fun formatJson(impact: ChangeImpact): String = jsonObject(
@@ -85,5 +89,6 @@ object ChangeImpactFormatter {
         "entryPoints" to JsonRaw(jsonArray(impact.entryPoints) { it.toJson() }),
         "testClasses" to JsonRaw(jsonStringArray(impact.testClasses.map { it.toString() })),
         "cutAtDepth" to impact.cutAtDepth,
+        "entryPointRules" to JsonRaw(jsonStringArray(EntryPointAnnotations.RULES)),
     )
 }

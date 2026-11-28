@@ -122,3 +122,11 @@ class KotlinMethodFilterTest {
         assertTrue(KotlinMethodFilter.isGenerated("copy-abc123XY\$default"))
     }
 }
+
+class KotlinMethodFilterCallerRoleTest {
+    @org.junit.jupiter.api.Test
+    fun `main is real code in the caller role, so its calls are not dropped`() {
+        kotlin.test.assertFalse(KotlinMethodFilter.isGenerated("main", treatLambdaBodyAsGenerated = false, treatInitializersAsGenerated = false))
+        kotlin.test.assertTrue(KotlinMethodFilter.isGenerated("main"))
+    }
+}

@@ -27,7 +27,7 @@ object TestAlignmentOrchestrator {
             return TestAlignmentOutput(result = null, skippedFileWarning = null, noTestClasses = true)
         }
 
-        val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, "call-graph.cache"), taggedDirs)
+        val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         val skippedFileWarning = SkippedFileReporter.report(graphResult.skippedFiles, reportFile)
 
         val result = TestAlignmentBuilder.analyze(graphResult.data, config.toAnalysisConfig())

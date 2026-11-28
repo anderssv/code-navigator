@@ -65,7 +65,7 @@ class ConvergeOrchestratorTest {
         classesDir.mkdirs()
         taggedDirs = listOf(classesDir to SourceSet.MAIN)
         reportFile = tempDir.resolve("skipped.txt").toFile()
-        cacheFile = tempDir.resolve("call-graph.cache").toFile()
+        cacheFile = tempDir.resolve(no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME).toFile()
         projectDir = tempDir.resolve("project").toFile().apply { mkdirs() }
     }
 

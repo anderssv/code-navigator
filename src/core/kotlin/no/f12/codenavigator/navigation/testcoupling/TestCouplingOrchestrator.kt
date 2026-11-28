@@ -30,7 +30,7 @@ object TestCouplingOrchestrator {
     ): TestCouplingOutput {
         val classDirectories = taggedDirs.map { it.first }
 
-        val callGraphCacheFile = File(cacheDir, "call-graph.cache")
+        val callGraphCacheFile = File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val callGraphResult = CallGraphCache.getOrBuildTagged(callGraphCacheFile, taggedDirs)
         SkippedFileReporter.report(callGraphResult.skippedFiles, reportFile)
         val graph = callGraphResult.data

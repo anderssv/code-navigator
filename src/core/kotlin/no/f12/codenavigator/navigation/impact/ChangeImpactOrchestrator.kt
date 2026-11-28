@@ -31,7 +31,7 @@ object ChangeImpactOrchestrator {
 
     fun run(config: ChangeImpactConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File): ChangeImpactOutput {
         val classDirectories = taggedDirs.map { it.first }
-        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, "call-graph.cache"), taggedDirs)
+        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(result.skippedFiles, File(cacheDir, "skipped-files.txt"))
         val graph = result.data
 
@@ -54,6 +54,7 @@ object ChangeImpactOrchestrator {
             classToInterfaces = interfaces.classToInterfacesMap(),
             methodAnnotations = annotations.methodAnnotations,
             directUsers = directUsers,
+            changedClasses = if (target is Target.Type) classes.toSet() else emptySet(),
         )
         return ChangeImpactOutput(impact, targetText, skipped)
     }
@@ -67,13 +68,17 @@ object ChangeImpactOrchestrator {
         }
         val pattern = config.pattern!!
         val last = pattern.substringAfterLast('.')
-        return if (!pattern.contains('.') || last.first().isUpperCase()) Target.Type(pattern)
-        else Target.Method(pattern.substringBeforeLast('.'), last)
+        return when {
+            last.first().isUpperCase() -> Target.Type(pattern)
+            !pattern.contains('.') -> Target.Method("", pattern)
+            else -> Target.Method(pattern.substringBeforeLast('.'), last)
+        }
     }
 
     /** Exact or simple-name match among project classes (`Person` and `a.b.Person` both find `a.b.Person`). */
+    /** An empty pattern (a bare function name) matches every class; the method name narrows it down. */
     private fun matchClasses(graph: CallGraph, pattern: String): List<ClassName> =
-        graph.projectClasses().filter { it.toString() == pattern || it.toString().endsWith(".$pattern") }.sortedBy { it.toString() }
+        graph.projectClasses().filter { pattern.isEmpty() || it.toString() == pattern || it.toString().endsWith(".$pattern") }.sortedBy { it.toString() }
 
     private fun typeUsers(classes: List<ClassName>, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File): Set<MethodRef> =
         classes.flatMapTo(mutableSetOf()) { cls ->

@@ -27,7 +27,7 @@ object CallTreeOrchestrator {
     ): CallTreeOutput {
         val classDirectories = taggedDirs.map { it.first }
 
-        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, "call-graph.cache"), taggedDirs)
+        val result = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         val skippedFileWarning = SkippedFileReporter.report(result.skippedFiles, File(cacheDir, "skipped-files.txt"))
         val graph = result.data
         val methods = graph.findMethods(config.method)

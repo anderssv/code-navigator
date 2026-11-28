@@ -90,8 +90,8 @@ object CallTreeFormatter {
      * incomplete, not merely possibly-empty.
      */
     internal fun inlineFunctionWarning(node: CallTreeNode, direction: CallDirection): String? {
-        if (direction != CallDirection.CALLERS || !node.isInline) return null
-        return "inline function — call sites are inlined and leave no call edge in bytecode, so this result is INCOMPLETE; check the source."
+        if (direction != CallDirection.CALLERS || !node.isInline || node.children.isNotEmpty()) return null
+        return "inline function — its callers are found from the compiler's inlining markers, and none were found. Classes built without debug info have no markers, so this result may be INCOMPLETE; check the source."
     }
 
     internal fun frameworkEntryPointHint(node: CallTreeNode, direction: CallDirection): String? {

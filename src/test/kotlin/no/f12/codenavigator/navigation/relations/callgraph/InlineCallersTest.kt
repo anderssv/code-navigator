@@ -33,8 +33,11 @@ class InlineCallersTest {
         ).single()
 
     @Test
-    fun `the inline function really has no call edges in bytecode`() {
-        assertTrue(graph.callersOf(facade, "withPoll").isEmpty(), "fixture assumption: the compiler inlined every call site")
+    fun `an inline function's call sites are found from the compiler's inlining markers, without a warning`() {
+        val text = CallTreeFormatter.renderTrees(listOf(tree("withPoll")), CallDirection.CALLERS)
+
+        assertContains(text, "AdminRoutes.handleEdit")
+        assertFalse(text.contains("INCOMPLETE"), text)
     }
 
     @Test
@@ -56,7 +59,7 @@ class InlineCallersTest {
 
     @Test
     fun `text output warns instead of stating there are no callers`() {
-        val text = CallTreeFormatter.renderTrees(listOf(tree("withPoll")), CallDirection.CALLERS)
+        val text = CallTreeFormatter.renderTrees(listOf(tree("unusedInline")), CallDirection.CALLERS)
 
         assertContains(text, "inline function")
         assertContains(text, "INCOMPLETE")
@@ -64,14 +67,14 @@ class InlineCallersTest {
 
     @Test
     fun `llm output carries the same warning`() {
-        val text = CallTreeFormatter.formatLlm(listOf(tree("withPoll")), CallDirection.CALLERS)
+        val text = CallTreeFormatter.formatLlm(listOf(tree("unusedInline")), CallDirection.CALLERS)
 
         assertContains(text, "INCOMPLETE")
     }
 
     @Test
     fun `json exposes the warning as structured fields`() {
-        val json = CallTreeFormatter.formatJson(listOf(tree("withPoll")), CallDirection.CALLERS)
+        val json = CallTreeFormatter.formatJson(listOf(tree("unusedInline")), CallDirection.CALLERS)
 
         assertContains(json, "\"inline\":true")
         assertContains(json, "\"incompleteReason\"")

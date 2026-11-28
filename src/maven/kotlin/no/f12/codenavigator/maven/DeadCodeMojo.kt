@@ -80,7 +80,7 @@ class DeadCodeMojo : AbstractMojo() {
         val config = DeadCodeConfig.parse(props)
 
         val cacheDir = File(project.build.directory, "cnav")
-        val result = CallGraphCache.getOrBuild(File(cacheDir, "call-graph.cache"), listOf(classesDir))
+        val result = CallGraphCache.getOrBuild(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), listOf(classesDir))
         val reportFile = File(cacheDir, "skipped-files.txt")
         SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { log.warn(it) }
         val graph = result.data

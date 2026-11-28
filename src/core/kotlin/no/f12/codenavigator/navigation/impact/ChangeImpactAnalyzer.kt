@@ -4,7 +4,6 @@ import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 import no.f12.codenavigator.navigation.types.AnnotationName
 import no.f12.codenavigator.navigation.types.ClassName
-import no.f12.codenavigator.navigation.types.FrameworkPresets
 import no.f12.codenavigator.navigation.types.SourceSet
 
 data class ImpactedMethod(
@@ -14,8 +13,8 @@ data class ImpactedMethod(
     val sourceFile: String?,
     val lineNumber: Int?,
     val sourceSet: SourceSet?,
-    /** The framework that invokes this method (route, scheduled job, listener), when it is annotated as such. */
-    val framework: String? = null,
+    /** Why this is an entry point ("spring @GetMapping", "main", "nothing in the project calls it"); null when it isn't one. */
+    val entryReason: String? = null,
 )
 
 data class ChangeImpact(
@@ -41,6 +40,20 @@ object ChangeImpactAnalyzer {
     private fun isPlumbing(method: MethodRef) =
         method.methodName == FIELD || method.methodName == "<init>" || ACCESSOR.matches(method.methodName)
 
+    private fun entryReason(
+        method: MethodRef,
+        graph: CallGraph,
+        methodAnnotations: Map<MethodRef, Set<AnnotationName>>,
+        cut: Set<MethodRef>,
+        callersOf: (MethodRef) -> Set<MethodRef>,
+    ): String? {
+        if (graph.sourceSetOf(method.className) == SourceSet.TEST) return null
+        EntryPointAnnotations.match(methodAnnotations[method].orEmpty())?.let { return it }
+        if (method.methodName == "main") return "main"
+        if (method in cut || isPlumbing(method) || callersOf(method).isNotEmpty()) return null
+        return "nothing in the project calls it"
+    }
+
     fun analyze(
         graph: CallGraph,
         seeds: Set<MethodRef>,
@@ -50,8 +63,9 @@ object ChangeImpactAnalyzer {
         methodAnnotations: Map<MethodRef, Set<AnnotationName>> = emptyMap(),
         /** Methods that reference the changed type without calling it (field types, signatures): impacted at distance 1. */
         directUsers: Set<MethodRef> = emptySet(),
+        /** When a whole class changes, its own methods are part of the change, not impacted by it. */
+        changedClasses: Set<ClassName> = emptySet(),
     ): ChangeImpact {
-        val changedClasses = seeds.map { it.className }.toSet()
         val distance = mutableMapOf<MethodRef, Int>()
         val cut = mutableSetOf<MethodRef>()
         var frontier: Set<MethodRef> = seeds
@@ -89,12 +103,11 @@ object ChangeImpactAnalyzer {
                 graph.sourceFileOf(method.className).takeIf { it.isNotEmpty() && it != "<unknown>" },
                 graph.lineNumberOf(method),
                 graph.sourceSetOf(method.className),
-                methodAnnotations[method].orEmpty().firstNotNullOfOrNull { FrameworkPresets.frameworkOf(it) },
+                entryReason(method, graph, methodAnnotations, cut, ::callersOf),
             )
         }.sortedWith(compareBy({ it.method.className.toString() }, { it.method.methodName }))
 
-        val entryPoints = impacted.filter { it.sourceSet != SourceSet.TEST && it.method !in cut }
-            .filter { it.framework != null || (!isPlumbing(it.method) && callersOf(it.method).isEmpty()) }
+        val entryPoints = impacted.filter { it.entryReason != null }
         val tests = impacted.filter { it.sourceSet == SourceSet.TEST || graph.hasTestAnnotations(it.method.className) }
             .mapTo(sortedSetOf(compareBy { it.toString() })) { it.method.className }
 

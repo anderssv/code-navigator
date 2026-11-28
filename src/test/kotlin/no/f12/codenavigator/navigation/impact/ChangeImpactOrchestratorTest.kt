@@ -63,4 +63,11 @@ class ChangeImpactOrchestratorTest {
     fun `an unknown target says so`() {
         assertEquals(null, run("pattern" to "Nope.nothing").impact)
     }
+
+    @Test
+    fun `a top-level function by its bare name, and an inline one at that, reaches its callers`() {
+        val output = run("pattern" to "withPoll")
+
+        assertTrue(output.impact!!.impacted.any { it.method.qualifiedName == "com.example.variants.inlinecallers.AdminRoutes.handleEdit" }, "${output.impact.impacted}")
+    }
 }

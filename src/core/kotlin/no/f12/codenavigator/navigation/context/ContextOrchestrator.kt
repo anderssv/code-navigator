@@ -37,7 +37,7 @@ object ContextOrchestrator {
             return ContextOutput(emptyList(), warnings)
         }
 
-        val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, "call-graph.cache"), taggedDirs)
+        val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         SkippedFileReporter.report(graphResult.skippedFiles, reportFile)?.let { warnings.add(it) }
         val graph = graphResult.data
 

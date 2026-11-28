@@ -21,7 +21,7 @@ object CallPathOrchestrator {
 
     fun run(config: CallPathConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, branchScan: BranchScan? = null): CallPathOutput {
         val classDirectories = taggedDirs.map { it.first }
-        val scan = CallGraphCache.getOrBuildTagged(File(cacheDir, "call-graph.cache"), taggedDirs)
+        val scan = CallGraphCache.getOrBuildTagged(File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
         val skippedFileWarning = SkippedFileReporter.report(scan.skippedFiles, File(cacheDir, "skipped-files.txt"))
         val graph = scan.data
         val filter = buildFilter(graph, config)

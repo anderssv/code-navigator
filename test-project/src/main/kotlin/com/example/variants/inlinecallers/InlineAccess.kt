@@ -12,3 +12,6 @@ class AdminRoutes {
     fun handleDelete(): String = withPoll("delete") { it.id }
     fun handleList(): String = notInlined("list")
 }
+
+/** Called from nowhere: an inline function whose callers can't be found from bytecode alone. */
+inline fun unusedInline(id: String): String = id.uppercase()

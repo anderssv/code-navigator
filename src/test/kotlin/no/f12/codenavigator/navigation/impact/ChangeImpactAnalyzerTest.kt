@@ -81,9 +81,19 @@ class ChangeImpactAnalyzerTest {
         val inner = m("Person", "helper")
         val g = CallGraph(mapOf(inner to setOf(target), section to setOf(inner)))
 
-        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target, inner), maxDepth = 5)
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target, inner), maxDepth = 5, changedClasses = setOf(ClassName("a.Person")))
 
         assertEquals(listOf(section), impact.impacted.map { it.method })
+    }
+
+    @Test
+    fun `when one method changes, other methods of its class that call it are impacted`() {
+        val inner = m("Person", "helper")
+        val g = CallGraph(mapOf(inner to setOf(target)))
+
+        val impact = ChangeImpactAnalyzer.analyze(g, seeds = setOf(target), maxDepth = 5)
+
+        assertEquals(listOf(inner), impact.impacted.map { it.method })
     }
 
     @Test
@@ -95,5 +105,28 @@ class ChangeImpactAnalyzerTest {
 
         assertEquals(listOf(m("Holder", "<init>"), m("Holder", "getPerson")), impact.impacted.map { it.method })
         assertTrue(impact.entryPoints.isEmpty(), "${impact.entryPoints}")
+    }
+
+    @Test
+    fun `each entry point says why it is one`() {
+        val main = m("AppKt", "main")
+        val g = CallGraph(mapOf(main to setOf(route), route to setOf(section), section to setOf(target), job to setOf(target)))
+
+        val impact = ChangeImpactAnalyzer.analyze(
+            g, seeds = setOf(target), maxDepth = 5,
+            methodAnnotations = mapOf(route to setOf(AnnotationName("org.springframework.web.bind.annotation.GetMapping"))),
+        )
+
+        assertEquals(
+            mapOf(route to "spring @GetMapping", main to "main", job to "nothing in the project calls it"),
+            impact.entryPoints.associate { it.method to it.entryReason },
+        )
+    }
+
+    @Test
+    fun `an annotation that only means a framework touches the method does not make it an entry point`() {
+        val impact = analyze(annotations = mapOf(section to setOf(AnnotationName("com.fasterxml.jackson.annotation.JsonProperty"))))
+
+        assertFalse(impact.entryPoints.any { it.method == section })
     }
 }

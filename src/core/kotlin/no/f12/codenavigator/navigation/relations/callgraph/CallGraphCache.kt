@@ -9,6 +9,9 @@ import java.io.File
 
 object CallGraphCache : FileCache<CallGraph>() {
 
+    /** Versioned: a cache from before inline call edges existed would be read as fresh and silently lack them. */
+    const val FILE_NAME = "call-graph-v2.cache"
+
     private const val EDGES_HEADER = "[EDGES]"
     private const val SOURCES_HEADER = "[SOURCES]"
     private const val LINES_HEADER = "[LINES]"

@@ -99,7 +99,8 @@ object TaskDocs {
             interpretation = listOf(
                 "The first line is a summary; read it before the rest. A large number with few entry points usually means a widely used helper.",
                 "Distance 1 calls or references the changed code directly. A method with no callers in the project is an entry point only when it is prod code; tests are listed under 'Tests to run'.",
-                "Kotlin inline functions leave no call edges, so their impact is invisible to bytecode; use grep for those.",
+                "Calls to Kotlin inline functions are included: the compiler leaves no call instruction, but it marks each inlined call in the caller, and those markers are read as calls.",
+                "Every entry point says why it is one, and the output ends with the rules used, so a framework that is not covered is visible: its entry points show up as 'nothing in the project calls it' at the outermost method.",
             ),
             schema = listOf(
                 """{"changed": ["a.Person.actionsOn"], "summary": "...", "cutAtDepth": 0,""",
@@ -118,7 +119,7 @@ object TaskDocs {
             ),
             whenToUse = listOf("Who calls method X?", "Show me the call hierarchy above X"),
             interpretation = listOf(
-                "Kotlin inline functions have no call edges because the compiler copies the body into every call site. The task warns when the target is inline; read that as 'use grep for this one' rather than '(no callers)'.",
+                "Calls to Kotlin inline functions are found from the markers the compiler leaves in each caller when it copies the body in. Only when an inline function shows no callers does the task warn: classes built without debug info have no markers, so check the source then.",
             ),
             schema = listOf(
                 """[{"method": "com.example.Service.doWork", "sourceFile": "Service.kt",""",

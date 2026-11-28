@@ -95,7 +95,7 @@ abstract class DeadCodeTask : WorkspaceAnalysisTask() {
         val classDirectories = workspace.classDirectories(Scope.PROD)
 
         val cacheDir = File(project.layout.buildDirectory.asFile.get(), "cnav")
-        val cacheFile = File(cacheDir, "call-graph.cache")
+        val cacheFile = File(cacheDir, no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val result = CallGraphCache.getOrBuild(cacheFile, classDirectories)
         val reportFile = File(cacheDir, "skipped-files.txt")
         SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { logger.warn(it) }
