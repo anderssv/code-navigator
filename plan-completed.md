@@ -1,5 +1,31 @@
 # Plan — Completed
 
+### ~~Call-graph and other caches: one versioned name, checked against what built them, safe writes~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (call graph core, build hooks, dead code, cross-cutting) + internal
+
+Results depend on which task ran last, and upgrades keep old graphs:
+- Tasks share `call-graph-v2.cache`/`interface-registry.cache` but build them from different class sets (prod only vs
+  prod+test). `FileCache.getOrBuild` only compares timestamps of the reader's own directories, so dead code reads a
+  graph with test classes (on cnav: 0 TEST_ONLY findings, and with `--scope=all` every test class HIGH dead).
+- `FileCache.atomicWrite` uses one fixed `.tmp` name and ignores `renameTo`'s result: concurrent runs can leave a
+  truncated cache that reads as fresh. Same for the run history (`RunHistory.kt:134/287`).
+- Skipped-file warnings are lost on a cache hit; an empty test class directory makes the tagged graph rebuild on
+  every run; the cache timestamp is taken after the scan; a removed directory still counts as fresh.
+- With `-Pcnav.compile=false` the staleness check compares newest source and class across all modules at once.
+
+Done: every call-graph cache name carries the format version (`CallGraphCache.VERSION`, guarded by a test), and
+method names are stored with `;`. Left: a key per task's class set; store the set and check it on read; unique temp file +
+atomic move; a structured format (merges the old "Structured cache format"); measure whether the cache is worth
+keeping at all (old idea "Remove cnav disk cache entirely").
+
+**Done**: `FileCache.keyed` puts a hash of the class directories (and source sets, for the tagged call graph) in every
+cache file name, replacing `hasMatchingSourceSets`; `getOrBuildKeyed` sets the cache time to the scan start;
+`CacheFreshness.atomicWrite` uses a unique temp file and an atomic move (run history too). Tests: `FileCacheKeyTest`.
+**Left, moved to the parked list**: skipped-file warnings are still lost on a cache hit; two simultaneous runs can lose
+one run-history entry (last writer wins, nothing corrupt); old cache files are left in `build/cnav` (one per class set);
+whether the cache is worth keeping at all is unmeasured.
+
+
 ### ~~Refactorings run on stale or missing classes~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (adapters, build hooks, renames)
 

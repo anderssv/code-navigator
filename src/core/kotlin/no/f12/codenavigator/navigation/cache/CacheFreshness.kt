@@ -27,15 +27,19 @@ object CacheFreshness {
             .all { it.lastModified() <= cacheLastModified }
     }
 
+    /** Writes to a temp file of its own and moves it into place, so a reader or another writer never sees half a file. */
     fun atomicWrite(cacheFile: File, writeContent: (File) -> Unit) {
-        cacheFile.parentFile?.mkdirs()
-        val tempFile = File(cacheFile.parentFile, "${cacheFile.name}.tmp")
+        val dir = cacheFile.absoluteFile.parentFile.apply { mkdirs() }
+        val tempFile = File.createTempFile("${cacheFile.name}.", ".tmp", dir)
         try {
             writeContent(tempFile)
-            tempFile.renameTo(cacheFile)
-        } catch (e: Exception) {
+            try {
+                java.nio.file.Files.move(tempFile.toPath(), cacheFile.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(tempFile.toPath(), cacheFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
             tempFile.delete()
-            throw e
         }
     }
 }

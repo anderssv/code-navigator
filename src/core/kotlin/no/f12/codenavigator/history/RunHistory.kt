@@ -2,8 +2,6 @@ package no.f12.codenavigator.history
 
 import no.f12.codenavigator.config.OutputFormat
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /** What one analysis run found: headline [metrics] plus, where the task has identifiable findings, the [items] behind them. */
 data class RunSnapshot(
@@ -284,9 +282,7 @@ object RunHistory {
                 // delete this file to commit the history instead.
                 File(file.parentFile.parentFile, ".gitignore").writeText("*\n")
             }
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(serialize(runs))
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            no.f12.codenavigator.navigation.cache.CacheFreshness.atomicWrite(file) { it.writeText(serialize(runs)) }
         } catch (_: Exception) {
             // A history file is a convenience; failing to keep one must never fail the analysis.
         }

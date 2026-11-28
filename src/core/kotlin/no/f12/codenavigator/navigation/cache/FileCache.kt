@@ -16,18 +16,38 @@ abstract class FileCache<T> {
     fun isFresh(cacheFile: File, classDirectories: List<File>): Boolean =
         CacheFreshness.isFresh(cacheFile, classDirectories)
 
-    fun getOrBuild(cacheFile: File, classDirectories: List<File>): ScanResult<T> {
-        if (isFresh(cacheFile, classDirectories)) {
+    fun getOrBuild(cacheFile: File, classDirectories: List<File>): ScanResult<T> =
+        getOrBuildKeyed(keyed(cacheFile, classDirectories.map { it.absolutePath }), classDirectories) { build(classDirectories) }
+
+    /**
+     * Reads [file] when it is fresh for [classDirectories], otherwise runs [build] and writes it. The cache's time is
+     * set to when the scan started, so a class compiled during the scan makes it stale.
+     */
+    protected fun getOrBuildKeyed(file: File, classDirectories: List<File>, build: () -> ScanResult<T>): ScanResult<T> {
+        if (isFresh(file, classDirectories)) {
             try {
-                return ScanResult(read(cacheFile), emptyList())
+                return ScanResult(read(file), emptyList())
             } catch (_: Exception) {
-                cacheFile.delete()
+                file.delete()
             }
         }
-
-        val result = build(classDirectories)
-        write(cacheFile, result.data)
+        val started = System.currentTimeMillis()
+        val result = build()
+        write(file, result.data)
+        file.setLastModified(started)
         return result
+    }
+
+    /**
+     * [cacheFile] with a short hash of what it is built from in its name (`call-graph-v3-1a2b3c4d.cache`). Freshness is
+     * only a timestamp check, so tasks reading different class sets (prod only vs prod and test) must never share a
+     * file: one would read the other's graph, and they would keep overwriting each other.
+     */
+    protected fun keyed(cacheFile: File, parts: List<String>): File {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(parts.sorted().joinToString("\n").toByteArray())
+        val hash = digest.take(4).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+        val base = cacheFile.name.removeSuffix(".cache")
+        return File(cacheFile.parentFile, "$base-$hash.cache")
     }
 
     protected fun writeLines(cacheFile: File, writeContent: (BufferedWriter) -> Unit) {

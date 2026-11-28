@@ -163,34 +163,9 @@ object CallGraphCache : FileCache<CallGraph>() {
     fun getOrBuildTagged(
         cacheFile: File,
         taggedDirectories: List<Pair<File, SourceSet>>,
-    ): ScanResult<CallGraph> {
-        val classDirectories = taggedDirectories.map { it.first }
-        if (isFresh(cacheFile, classDirectories)) {
-            try {
-                val cached = read(cacheFile)
-                if (hasMatchingSourceSets(cached, taggedDirectories)) {
-                    return ScanResult(cached, emptyList())
-                }
-            } catch (_: Exception) {
-                cacheFile.delete()
-            }
-        }
-
-        val result = CallGraphBuilder.buildTagged(taggedDirectories)
-        write(cacheFile, result.data)
-        return result
-    }
-
-    private fun hasMatchingSourceSets(
-        cached: CallGraph,
-        taggedDirectories: List<Pair<File, SourceSet>>,
-    ): Boolean {
-        val requestedSourceSets = taggedDirectories
-            .filter { it.first.exists() }
-            .map { it.second }
-            .toSet()
-        val cachedSourceSets = mutableSetOf<SourceSet>()
-        cached.forEachSourceSet { _, sourceSet -> cachedSourceSets.add(sourceSet) }
-        return requestedSourceSets == cachedSourceSets
-    }
+    ): ScanResult<CallGraph> =
+        getOrBuildKeyed(
+            keyed(cacheFile, taggedDirectories.map { (dir, sourceSet) -> "${dir.absolutePath}|$sourceSet" }),
+            taggedDirectories.map { it.first },
+        ) { CallGraphBuilder.buildTagged(taggedDirectories) }
 }

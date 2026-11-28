@@ -104,16 +104,17 @@ class SymbolIndexCacheTest {
     @Test
     fun `getOrScan rebuilds when cache file is corrupt`() {
         writeClassFile("com/example/Foo")
+        SymbolIndexCache.getOrBuild(cacheFile, listOf(classesDir))
+        val written = cacheFile.parentFile.listFiles()!!.single { it.extension == "cache" }
 
-        cacheFile.parentFile?.mkdirs()
-        cacheFile.writeText("only-one-field\n")
-        cacheFile.setLastModified(System.currentTimeMillis() + 10_000)
+        written.writeText("only-one-field\n")
+        written.setLastModified(System.currentTimeMillis() + 10_000)
 
         val result = SymbolIndexCache.getOrBuild(cacheFile, listOf(classesDir))
 
         // Corrupt cache was deleted and rebuilt — empty class has no symbols
         assertTrue(result.data.isEmpty())
-        assertFalse(cacheFile.readText().contains("only-one-field"), "Corrupt cache should have been replaced")
+        assertFalse(written.readText().contains("only-one-field"), "Corrupt cache should have been replaced")
     }
 
     private fun writeClassFile(className: String, targetDir: File = classesDir) {
