@@ -12,7 +12,7 @@ object RankFormatter {
         if (ranked.isEmpty()) return "No ranked types found."
 
         val classWidth = maxOf("Class".length, ranked.maxOf { it.className.toString().length })
-        val rankWidth = maxOf("Rank".length, ranked.maxOf { "%.4f".format(it.rank).length })
+        val rankWidth = maxOf("Rank".length, ranked.maxOf { "%.4f".format(java.util.Locale.ROOT, it.rank).length })
         val inWidth = maxOf("In".length, ranked.maxOf { it.inDegree.toString().length })
         val outWidth = maxOf("Out".length, ranked.maxOf { it.outDegree.toString().length })
 
@@ -21,7 +21,7 @@ object RankFormatter {
             ranked.forEachIndexed { index, r ->
                 if (index > 0) appendLine()
                 append("%-${classWidth}s  %${rankWidth}s  %${inWidth}d  %${outWidth}d".format(
-                    r.className.toString(), "%.4f".format(r.rank), r.inDegree, r.outDegree
+                    r.className.toString(), "%.4f".format(java.util.Locale.ROOT, r.rank), r.inDegree, r.outDegree
                 ))
             }
         }
@@ -38,6 +38,6 @@ object RankFormatter {
         }
 
     fun formatLlm(ranked: List<RankedType>): String =
-        ranked.joinToString("\n") { "%.4f".format(it.rank).let { rank -> "${it.className} rank=$rank in=${it.inDegree} out=${it.outDegree}" } }
+        ranked.joinToString("\n") { "%.4f".format(java.util.Locale.ROOT, it.rank).let { rank -> "${it.className} rank=$rank in=${it.inDegree} out=${it.outDegree}" } }
             .withInterpretation(RANK_INTERPRETATION)
 }

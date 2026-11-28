@@ -19,7 +19,7 @@ object TestCouplingFormatter {
                     val verdict = result.verdictFor(testClass)
                     val shortName = testClass.value.substringAfterLast('.')
                     val confidence = result.confidenceFor(testClass)
-                    "$shortName  verdict=$verdict  port-calls=${violations.size}  confidence=${"%.2f".format(confidence)}"
+                    "$shortName  verdict=$verdict  port-calls=${violations.size}  confidence=${"%.2f".format(java.util.Locale.ROOT, confidence)}"
                 }
                 .joinToString("\n")
         }
@@ -53,7 +53,7 @@ object TestCouplingFormatter {
                     val verdict = result.verdictFor(testClass)
                     val confidence = result.confidenceFor(testClass)
                     val shortName = testClass.value.substringAfterLast('.')
-                    val header = "$shortName  verdict=$verdict  confidence=${"%.2f".format(confidence)}"
+                    val header = "$shortName  verdict=$verdict  confidence=${"%.2f".format(java.util.Locale.ROOT, confidence)}"
                     val calls = violations.map { v ->
                         val shortPort = v.portInterface.value.substringAfterLast('.')
                         "  ${v.testMethod} → ${shortPort}.${v.portMethod.methodName} [PORT]"

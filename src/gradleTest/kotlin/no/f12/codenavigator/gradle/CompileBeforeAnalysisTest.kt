@@ -38,4 +38,13 @@ class CompileBeforeAnalysisTest {
     fun `source-only tasks do not compile`() {
         assertFalse("testClasses" in project().dependencyNames("cnavSize"))
     }
+
+    @Test
+    fun `refactorings that read compiled classes compile first`() {
+        val p = project()
+
+        for (task in listOf("cnavRenameMethod", "cnavSafeDelete", "cnavMoveClass", "cnavMovePackage", "cnavExecutePlan")) {
+            assertTrue("testClasses" in p.dependencyNames(task), "$task: ${p.dependencyNames(task)}")
+        }
+    }
 }

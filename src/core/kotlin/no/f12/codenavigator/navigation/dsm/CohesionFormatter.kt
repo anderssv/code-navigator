@@ -11,20 +11,19 @@ object CohesionFormatter {
     fun format(result: CohesionResult): String {
         if (result.entries.isEmpty()) return "No packages with dependencies found."
 
-        val header = String.format("%-50s %7s %8s %8s %8s %8s  %s", "Package", "Classes", "Internal", "External", "Cohesion", "Feature", "Verdict")
+        val header = String.format(java.util.Locale.ROOT, "%-50s %7s %8s %8s %8s %8s  %s", "Package", "Classes", "Internal", "External", "Cohesion", "Feature", "Verdict")
         val separator = "-".repeat(109)
         val rows = result.entries.joinToString("\n") { entry ->
-            String.format(
-                "%-50s %7d %8d %8d %8.2f %8.2f  %s",
+            String.format(java.util.Locale.ROOT, "%-50s %7d %8d %8d %8.2f %8.2f  %s",
                 entry.packageName, entry.classCount, entry.internalEdges, entry.externalEdges, entry.cohesion, entry.featureCohesion, entry.verdict,
             )
         }
 
         if (result.features.isEmpty()) return "$header\n$separator\n$rows"
         val features = result.features.joinToString("\n") {
-            String.format("%-50s %7d %8d %8d %8.2f", it.feature, it.packageCount, it.internalEdges, it.externalEdges, it.cohesion)
+            String.format(java.util.Locale.ROOT, "%-50s %7d %8d %8d %8.2f", it.feature, it.packageCount, it.internalEdges, it.externalEdges, it.cohesion)
         }
-        val featureHeader = String.format("%-50s %7s %8s %8s %8s", "Feature (all its packages as one)", "Pkgs", "Internal", "External", "Cohesion")
+        val featureHeader = String.format(java.util.Locale.ROOT, "%-50s %7s %8s %8s %8s", "Feature (all its packages as one)", "Pkgs", "Internal", "External", "Cohesion")
         return "$header\n$separator\n$rows\n\n$featureHeader\n${"-".repeat(84)}\n$features"
     }
 
@@ -50,7 +49,7 @@ object CohesionFormatter {
 
     fun formatLlm(result: CohesionResult): String =
         result.entries.joinToString("\n") { entry ->
-            "${entry.packageName} classes=${entry.classCount} internal=${entry.internalEdges} external=${entry.externalEdges} cohesion=${"%.2f".format(entry.cohesion)} feature-cohesion=${"%.2f".format(entry.featureCohesion)} verdict=${entry.verdict}"
-        }.plus(result.features.joinToString("") { "\nfeature ${it.feature} packages=${it.packageCount} internal=${it.internalEdges} external=${it.externalEdges} cohesion=${"%.2f".format(it.cohesion)}" })
+            "${entry.packageName} classes=${entry.classCount} internal=${entry.internalEdges} external=${entry.externalEdges} cohesion=${"%.2f".format(java.util.Locale.ROOT, entry.cohesion)} feature-cohesion=${"%.2f".format(java.util.Locale.ROOT, entry.featureCohesion)} verdict=${entry.verdict}"
+        }.plus(result.features.joinToString("") { "\nfeature ${it.feature} packages=${it.packageCount} internal=${it.internalEdges} external=${it.externalEdges} cohesion=${"%.2f".format(java.util.Locale.ROOT, it.cohesion)}" })
             .withInterpretation(COHESION_INTERPRETATION)
 }

@@ -9,12 +9,15 @@ import no.f12.codenavigator.navigation.refactor.MoveFileRewriter
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
 import java.io.File
 
 @Mojo(name = "move-file")
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 class MoveFileMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -37,6 +40,7 @@ class MoveFileMojo : AbstractMojo() {
     private var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val config = try {
             MoveFileConfig.parse(TaskRegistry.MOVE_FILE_TASK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.MOVE_FILE_TASK, buildPropertyMap())))
         } catch (e: IllegalArgumentException) {

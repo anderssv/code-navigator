@@ -67,7 +67,7 @@ class RingsMojo : AbstractMojo() {
                 "inversions; the old emergent/package modes were both topological depth, which is a " +
                 "different measurement. Remove -Dmode from the invocation."
         }
-        val bootstrap = props["bootstrap-config"] == "true"
+        val bootstrap = no.f12.codenavigator.registry.TaskRegistry.BOOTSTRAP_CONFIG.parseFrom(props)
         val failOnViolationVal = TaskRegistry.FAIL_ON_VIOLATION.parseFrom(props)
         val maxViolationsVal = TaskRegistry.MAX_VIOLATIONS.parseFrom(props)
 

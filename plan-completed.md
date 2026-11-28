@@ -1,5 +1,17 @@
 # Plan — Completed
 
+### ~~Refactorings run on stale or missing classes~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: low** · DONE · Source: review 2026-11 (adapters, build hooks, renames)
+
+- Maven move-class, move-package, move-file, safe-delete, rename-method and execute-plan have no `@Execute` and no
+  staleness check: safe-delete decides "no usages" from old or missing classes and deletes used code.
+- rename-method reads compiled classes (call sites, override family) but is `requiresCompilation=false`, so Gradle
+  doesn't compile first either.
+- Fix: compile first and refuse stale classes, as the bytecode tasks already do.
+
+**Done**: `@Execute(TEST_COMPILE)` and `checkStaleness` on the six Maven goals; rename-method `requiresCompilation = true`. `mavenTest` reproduces the deletion on an uncompiled project; `CompileBeforeAnalysisTest` covers Gradle.
+
+
 ### ~~Inherited members lose their callers (call graph)~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (queries, dead code, both rounds; confirmed by running cnav on itself)
 

@@ -1231,3 +1231,23 @@ class MisplacedParamTest {
         kotlin.test.assertNull(TaskRegistry.FIND_CALLERS.misplacedParamWarning(setOf("pattern", "user.home"), BuildTool.MAVEN))
     }
 }
+
+class FlagValueTest {
+    @Test
+    fun `a flag takes its value when it has one, so =false turns it off`() {
+        val flag = TaskRegistry.MOVE_TESTS
+
+        assertEquals(false, flag.parseFrom(emptyMap()))
+        assertEquals(true, flag.parseFrom(mapOf("move-tests" to null)))
+        assertEquals(true, flag.parseFrom(mapOf("move-tests" to "")))
+        assertEquals(true, flag.parseFrom(mapOf("move-tests" to "true")))
+        assertEquals(false, flag.parseFrom(mapOf("move-tests" to "false")))
+        assertEquals(false, flag.parseFrom(mapOf("move-tests" to "FALSE")))
+    }
+
+    @Test
+    fun `a flag with a value that isn't true or false is an error naming the flag`() {
+        val e = kotlin.test.assertFailsWith<IllegalArgumentException> { TaskRegistry.MOVE_TESTS.parseFrom(mapOf("move-tests" to "yes please")) }
+        assertTrue(e.message!!.contains("move-tests"), e.message)
+    }
+}

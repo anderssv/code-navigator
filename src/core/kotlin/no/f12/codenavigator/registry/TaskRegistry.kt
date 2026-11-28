@@ -87,10 +87,21 @@ data class ParamDef<T>(
     fun parseFrom(properties: Map<String, String?>): T =
         if (type is ParamType.FLAG) {
             @Suppress("UNCHECKED_CAST")
-            (properties.containsKey(name) as T)
+            (flagValue(properties) as T)
         } else {
             parse(properties[name])
         }
+
+    /** Present without a value (`--preview`, `-Dpreview`) means on; `=true`/`=false` says which. */
+    private fun flagValue(properties: Map<String, String?>): Boolean {
+        if (!properties.containsKey(name)) return false
+        val value = properties[name]?.trim()
+        return when {
+            value.isNullOrEmpty() || value.equals("true", ignoreCase = true) -> true
+            value.equals("false", ignoreCase = true) -> false
+            else -> throw IllegalArgumentException("'$name' is a flag: give it without a value, or =true / =false, not '$value'")
+        }
+    }
 
     fun parseRequiredFrom(properties: Map<String, String?>): T & Any =
         parseFrom(properties) ?: throw IllegalArgumentException("Missing required property '$name'")
@@ -1003,7 +1014,7 @@ object TaskRegistry {
         goal = "rename-method",
         description = "Rename a method and update all call sites (including interface implementations)",
         params = FORMAT_PARAMS + listOf(TARGET_PATTERN, RENAME_CLASS, RENAME_METHOD, RENAME_NEW_NAME, PREVIEW),
-        requiresCompilation = false,
+        requiresCompilation = true,
         category = TaskCategory.SOURCE,
         kind = TaskKind.MUTATION,
         intent = "Rename a method",

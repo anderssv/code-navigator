@@ -9,12 +9,15 @@ import no.f12.codenavigator.navigation.refactor.RenameMethodRewriter
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
 import java.io.File
 
 @Mojo(name = "rename-method")
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 class RenameMethodMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -40,6 +43,7 @@ class RenameMethodMojo : AbstractMojo() {
     private var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val config = try {
             RenameMethodConfig.parse(TaskRegistry.RENAME_METHOD_TASK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.RENAME_METHOD_TASK, buildPropertyMap())), project.allSourceRoots())
         } catch (e: IllegalArgumentException) {

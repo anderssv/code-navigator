@@ -223,4 +223,16 @@ class MavenGoalsIntegrationTest {
         assertTrue(run.output.contains("Change impact of com.example.services.AuditService.auditUser:"), run.output)
         assertTrue(run.output.contains("UserRoute") && run.output.contains("com.example.services.AuditServiceTest"), run.output)
     }
+
+    @Test
+    fun `safe-delete compiles first, so it never decides from missing classes that a used method is unused`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        val service = File(project, "src/main/kotlin/com/example/services/AuditService.kt")
+
+        val run = mvn(pom, goal("safe-delete"), "-Dpattern=com.example.services.AuditService.auditUser")
+
+        assertTrue(service.readText().contains("fun auditUser"), "deleted a method UserRoute calls:\n${run.output}")
+        assertTrue(File(project, "target/classes").exists(), "did not compile first:\n${run.output}")
+    }
 }

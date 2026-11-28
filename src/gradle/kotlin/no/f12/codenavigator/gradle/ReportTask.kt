@@ -67,7 +67,7 @@ abstract class ReportTask : CodeNavigatorTask() {
 
         val config = ReportConfig.parse(props)
         val afterVal = TaskRegistry.AFTER.parseFrom(props)
-        val followRenames = props["no-follow"] != "true"
+        val followRenames = !no.f12.codenavigator.registry.TaskRegistry.NO_FOLLOW.parseFrom(props)
 
         val taggedDirs = project.taggedClassDirectories()
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }

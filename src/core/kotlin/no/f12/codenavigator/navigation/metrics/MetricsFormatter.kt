@@ -33,7 +33,7 @@ object MetricsFormatter {
     }
 
     private fun formatDecimal(value: Double): String =
-        String.format(Locale.US, "%.1f", value)
+        String.format(java.util.Locale.ROOT, "%.1f", value)
 
     fun formatJson(metrics: MetricsResult): String =
         jsonObject(
@@ -56,8 +56,8 @@ object MetricsFormatter {
     fun formatLlm(metrics: MetricsResult): String = buildString {
         append("classes=${metrics.totalClasses}")
         append(" packages=${metrics.packageCount}")
-        append(" avg-fan-in=${"%.1f".format(Locale.US, metrics.averageFanIn)}")
-        append(" avg-fan-out=${"%.1f".format(Locale.US, metrics.averageFanOut)}")
+        append(" avg-fan-in=${"%.1f".format(java.util.Locale.ROOT, metrics.averageFanIn)}")
+        append(" avg-fan-out=${"%.1f".format(java.util.Locale.ROOT, metrics.averageFanOut)}")
         append(" cycles=${metrics.cycleCount}")
         append(" dead-classes=${metrics.deadClassCount}")
         append(" dead-methods=${metrics.deadMethodCount}")

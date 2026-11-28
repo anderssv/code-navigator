@@ -10,7 +10,7 @@ object StructureFormatter {
         for (group in result.groups) {
             sb.appendLine("→ ${group.targetPackage} (${group.classes.size} classes)")
             for (cls in group.classes) {
-                sb.appendLine("    ${cls.className.simpleName()} (from ${cls.currentPackage}, confidence ${String.format("%.2f", cls.confidence)})")
+                sb.appendLine("    ${cls.className.simpleName()} (from ${cls.currentPackage}, confidence ${String.format(java.util.Locale.ROOT, "%.2f", cls.confidence)})")
             }
             sb.appendLine()
         }
@@ -28,7 +28,7 @@ object StructureFormatter {
         for (group in result.groups) {
             sb.appendLine("## Move to ${group.targetPackage}")
             for (cls in group.classes) {
-                sb.appendLine("- `${cls.className.simpleName()}` from `${cls.currentPackage}` (confidence ${String.format("%.2f", cls.confidence)})")
+                sb.appendLine("- `${cls.className.simpleName()}` from `${cls.currentPackage}` (confidence ${String.format(java.util.Locale.ROOT, "%.2f", cls.confidence)})")
             }
             sb.appendLine()
         }

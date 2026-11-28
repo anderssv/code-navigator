@@ -34,9 +34,7 @@ keeping at all (old idea "Remove cnav disk cache entirely").
 ### Git: one runner, refs validated, paths decoded
 **Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (git flow, cross-cutting, both rounds)
 
-- **Security**: the user's ref goes straight into `git diff`/`git merge-base` (`GitDiffRunner.kt:24`,
-  `GitChangedLines.kt`): `--output=<path>` makes git write a file. Reject refs starting with `-` and put `--` before
-  paths.
+- Done: refs starting with `-` are rejected (`GitRef.checked`), so `--output=<path>` can't reach git.
 - Three runners (`GitLogRunner`, `GitDiffRunner`, `GitChangedLines.git`) with different error handling, no
   timeout, and `redirectErrorStream(true)`, so git warnings are parsed as file names.
 - Non-ASCII paths (æøå) come back quoted (`core.quotePath`) and are dropped; `GitChangedLines` also drops paths with
@@ -52,8 +50,7 @@ keeping at all (old idea "Remove cnav disk cache entirely").
 ### Flags and numbers: parse what was given, reject what can't be parsed
 **Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (registry)
 
-- A FLAG is on whenever its key is present (`ParamDef.parseFrom`, `TaskRegistry.kt:87`): `-Dmove-tests=false` moves
-  tests, and a `cnav-config.json` default `"no-follow": false` switches it on. Parse true/false values.
+- Done: flags take `true`/`false` (`ParamDef.flagValue`), and adapters no longer test flags themselves.
 - INT/DOUBLE/BOOLEAN that don't parse silently become the default (`top=abc` gives 50); DATE fails. Fail with the
   task's usage hint. (Hard to decide for config files that rely on today's leniency: warn first?)
 - Long numbers in `--compare-with`/durations throw in `RunHistory` although history must never fail a task.
@@ -63,8 +60,7 @@ keeping at all (old idea "Remove cnav disk cache entirely").
 
 - Three escape functions (`JsonBuilder.escapeJson`, `RunComparisonFormatter`, refactor `JsonSupport`); none escapes
   control characters (\b, \f, \u0000…), so output can be invalid JSON; NaN/Infinity throw.
-- `PackageVolatilityFormatter.kt:50` formats with the system locale then parses: crashes in comma-decimal locales
-  (Norwegian).
+- Done: the locale crash in `PackageVolatilityFormatter`; all decimals are formatted with `Locale.ROOT`.
 - The hand-written parser doesn't decode `\uXXXX`, `\/`, `\b`, `\f`; it reads `cnav-config.json` and the results
   passed back from Gradle workers. `PlanMutator` parses plan files with a regex.
 - Fix: one small JSON library (kotlinx.serialization or Jackson) for all of it. Merges old "Replace regex JSON
@@ -82,15 +78,6 @@ Agents and CI read exit codes and "No changes needed":
   instead of a Maven failure; test-coupling without `--ports` throws a raw `IllegalStateException`;
   change-signature with a bad `--defaults` prints a stack trace.
 - Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
-
-### Refactorings run on stale or missing classes
-**Value: high** · **Complexity: low** · ACTIVE · Source: review 2026-11 (adapters, build hooks, renames)
-
-- Maven move-class, move-package, move-file, safe-delete, rename-method and execute-plan have no `@Execute` and no
-  staleness check: safe-delete decides "no usages" from old or missing classes and deletes used code.
-- rename-method reads compiled classes (call sites, override family) but is `requiresCompilation=false`, so Gradle
-  doesn't compile first either.
-- Fix: compile first and refuse stale classes, as the bytecode tasks already do.
 
 ### safe-delete: refuse when it can't be sure
 **Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (renames, both rounds)

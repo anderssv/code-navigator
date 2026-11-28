@@ -5,7 +5,7 @@ import java.io.File
 object GitDiffRunner {
 
     fun run(projectDir: File, ref: String): List<String> {
-        val command = buildCommand(ref)
+        val command = buildCommand(GitRef.checked(ref))
         val process = ProcessBuilder(command)
             .directory(projectDir)
             .redirectErrorStream(true)

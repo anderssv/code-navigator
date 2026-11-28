@@ -20,7 +20,7 @@ object PackageVolatilityFormatter {
         val revWidth = maxOf("Revisions".length, entries.maxOf { it.revisions.toString().length })
         val churnWidth = maxOf("Churn".length, entries.maxOf { it.totalChurn.toString().length })
         val filesWidth = maxOf("Files".length, entries.maxOf { it.fileCount.toString().length })
-        val avgWidth = maxOf("Avg Rev/File".length, entries.maxOf { "%.1f".format(it.avgRevisionsPerFile).length })
+        val avgWidth = maxOf("Avg Rev/File".length, entries.maxOf { "%.1f".format(java.util.Locale.ROOT, it.avgRevisionsPerFile).length })
 
         return buildString {
             appendLine(
@@ -33,7 +33,7 @@ object PackageVolatilityFormatter {
                 append(
                     "%-${pkgWidth}s  %${revWidth}d  %${churnWidth}d  %${filesWidth}d  %${avgWidth}s".format(
                         entry.packageName, entry.revisions, entry.totalChurn, entry.fileCount,
-                        "%.1f".format(entry.avgRevisionsPerFile),
+                        "%.1f".format(java.util.Locale.ROOT, entry.avgRevisionsPerFile),
                     ),
                 )
             }
@@ -47,11 +47,11 @@ object PackageVolatilityFormatter {
                 "revisions" to entry.revisions,
                 "totalChurn" to entry.totalChurn,
                 "fileCount" to entry.fileCount,
-                "avgRevisionsPerFile" to "%.1f".format(entry.avgRevisionsPerFile).toDouble(),
+                "avgRevisionsPerFile" to Math.round(entry.avgRevisionsPerFile * 10) / 10.0,
             )
         }
 
     fun formatLlm(result: PackageVolatilityResult): String =
-        result.entries.joinToString("\n") { "${it.packageName} revisions=${it.revisions} churn=${it.totalChurn} files=${it.fileCount} avgRev=${"%.1f".format(it.avgRevisionsPerFile)}" }
+        result.entries.joinToString("\n") { "${it.packageName} revisions=${it.revisions} churn=${it.totalChurn} files=${it.fileCount} avgRev=${"%.1f".format(java.util.Locale.ROOT, it.avgRevisionsPerFile)}" }
             .withInterpretation(VOLATILITY_INTERPRETATION)
 }

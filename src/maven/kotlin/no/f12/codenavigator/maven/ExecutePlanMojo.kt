@@ -14,12 +14,15 @@ import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
 import java.io.File
 
 @Mojo(name = "execute-plan")
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 open class ExecutePlanMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -35,6 +38,7 @@ open class ExecutePlanMojo : AbstractMojo() {
     protected var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val config = try {
             ExecutePlanConfig.parse(TaskRegistry.EXECUTE_PLAN_TASK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.EXECUTE_PLAN_TASK, buildPropertyMap())))
         } catch (e: IllegalArgumentException) {

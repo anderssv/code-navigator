@@ -12,7 +12,7 @@ object GitChangedLines {
     private val SOURCE = setOf("kt", "java")
 
     fun run(projectDir: File, ref: String): Map<String, Set<Int>> {
-        val base = git(projectDir, "merge-base", ref, "HEAD").trim()
+        val base = git(projectDir, "merge-base", GitRef.checked(ref), "HEAD").trim()
         return parse(git(projectDir, "diff", "-U0", "--no-color", base))
     }
 

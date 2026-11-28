@@ -9,6 +9,8 @@ import no.f12.codenavigator.navigation.refactor.SafeDeleteRewriter
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.plugins.annotations.ResolutionScope
@@ -16,6 +18,7 @@ import org.apache.maven.project.MavenProject
 import java.io.File
 
 @Mojo(name = "safe-delete", requiresDependencyResolution = ResolutionScope.COMPILE)
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 class SafeDeleteMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -38,6 +41,7 @@ class SafeDeleteMojo : AbstractMojo() {
     private var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val config = try {
             SafeDeleteConfig.parse(TaskRegistry.SAFE_DELETE_TASK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.SAFE_DELETE_TASK, buildPropertyMap())), project.allSourceRoots())
         } catch (e: IllegalArgumentException) {

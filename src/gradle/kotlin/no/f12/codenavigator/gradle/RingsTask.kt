@@ -76,7 +76,7 @@ abstract class RingsTask : WorkspaceAnalysisTask() {
 
         val format = ParamDef.parseFormat(props)
         val scopeVal = Scope.parse(props["scope"])
-        val bootstrap = props["bootstrap-config"] == "true"
+        val bootstrap = no.f12.codenavigator.registry.TaskRegistry.BOOTSTRAP_CONFIG.parseFrom(props)
         val failOnViolationVal = TaskRegistry.FAIL_ON_VIOLATION.parseFrom(props)
         val maxViolationsVal = TaskRegistry.MAX_VIOLATIONS.parseFrom(props)
 

@@ -11,6 +11,8 @@ import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.ParamDef
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
@@ -18,6 +20,7 @@ import java.io.File
 import java.nio.file.Path
 
 @Mojo(name = "move-class")
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 open class MoveClassMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -43,6 +46,7 @@ open class MoveClassMojo : AbstractMojo() {
     protected var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val sourceRoots = project.allSourceRoots()
 
         val classpath = listOfNotNull(
@@ -102,8 +106,8 @@ open class MoveClassMojo : AbstractMojo() {
             fromFile = fromFile!!,
             toPackage = to!!,
             classpath = classpath,
-            preview = preview?.toBoolean() ?: false,
-            moveTests = moveTests?.toBoolean() ?: false,
+            preview = TaskRegistry.PREVIEW.parseFrom(buildPropertyMap()),
+            moveTests = TaskRegistry.MOVE_TESTS.parseFrom(buildPropertyMap()),
         ).let { r -> r.copy(warnings = r.warnings.map { no.f12.codenavigator.registry.DocTemplate.render(it, BuildTool.MAVEN) }) }
         if (result.error != null) {
             println(OutputWrapper.formatAndWrap(format?.let { OutputFormat.from(it) } ?: OutputFormat.TEXT) { no.f12.codenavigator.registry.DocTemplate.render(result.error, no.f12.codenavigator.registry.BuildTool.MAVEN) })
@@ -117,11 +121,11 @@ open class MoveClassMojo : AbstractMojo() {
         println(OutputWrapper.formatAndWrap(outputFormat) { fmt ->
             when (fmt) {
                 OutputFormat.TEXT, OutputFormat.DIFF -> MoveClassFormatter.formatFileMove(result,
-                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = preview?.toBoolean() ?: false, format = outputFormat))
+                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = TaskRegistry.PREVIEW.parseFrom(buildPropertyMap()), format = outputFormat))
                 OutputFormat.JSON -> MoveClassFormatter.formatFileMove(result,
-                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = preview?.toBoolean() ?: false, format = no.f12.codenavigator.config.OutputFormat.JSON))
+                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = TaskRegistry.PREVIEW.parseFrom(buildPropertyMap()), format = no.f12.codenavigator.config.OutputFormat.JSON))
                 OutputFormat.LLM -> MoveClassFormatter.formatFileMove(result,
-                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = preview?.toBoolean() ?: false, format = no.f12.codenavigator.config.OutputFormat.LLM))
+                    no.f12.codenavigator.navigation.refactor.MoveFileConfig(fromFile = fromFile!!, toPackage = to!!, preview = TaskRegistry.PREVIEW.parseFrom(buildPropertyMap()), format = no.f12.codenavigator.config.OutputFormat.LLM))
             }
         })
     }
