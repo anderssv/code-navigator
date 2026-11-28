@@ -228,4 +228,22 @@ class BranchPlacerTest {
 
         assertEquals(listOf(listOf("when (type)", "B ->")), BranchPlacer.conditionsFor(function, delete))
     }
+
+    @Test
+    fun `internal and value-class functions are found by their source name`() {
+        val functions = listOf(fn(name = "stripHeader"), fn(name = "parse"))
+
+        assertEquals("stripHeader", BranchPlacer.functionFor(MethodRef(ClassName("p.Svc"), "stripHeader\$code_navigator"), null, functions)?.name)
+        assertEquals("parse", BranchPlacer.functionFor(MethodRef(ClassName("p.Svc"), "parse-IoAF18A"), null, functions)?.name)
+    }
+
+    @Test
+    fun `a call to an internal or value-class function is placed at its call site`() {
+        val internal = ref("Repo", "save\$code_navigator")
+        val mangled = ref("Repo", "find-IoAF18A")
+
+        val placed = BranchPlacer.place(fn(call("save"), call("find")), listOf(internal, mangled))
+
+        assertEquals("→ Repo.save\$code_navigator\n→ Repo.find-IoAF18A", render(placed!!.items))
+    }
 }

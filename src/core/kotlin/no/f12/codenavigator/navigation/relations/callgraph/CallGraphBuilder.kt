@@ -34,7 +34,7 @@ class CallGraph(
     private val supertypes: Map<ClassName, List<ClassName>> = emptyMap(),
 ) {
     private val callerToCallees: Map<MethodRef, Set<MethodRef>> =
-        AnonymousBodies.link(DeclaringClasses.resolve(callerToCallees, declaredMethods, supertypes), declaredMethods)
+        AnonymousBodies.link(DeclaringClasses.resolve(callerToCallees, declaredMethods, supertypes), declaredMethods, supertypes)
 
     private val calleeToCallers: Map<MethodRef, Set<MethodRef>> by lazy {
         val inverted = mutableMapOf<MethodRef, MutableSet<MethodRef>>()
@@ -255,6 +255,7 @@ internal object AnonymousBodies {
     private const val INVOKE_SUSPEND = "invokeSuspend"
     private const val INSTANCE_FIELD = "<field:INSTANCE>"
     private const val ACCESSOR_PREFIX = "access$"
+    private const val CONTINUATION_IMPL = "kotlin.coroutines.jvm.internal.ContinuationImpl"
     private const val DEFAULT_BRIDGE = "\$default"
     private val PLUMBING = setOf("<init>", "create", "invoke", INVOKE_SUSPEND)
     private const val D = "\\$"
@@ -262,7 +263,19 @@ internal object AnonymousBodies {
     private val KOTLIN_LAMBDA_METHOD = Regex("^(.+)" + D + "lambda" + D + "\\d+(?:" + D + "\\d+)*" + "\$")
     private val JAVA_LAMBDA_METHOD = Regex("^lambda" + D + "(.+)" + D + "\\d+" + "\$")
 
-    fun link(original: Map<MethodRef, Set<MethodRef>>, declared: Map<ClassName, Set<String>>): Map<MethodRef, Set<MethodRef>> {
+    /**
+     * A suspend function's state machine extends `ContinuationImpl`; a suspend lambda extends `SuspendLambda` (itself a
+     * `ContinuationImpl`, so only the direct superclass tells them apart). Without supertypes (an old cache), a class
+     * whose body calls its creator back is taken for a state machine, which mistakes recursion inside a lambda for one.
+     */
+    private fun isStateMachine(cls: ClassName, callsBack: Boolean, supertypes: Map<ClassName, List<ClassName>>): Boolean =
+        supertypes[cls]?.firstOrNull()?.let { it.toString() == CONTINUATION_IMPL } ?: callsBack
+
+    fun link(
+        original: Map<MethodRef, Set<MethodRef>>,
+        declared: Map<ClassName, Set<String>>,
+        supertypes: Map<ClassName, List<ClassName>> = emptyMap(),
+    ): Map<MethodRef, Set<MethodRef>> {
         if (declared.isEmpty()) return original
         val edges = throughAccessors(original)
         val result = edges.mapValuesTo(mutableMapOf()) { it.value.toMutableSet() }
@@ -276,7 +289,7 @@ internal object AnonymousBodies {
                 val methods = bodyCandidates(created.className, declared)
                 // A coroutine continuation's invokeSuspend calls its own function back: plumbing, not a caller.
                 val callsBack = methods.filter { caller in edges[it].orEmpty() }
-                if (callsBack.isNotEmpty()) {
+                if (isStateMachine(created.className, callsBack.isNotEmpty(), supertypes)) {
                     continuations += created.className
                     callsBack.forEach { result[it]?.remove(caller) }
                     changed = true
@@ -403,7 +416,8 @@ object CallGraphBuilder {
         // Only edges to inline functions the project itself declares: the markers also name every inlined stdlib
         // function (let, map, ...), and an edge to a class we don't scan would invent a method.
         for ((caller, callee) in inlineCalls) {
-            if (callee.methodName in declaredMethods[callee.className].orEmpty()) {
+            // An inline function carries its own marker in its body: that isn't a call.
+            if (caller != callee && callee.methodName in declaredMethods[callee.className].orEmpty()) {
                 callerToCallees.getOrPut(caller) { mutableSetOf() }.add(callee)
             }
         }
@@ -448,7 +462,7 @@ object CallGraphBuilder {
                     if (source != null) {
                         sourceFiles[ownerClassName] = source
                     }
-                    if (debug != null) inlinedFrom = smapClasses(debug).filter { it != ownerClassName }
+                    if (debug != null) inlinedFrom = smapClasses(debug)
                 }
 
                 override fun visitMethod(

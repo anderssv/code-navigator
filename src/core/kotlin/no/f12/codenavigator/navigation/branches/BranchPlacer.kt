@@ -97,11 +97,15 @@ object BranchPlacer {
         return chains.distinct().ifEmpty { null }
     }
 
+    /**
+     * The name in the source: without lambda and `$default` suffixes, the `$<module>` the compiler appends to `internal`
+     * functions, and the `-<hash>` it appends to functions taking or returning a value class.
+     */
     private fun sourceName(methodName: String): String =
-        methodName.replace(LAMBDA_SUFFIX, "").removeSuffix(DEFAULT_SUFFIX)
+        methodName.replace(LAMBDA_SUFFIX, "").removeSuffix(DEFAULT_SUFFIX).substringBefore('$').substringBefore('-')
 
     private fun matches(site: CallSite, callee: MethodRef): Boolean {
-        val method = callee.methodName
+        val method = if (callee.methodName.startsWith("<")) callee.methodName else sourceName(callee.methodName)
         if (method == "<init>") return !site.property && site.name == callee.className.value.substringAfterLast('.').substringAfterLast('$')
         if (!site.property) return method == site.name
         val capitalized = site.name.replaceFirstChar { it.uppercase() }

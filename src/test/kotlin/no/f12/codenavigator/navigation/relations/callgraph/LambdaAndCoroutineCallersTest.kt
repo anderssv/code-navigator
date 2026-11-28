@@ -62,4 +62,21 @@ class LambdaAndCoroutineCallersTest {
 
         assertTrue(MethodRef(facade, "normalize") in graph.callersOf(facade, "biometric"), "${graph.callersOf(facade, "biometric")}")
     }
+
+    @Test
+    fun `a suspend lambda calling the function it is written in is recursion, not a state machine`() {
+        val poll = ref("Poller", "poll")
+        val lambdaBody = MethodRef(ClassName("$pkg.Poller\$poll\$2"), "invokeSuspend")
+
+        assertTrue(lambdaBody in graph.callersOf(poll.className, "poll"), "the lambda's recursive call is lost: ${graph.callersOf(poll.className, "poll")}")
+        assertTrue(lambdaBody in graph.calleesOf(poll.className, "poll"), "the lambda body isn't linked to the function writing it")
+        assertEquals(poll, graph.sourceMethodOf(lambdaBody))
+    }
+
+    @Test
+    fun `an inline function called from its own class has that caller`() {
+        val facade = ClassName("com.example.variants.inlinecallers.InlineAccessKt")
+
+        assertTrue(MethodRef(facade, "usesOwnInline") in graph.callersOf(facade, "withPoll"), "${graph.callersOf(facade, "withPoll")}")
+    }
 }

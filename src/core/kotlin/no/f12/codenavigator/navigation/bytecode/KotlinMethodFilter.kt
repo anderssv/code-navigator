@@ -16,7 +16,7 @@ object KotlinMethodFilter {
     private val LAMBDA_METHOD = Regex("""\${'$'}lambda\${'$'}""")
     private val SYNTHETIC_PREFIX = "access$"
     private val VALUE_CLASS_SUFFIX = Regex("""^(box|unbox|equals|hashCode|toString|constructor)-impl\d*$""")
-    private val MANGLED_COPY = Regex("""^copy-[A-Za-z0-9]+(\${'$'}default)?$""")
+    private val MANGLED_COPY = Regex("""^copy-[A-Za-z0-9_-]+(\${'$'}default)?$""")
     private val DEFAULT_BRIDGE_SUFFIX = "\$default"
     private val FOR_INLINE_SUFFIX = "\$\$forInline"
 

@@ -130,3 +130,12 @@ class KotlinMethodFilterCallerRoleTest {
         kotlin.test.assertTrue(KotlinMethodFilter.isGenerated("main"))
     }
 }
+
+class MangledCopyTest {
+    @org.junit.jupiter.api.Test
+    fun `copy with a hash containing - or _ is generated`() {
+        for (name in listOf("copy-abc", "copy-a_b", "copy-a-b", "copy-IoAF18A\$default", "copy-_x-")) {
+            kotlin.test.assertTrue(KotlinMethodFilter.isGenerated(name), name)
+        }
+    }
+}

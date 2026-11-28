@@ -62,20 +62,14 @@ Agents and CI read exit codes and "No changes needed":
 - Decide one rule (error → non-zero exit, in both adapters) and test it end to end.
 
 ### Call graph: Kotlin edge cases still wrong
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (call graph core, dead code)
+**Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (call graph core, help)
 
-- A recursive call through a lambda (`launch { poll() }` inside `poll`) is taken for a coroutine continuation: the
-  back edge is removed and the body never linked. Decide by the class's superclass (`ContinuationImpl`), not the
-  call-back.
-- Needs investigation: an inline function called from its own class may get no edge (the owner is filtered out of the
-  SMAP list, `CallGraphBuilder`), and inline edges match by name, so every SMAP class with a same-named function gets
-  one.
+Done (unreleased after 0.2.1): recursion in a suspend lambda vs. state machines (decided by superclass), inline calls
+from the inline function's own class, `copy-<hash>` with `-`/`_`, `--branches` on `internal`/value-class names. Left:
+- Inline edges match by name: every SMAP class with a same-named function gets one (needs the descriptor).
 - `$default` through `DefaultImpls` (interfaces compiled in the old mode) loses the caller: the bridge is in another
   class.
-- dead: `copy-<hash>` with `-` or `_` in the hash is reported HIGH (`KotlinMethodFilter.kt:19`).
-- `--branches` misses `internal` (`name$module`) and value-class (`name-hash`) functions (`BranchPlacer`), repeats
-  the real function's branches on `$default` bridges, and shows `<field:INSTANCE>`.
-
+- `--branches` repeats the real function's branches on `$default` bridges and shows `<field:INSTANCE>`.
 
 ## 2. Next: high value, high complexity
 

@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- **Recursion inside a suspend lambda was taken for a coroutine state machine.** `suspend fun poll() = runner.suspending { … poll() }` lost the lambda's call back to `poll` and the lambda body wasn't linked. A state machine is now recognised by its superclass (`ContinuationImpl`, where a suspend lambda extends `SuspendLambda`); the old call-back rule is only used for caches without supertypes.
+- **An inline function called from its own class had no caller** (e.g. a top-level inline function used in the same file). An inline function's own body no longer counts as calling itself.
+- **dead code reported data classes' `copy-<hash>` methods** when the hash contained `-` or `_`.
+- **`--branches` placed calls to `internal` and value-class functions under "(branch not known)"**: the compiler's `$<module>` and `-<hash>` name suffixes are now stripped when matching calls to the source.
 - **Help and docs no longer tell agents things that aren't true.**
   - The `| jq` recipes in agent help failed: the documented shell helper kept the CNAV marker lines. It now extracts only the result (tested by running it) and uses `-q`.
   - config-help said `-Pllm=true`/`-Pprod-only=true` still work (they are ignored) and offered `--llm` (it fails the build); it also showed one task's description and default for every task with an option of the same name (impact's `pattern` everywhere, `depth` default 5 on find-callers, find-usages' `method` as deprecated). Each task's own option and default is now shown.

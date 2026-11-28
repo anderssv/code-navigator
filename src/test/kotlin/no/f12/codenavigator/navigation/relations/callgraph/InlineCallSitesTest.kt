@@ -20,7 +20,7 @@ class InlineCallSitesTest {
     @Test
     fun `callers of an inline function are found from the inlining markers`() {
         assertEquals(
-            setOf(MethodRef(routes, "handleEdit"), MethodRef(routes, "handleDelete")),
+            setOf(MethodRef(routes, "handleEdit"), MethodRef(routes, "handleDelete"), MethodRef(facade, "usesOwnInline")),
             graph.callersOf(facade, "withPoll"),
         )
     }
