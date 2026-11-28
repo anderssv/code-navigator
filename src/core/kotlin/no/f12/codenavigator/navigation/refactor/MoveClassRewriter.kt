@@ -728,7 +728,7 @@ object MoveClassRewriter {
 
     /** Rewrites the file's own package line, only when it is exactly [oldPackage] (not a subpackage of it). */
     private fun rewritePackageDecl(content: String, oldPackage: String, newPackage: String): String =
-        Regex("""(?m)^(\s*package\s+)${Regex.escape(oldPackage)}(\s*)$""").replace(content) { m -> m.groupValues[1] + newPackage + m.groupValues[2] }
+        Regex("""(?m)^(\s*package\s+)${Regex.escape(oldPackage)}(?=\s*(?:;|//|/\*|$))""").replace(content) { m -> m.groupValues[1] + newPackage }
 
     private val NON_KOTLIN_SOURCE_EXTENSIONS = setOf("java", "groovy", "scala")
 
@@ -807,7 +807,7 @@ object MoveClassRewriter {
         for (sourceFile in ps.sources) {
             val path = sourceFile.path
             if (path == movedFilePath) continue
-            if (!isInPackage(sourceFile.content, oldPackage)) continue
+            if (!seesUnqualified(sourceFile.content, oldPackage)) continue
             val idx = changes.indexOfFirst { it.filePath == path }
             val current = if (idx >= 0) changes[idx].after else sourceFile.content
             val updated = addMissingImportsForSiblings(current, newPackage, newSimpleNames)
@@ -924,6 +924,10 @@ object MoveClassRewriter {
      */
     private fun isInPackage(source: String, packageName: String): Boolean = packageOf(source) == packageName
 
+    /** Files that use the package's names without importing them one by one: the package itself and `import pkg.*`. */
+    private fun seesUnqualified(source: String, packageName: String): Boolean =
+        isInPackage(source, packageName) || Regex("""(?m)^\s*import\s+${Regex.escape(packageName)}\.\*\s*;?\s*$""").containsMatchIn(source)
+
     private fun declaresClass(source: String, className: String): Boolean =
         extractDeclaredClassNames(source).contains(className)
 
@@ -977,16 +981,8 @@ object MoveClassRewriter {
         return null
     }
 
-    private val CLASS_DECLARATION_PATTERN = Regex(
-        // Optional same-line annotations, then any order of visibility + class modifiers. Visibility
-        // modifiers (internal/private/…) were previously missing, so `internal class RedisCache` was
-        // undetected — the file couldn't be located and its move silently produced zero changes.
-        """^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|protected|data|sealed|enum|abstract|open|inner|value|annotation|final)\s+)*(?:class|interface|object)\s+(\w+)""",
-        RegexOption.MULTILINE,
-    )
-
-    internal fun extractDeclaredClassNames(source: String): List<String> =
-        CLASS_DECLARATION_PATTERN.findAll(source).map { it.groupValues[1] }.toList()
+    /** The file's top-level classes, interfaces and objects; nested ones move with their outer class. */
+    internal fun extractDeclaredClassNames(source: String): List<String> = extractTopLevelClassNames(source)
 
     /** Like [extractDeclaredClassNames] but only declarations at the start of a line, i.e. not nested ones. */
     internal fun extractTopLevelClassNames(source: String): List<String> =
@@ -1029,8 +1025,7 @@ object MoveClassRewriter {
         val siblings = mutableSetOf<String>()
         for (sourceFile in ps.sources) {
             val content = sourceFile.printAll()
-            val pkgMatch = Regex("""^package\s+(\S+)""", RegexOption.MULTILINE).find(content)
-            if (pkgMatch?.groupValues?.get(1) == packageName) {
+            if (packageOf(content) == packageName) {
                 siblings.addAll(extractTopLevelClassNames(content))
             }
         }
@@ -1228,7 +1223,7 @@ object MoveClassRewriter {
             val path = resolveOriginalPath(sourceFile, ps.sourceRoots)
             if (path == movedFilePath) continue
             val current = changes[path]?.after ?: sourceFile.printAll()
-            if (!isInPackage(current, oldPackage)) continue
+            if (!seesUnqualified(current, oldPackage)) continue
             val updated = addMissingImportsForSiblings(current, newPackage, newSimpleNames)
             if (updated == current) continue
             val original = changes[path]?.before ?: sourceFile.printAll()

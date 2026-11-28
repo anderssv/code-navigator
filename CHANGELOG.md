@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **A class with a nested class couldn't be moved**: the nested class was taken for a second top-level class in the file, so move-class refused ("the entire file moves together") and move-package refused the file. Only top-level declarations count now.
+- **Moves rewrite more import and package shapes**: a file with `import old.*` that uses the moved class gets an import of it; `package old;` and `package old // comment` are rewritten; a file without a package declaration is an error instead of "no changes". (Aliased, nested-class and companion-member imports were already handled, but the nested-class bug above blocked them.)
 - **Moves are computed in full before anything is written, and batches are all or nothing.**
   - move-package lost edits: facade files and multi-class files were written first, then the batch wrote consumers from their original text, undoing those imports. Every move now runs on the text the previous ones left, in memory, and is written once.
   - move-package refused a file declaring several classes even when the whole package (every class in it) was being moved, leaving the package half moved. Such a file now moves whole.

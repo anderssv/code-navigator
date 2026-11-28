@@ -53,9 +53,8 @@ Done (unreleased after 0.2.1): every move computed in memory and written once by
 chained facade/multi-class moves in batches; whole multi-class files move when every class is requested; batches all or
 nothing; execute-plan as one batch; move-file path matching on segments, ambiguity an error, checked before writing.
 Tests: `MovePackageEndToEndTest`, `MoveFilePathMatchTest`, Maven "execute-plan writes all steps or none". Left:
-- Imports: `import old.pkg.*` users get no new import; aliased and indented imports aren't rewritten; nested,
-  companion and constant imports (`old.Foo.Inner`, `old.Foo.Companion.x`) keep the old package; `package x;` and
-  `package x // c` aren't matched (three package regexes).
+- Imports: done for star imports, aliases, nested/companion imports and `package x;`/comments
+  (`MoveImportShapesTest`); nested classes no longer count as siblings.
 - Writes aren't atomic per file (a crash halfway leaves some files written); two moves to the same target file in one
   batch overwrite each other.
 - Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target

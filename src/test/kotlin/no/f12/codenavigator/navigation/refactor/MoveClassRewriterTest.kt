@@ -469,7 +469,7 @@ class MoveClassRewriterTest {
     }
 
     @Test
-    fun `extractDeclaredClassNames finds classes interfaces and objects`() {
+    fun `extractDeclaredClassNames finds top-level classes interfaces and objects`() {
         val source = """
             package com.example
             
@@ -482,6 +482,8 @@ class MoveClassRewriterTest {
             
             interface Validator
             
+            internal object Registry
+            
             fun topLevelFunction() {}
         """.trimIndent()
 
@@ -489,9 +491,10 @@ class MoveClassRewriterTest {
 
         assertTrue(names.contains("CookieConfig"), "Should find data class. Found: $names")
         assertTrue(names.contains("NinExtraction"), "Should find sealed class. Found: $names")
-        assertTrue(names.contains("Success"), "Should find nested data class. Found: $names")
-        assertTrue(names.contains("NotFound"), "Should find object. Found: $names")
+        assertTrue(!names.contains("Success"), "Nested classes move with their outer class, they aren't siblings. Found: $names")
+        assertTrue(!names.contains("NotFound"), "A nested object is not a sibling. Found: $names")
         assertTrue(names.contains("Validator"), "Should find interface. Found: $names")
+        assertTrue(names.contains("Registry"), "Should find object. Found: $names")
         assertTrue(!names.contains("topLevelFunction"), "Should not include functions. Found: $names")
     }
 

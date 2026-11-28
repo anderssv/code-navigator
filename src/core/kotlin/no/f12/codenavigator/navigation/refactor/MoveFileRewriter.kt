@@ -39,9 +39,8 @@ object MoveFileRewriter {
         val content = resolvedFile.printAll()
 
         // Detect current package
-        val packageMatch = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE).find(content)
-            ?: return MoveClassResult(emptyList())
-        val oldPackage = packageMatch.groupValues[1]
+        val oldPackage = MoveClassRewriter.packageOf(content)
+            ?: return MoveClassResult(emptyList(), error = "$filePath has no package declaration; a file in the default package can't be moved.")
 
         if (oldPackage == toPackage) return MoveClassResult(emptyList())
 
