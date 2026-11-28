@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 ### Fixed
 - **`impact` lowercased the first letter of capitalised property names** in the folded "Changed" list (`bUSINESS_ZONE` for `BUSINESS_ZONE`). Names now follow the JavaBeans rule the getter came from: `getGaiaId` → `gaiaId`, `getURL` → `URL`, `getBUSINESS_ZONE` → `BUSINESS_ZONE`.
