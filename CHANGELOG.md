@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 ### Fixed
 - **Calls that leave out default arguments were lost.** `biometric(picture)` on `fun biometric(dataUri: String, algorithm: … = S256)` compiles to a call to the generated `biometric$default`, which every task filtered as generated, so `biometric` had no callers and showed as an entry point (or dead code). Calls now go through the bridge to the function, in the shared call graph, like the `access$` accessors. Verified on user-registry's `NormalizationKt.biometric`.
