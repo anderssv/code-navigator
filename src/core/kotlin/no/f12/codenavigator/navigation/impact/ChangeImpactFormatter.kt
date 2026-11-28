@@ -18,12 +18,16 @@ object ChangeImpactFormatter {
     /** A changed property shows up as its getter/setter (and a data class's componentN/copy): one line per class. */
     private data class ChangedList(val methods: List<String>, val properties: Map<String, Set<String>>)
 
+    /** The JavaBeans rule the getter name came from: getGaiaId -> gaiaId, but getURL -> URL, getBUSINESS_ZONE -> BUSINESS_ZONE. */
+    private fun propertyName(afterPrefix: String): String =
+        if (afterPrefix.length > 1 && !afterPrefix[1].isLowerCase()) afterPrefix else afterPrefix.replaceFirstChar { it.lowercase() }
+
     private fun ChangeImpact.changedList(): ChangedList {
         val methods = mutableListOf<String>()
         val properties = sortedMapOf<String, MutableSet<String>>()
         for (m in changed) {
             val name = m.methodName
-            val property = ACCESSOR.matchEntire(name)?.groupValues?.get(2)?.replaceFirstChar { it.lowercase() }
+            val property = ACCESSOR.matchEntire(name)?.groupValues?.get(2)?.let(::propertyName)
                 ?: name.takeIf { it.startsWith("is") && it.length > 2 && it[2].isUpperCase() }
             when {
                 property != null -> properties.getOrPut(m.className.toString()) { sortedSetOf() } += property
