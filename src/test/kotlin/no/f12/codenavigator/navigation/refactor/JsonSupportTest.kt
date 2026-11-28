@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

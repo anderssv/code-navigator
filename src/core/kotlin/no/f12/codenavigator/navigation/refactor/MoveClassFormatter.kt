@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.escapeJson
+
 import no.f12.codenavigator.config.OutputFormat
 
 object MoveClassFormatter {
@@ -18,7 +20,7 @@ object MoveClassFormatter {
     fun format(result: MoveClassResult, config: MoveClassConfig): String {
         if (result.error != null) return when (config.format) {
             OutputFormat.TEXT, OutputFormat.LLM, OutputFormat.DIFF -> result.error
-            OutputFormat.JSON -> """{"error":"${jsonEscape(result.error)}"}"""
+            OutputFormat.JSON -> """{"error":"${escapeJson(result.error)}"}"""
         }
         return when (config.format) {
             OutputFormat.TEXT -> formatText(result, config)
@@ -83,16 +85,16 @@ object MoveClassFormatter {
             "[]"
         } else {
             result.changes.joinToString(",", "[", "]") { change ->
-                val escapedPath = jsonEscape(change.filePath)
+                val escapedPath = escapeJson(change.filePath)
                 val diffLines = computeDiff(change.before, change.after)
-                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
+                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
                 """{"filePath":"$escapedPath","diff":$diffJson}"""
             }
         }
-        val movedJson = result.movedFilePath?.let { ""","movedFilePath":"${jsonEscape(it)}"""" } ?: ""
-        val newFileJson = result.newFilePath?.let { ""","newFilePath":"${jsonEscape(it)}"""" } ?: ""
-        val recommendationJson = if (!config.preview) ""","recommendation":"${jsonEscape(COMPILE_RECOMMENDATION)}"""" else ""
-        return """{"preview":${config.preview},"from":"${jsonEscape(config.from)}","to":"${jsonEscape(config.to)}","changes":$changesJson$movedJson$newFileJson$recommendationJson}"""
+        val movedJson = result.movedFilePath?.let { ""","movedFilePath":"${escapeJson(it)}"""" } ?: ""
+        val newFileJson = result.newFilePath?.let { ""","newFilePath":"${escapeJson(it)}"""" } ?: ""
+        val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
+        return """{"preview":${config.preview},"from":"${escapeJson(config.from)}","to":"${escapeJson(config.to)}","changes":$changesJson$movedJson$newFileJson$recommendationJson}"""
     }
 
     private fun formatLlm(result: MoveClassResult, config: MoveClassConfig): String {
@@ -156,14 +158,14 @@ object MoveClassFormatter {
         val changesJson = if (result.changes.isEmpty()) "[]" else {
             result.changes.joinToString(",", "[", "]") { change ->
                 val diffLines = computeDiff(change.before, change.after)
-                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
-                """{"filePath":"${jsonEscape(change.filePath)}","diff":$diffJson}"""
+                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
+                """{"filePath":"${escapeJson(change.filePath)}","diff":$diffJson}"""
             }
         }
-        val movedJson = result.movedFilePath?.let { ""","movedFilePath":"${jsonEscape(it)}"""" } ?: ""
-        val newFileJson = result.newFilePath?.let { ""","newFilePath":"${jsonEscape(it)}"""" } ?: ""
-        val recommendationJson = if (!config.preview) ""","recommendation":"${jsonEscape(COMPILE_RECOMMENDATION)}"""" else ""
-        return """{"preview":${config.preview},"fromFile":"${jsonEscape(config.fromFile)}","toPackage":"${jsonEscape(config.toPackage)}","changes":$changesJson$movedJson$newFileJson$recommendationJson}"""
+        val movedJson = result.movedFilePath?.let { ""","movedFilePath":"${escapeJson(it)}"""" } ?: ""
+        val newFileJson = result.newFilePath?.let { ""","newFilePath":"${escapeJson(it)}"""" } ?: ""
+        val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
+        return """{"preview":${config.preview},"fromFile":"${escapeJson(config.fromFile)}","toPackage":"${escapeJson(config.toPackage)}","changes":$changesJson$movedJson$newFileJson$recommendationJson}"""
     }
 
     private fun formatFileMoveLlm(result: MoveClassResult, config: MoveFileConfig): String {

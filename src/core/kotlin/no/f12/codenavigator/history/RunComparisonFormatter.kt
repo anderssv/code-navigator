@@ -1,5 +1,7 @@
 package no.f12.codenavigator.history
 
+import no.f12.codenavigator.formatting.escapeJson
+
 import no.f12.codenavigator.config.OutputFormat
 import java.math.BigDecimal
 import java.time.Instant
@@ -89,7 +91,7 @@ object RunComparisonFormatter {
         return "---CNAV_COMPARE_BEGIN---\n{\"comparison\":{${parts.joinToString(",")}}}\n---CNAV_COMPARE_END---"
     }
 
-    private fun esc(text: String) = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+    private fun esc(text: String) = no.f12.codenavigator.formatting.escapeJson(text)
 
     /** Whole numbers without a decimal point; anything else rounded to two decimals, trailing zeros dropped. */
     private fun number(value: Double): String {

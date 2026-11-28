@@ -1,7 +1,7 @@
 package no.f12.codenavigator.navigation.report
 
 import no.f12.codenavigator.navigation.*
-import no.f12.codenavigator.navigation.refactor.parseJsonObject
+import no.f12.codenavigator.formatting.parseJsonObject
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import java.io.File

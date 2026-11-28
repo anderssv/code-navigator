@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
 import java.io.File
 
 data class RenameMethodResult(

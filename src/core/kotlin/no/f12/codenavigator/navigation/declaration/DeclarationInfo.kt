@@ -1,7 +1,7 @@
 package no.f12.codenavigator.navigation.declaration
 
-import no.f12.codenavigator.navigation.refactor.jsonEscape
-import no.f12.codenavigator.navigation.refactor.parseJsonObjectArray
+import no.f12.codenavigator.formatting.escapeJson
+import no.f12.codenavigator.formatting.parseJsonObjectArray
 
 /** Coarse grouping used by `--kind`; the fine-grained [DeclarationKind] is what gets reported. */
 enum class DeclarationKindGroup { CLASS, FUNCTION, PROPERTY, TYPEALIAS;
@@ -64,11 +64,11 @@ data class DeclarationInfo(
     fun toJson(): String = buildString {
         append('{')
         append("\"kind\":\"").append(kind.label).append("\",")
-        append("\"fqn\":\"").append(jsonEscape(fqn)).append("\",")
-        append("\"name\":\"").append(jsonEscape(name)).append("\",")
-        append("\"signature\":\"").append(jsonEscape(signature)).append("\",")
-        append("\"file\":\"").append(jsonEscape(file)).append("\",")
-        append("\"sourcePath\":\"").append(jsonEscape(sourcePath)).append("\",")
+        append("\"fqn\":\"").append(escapeJson(fqn)).append("\",")
+        append("\"name\":\"").append(escapeJson(name)).append("\",")
+        append("\"signature\":\"").append(escapeJson(signature)).append("\",")
+        append("\"file\":\"").append(escapeJson(file)).append("\",")
+        append("\"sourcePath\":\"").append(escapeJson(sourcePath)).append("\",")
         append("\"startLine\":").append(startLine).append(',')
         append("\"startColumn\":").append(startColumn).append(',')
         append("\"endLine\":").append(endLine).append(',')

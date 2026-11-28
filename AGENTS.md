@@ -54,14 +54,14 @@ src/
 - `ClassFileStaleness.kt` — stale-class check and the compile-first policy (`StalenessPolicy`)
 
 **`formatting/`** — shared output building (each feature has its own `*Formatter` next to its analysis):
-- `JsonBuilder.kt` — JSON building helpers; `LlmFormatting.kt`, `TableFormatter.kt` — shared text helpers
+- `JsonBuilder.kt` — JSON building and `escapeJson`, the one escaper; `JsonParser.kt` — the one JSON reader; `LlmFormatting.kt`, `TableFormatter.kt` — shared text helpers
 - `OutputWrapper.kt` — wraps output with the CNAV markers
 - `TaskGuidance.kt` — structured purpose/parameters/interpretation for a task's output
 - `DsmOutputFormatter.kt` — formats DSM orchestrator results (distance/strength)
 
 **`config/`**:
 - `OutputFormat.kt` — `OutputFormat` enum (TEXT/JSON/LLM), imported by all `*Config` classes
-- `CnavConfig.kt` — reads `cnav-config.json` (uses the refactor package's JSON parser; see plan.md "JSON in and out")
+- `CnavConfig.kt` — reads `cnav-config.json`
 
 **`navigation/`** — bytecode-based analysis (requires compiled `classes`). Organized into sub-packages by feature:
 

@@ -1,5 +1,22 @@
 # Plan — Completed
 
+### ~~JSON in and out: one escaper, one parser~~ — DONE (unreleased after 0.2.1)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (registry, rewriter core, cross-cutting) + internal
+
+- Three escape functions (`JsonBuilder.escapeJson`, `RunComparisonFormatter`, refactor `JsonSupport`); none escapes
+  control characters (\b, \f, \u0000…), so output can be invalid JSON; NaN/Infinity throw.
+- Done: the locale crash in `PackageVolatilityFormatter`; all decimals are formatted with `Locale.ROOT`.
+- The hand-written parser doesn't decode `\uXXXX`, `\/`, `\b`, `\f`; it reads `cnav-config.json` and the results
+  passed back from Gradle workers. `PlanMutator` parses plan files with a regex.
+- Fix: one small JSON library (kotlinx.serialization or Jackson) for all of it. Merges old "Replace regex JSON
+  parsing with Jackson".
+
+**Done**: `formatting/JsonBuilder.escapeJson` and `formatting/JsonParser.kt` are the only ones; `PlanMutator` uses the
+parser. Tests: `formatting.JsonTest`, `PlanMutatorTest`. Kept hand-written rather than adding Jackson/kotlinx: a
+library on a build plugin's classpath can clash with the user's build, and the parser is ~120 lines. The TSV escapes in
+`RunHistory` and `BranchCodec` are not JSON and stay.
+
+
 ### ~~Failures that report success~~ — DONE (unreleased after 0.2.1)
 **Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (moves, renames, adapters, cross-cutting, dead code)
 

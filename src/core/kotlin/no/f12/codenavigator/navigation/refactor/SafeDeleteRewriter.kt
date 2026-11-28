@@ -1,5 +1,9 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
+import no.f12.codenavigator.formatting.escapeJson
+
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraphBuilder
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 import no.f12.codenavigator.navigation.relations.callgraph.UsageKind
@@ -19,10 +23,10 @@ data class SafeDeleteResult(
     fun toJson(): String {
         val deletedJson = "\"deleted\":$deleted"
         val changesJson = "\"changes\":${changesToJson(changes)}"
-        val reasonJson = reason?.let { ""","reason":"${jsonEscape(it)}"""" } ?: ""
+        val reasonJson = reason?.let { ""","reason":"${escapeJson(it)}"""" } ?: ""
         val usagesJson = if (usages.isNotEmpty()) {
             val items = usages.joinToString(",", "[", "]") { u ->
-                """{"callerClass":"${jsonEscape(u.callerClass.toString())}","callerMethod":"${jsonEscape(u.callerMethod)}","sourceFile":"${jsonEscape(u.sourceFile)}"}"""
+                """{"callerClass":"${escapeJson(u.callerClass.toString())}","callerMethod":"${escapeJson(u.callerMethod)}","sourceFile":"${escapeJson(u.sourceFile)}"}"""
             }
             ""","usages":$items"""
         } else ""

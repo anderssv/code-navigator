@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.escapeJson
+
 import no.f12.codenavigator.config.OutputFormat
 
 object RenameParamFormatter {
@@ -51,28 +53,28 @@ object RenameParamFormatter {
             "[]"
         } else {
             result.changes.joinToString(",", "[", "]") { change ->
-                val escapedPath = jsonEscape(change.filePath)
+                val escapedPath = escapeJson(change.filePath)
                 val diffLines = computeDiff(change.before, change.after)
-                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
+                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
                 """{"filePath":"$escapedPath","diff":$diffJson}"""
             }
         }
-        val recommendationJson = if (!config.preview) ""","recommendation":"${jsonEscape(COMPILE_RECOMMENDATION)}"""" else ""
+        val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
         val cascadeJson = if (result.cascadeCandidates.isNotEmpty()) {
             val candidates = result.cascadeCandidates.joinToString(",", "[", "]") { c ->
-                """{"className":"${jsonEscape(c.className)}","methodName":"${jsonEscape(c.methodName)}","paramName":"${jsonEscape(c.paramName)}"}"""
+                """{"className":"${escapeJson(c.className)}","methodName":"${escapeJson(c.methodName)}","paramName":"${escapeJson(c.paramName)}"}"""
             }
             ""","cascadeCandidates":$candidates"""
         } else {
             ""
         }
         val warningsJson = if (result.warnings.isNotEmpty()) {
-            val items = result.warnings.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
+            val items = result.warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
             ""","warnings":$items"""
         } else {
             ""
         }
-        return """{"preview":${config.preview},"param":"${jsonEscape(config.paramName)}","newName":"${jsonEscape(config.newName)}","changes":$changesJson$recommendationJson$cascadeJson$warningsJson}"""
+        return """{"preview":${config.preview},"param":"${escapeJson(config.paramName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson$recommendationJson$cascadeJson$warningsJson}"""
     }
 
     private fun formatLlm(result: RenameResult, config: RenameParamConfig): String {

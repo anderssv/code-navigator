@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.formatting.parseJsonObjectArray
+
 import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.navigation.types.PackageName
 
@@ -84,31 +86,22 @@ object PlanMutator {
         }
 
     fun parseJson(jsonString: String): List<PlanStep> {
-        val steps = mutableListOf<PlanStep>()
-        val objectPattern = Regex("""\{[^}]+\}""")
-        for (match in objectPattern.findAll(jsonString)) {
-            val obj = match.value
-            val action = extractField(obj, "action")
-            when (action) {
+        require(jsonString.trimStart().startsWith("[")) { "A plan file is a JSON array of steps, e.g. [{\"action\":\"move\",\"type\":\"a.Foo\",\"to\":\"b\"}]" }
+        return parseJsonObjectArray(jsonString).map { obj ->
+            when (val action = obj["action"]) {
                 "move" -> {
-                    val type = extractField(obj, "type") ?: error("'type' required for move action")
-                    val to = extractField(obj, "to") ?: error("'to' required for move action")
-                    steps.add(PlanStep.Move(ClassName(type), PackageName(to)))
+                    val type = obj["type"] as? String ?: error("'type' required for move action")
+                    val to = obj["to"] as? String ?: error("'to' required for move action")
+                    PlanStep.Move(ClassName(type), PackageName(to))
                 }
                 else -> error("Unknown plan action: $action")
             }
         }
-        return steps
     }
 
     fun parseFile(path: java.io.File): List<PlanStep> {
         if (!path.exists()) error("Plan file not found: $path")
         return parseJson(path.readText())
-    }
-
-    private fun extractField(json: String, field: String): String? {
-        val pattern = Regex(""""$field"\s*:\s*"([^"]+)"""")
-        return pattern.find(json)?.groupValues?.get(1)
     }
 
     private fun applyMove(

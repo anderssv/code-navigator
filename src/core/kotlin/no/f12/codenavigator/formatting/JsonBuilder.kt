@@ -29,14 +29,23 @@ internal fun jsonObject(vararg pairs: Pair<String, Any?>): String =
 internal fun jsonValue(value: Any): String = when (value) {
     is String -> "\"${escapeJson(value)}\""
     is JsonRaw -> value.json
+    is Double -> if (value.isFinite()) value.toString() else "null"
+    is Float -> if (value.isFinite()) value.toString() else "null"
     is Number -> value.toString()
     is Boolean -> value.toString()
     else -> "\"${escapeJson(value.toString())}\""
 }
 
-internal fun escapeJson(s: String): String =
-    s.replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\n", "\\n")
-        .replace("\r", "\\r")
-        .replace("\t", "\\t")
+/** The one JSON string escaper: every control character is escaped, so the output is always valid JSON. */
+fun escapeJson(s: String): String = buildString(s.length) {
+    for (c in s) {
+        when (c) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+        }
+    }
+}

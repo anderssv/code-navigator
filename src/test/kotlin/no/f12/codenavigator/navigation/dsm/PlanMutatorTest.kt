@@ -129,4 +129,18 @@ class PlanMutatorTest {
             mutated,
         )
     }
+
+    @Test
+    fun `plan steps are read as json, not cut at the first closing brace`() {
+        val json = """[{"action":"move","note":"{x}","type":"api.Dto","to":"service"}, {"to":"b","type":"a.X","action":"move"}]"""
+
+        val steps = PlanMutator.parseJson(json)
+
+        assertEquals(listOf(PlanStep.Move(ClassName("api.Dto"), PackageName("service")), PlanStep.Move(ClassName("a.X"), PackageName("b"))), steps)
+    }
+
+    @Test
+    fun `a plan that isn't a json array is an error`() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> { PlanMutator.parseJson("""{"action":"move","type":"a.X","to":"b"}""") }
+    }
 }

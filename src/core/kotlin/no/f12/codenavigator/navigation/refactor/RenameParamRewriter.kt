@@ -1,5 +1,9 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
+import no.f12.codenavigator.formatting.escapeJson
+
 import java.io.File
 
 data class RenameChange(
@@ -22,14 +26,14 @@ data class RenameResult(
     fun toJson(): String {
         val cascadeJson = if (cascadeCandidates.isNotEmpty()) {
             val candidates = cascadeCandidates.joinToString(",", "[", "]") { c ->
-                """{"className":"${jsonEscape(c.className)}","methodName":"${jsonEscape(c.methodName)}","paramName":"${jsonEscape(c.paramName)}"}"""
+                """{"className":"${escapeJson(c.className)}","methodName":"${escapeJson(c.methodName)}","paramName":"${escapeJson(c.paramName)}"}"""
             }
             ""","cascadeCandidates":$candidates"""
         } else {
             ""
         }
         val warningsJson = if (warnings.isNotEmpty()) {
-            val items = warnings.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
+            val items = warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
             ""","warnings":$items"""
         } else {
             ""

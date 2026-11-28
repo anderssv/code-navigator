@@ -1,5 +1,9 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
+import no.f12.codenavigator.formatting.escapeJson
+
 import org.jetbrains.kotlin.psi.*
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import java.io.File
@@ -9,7 +13,7 @@ data class ChangeSignatureResult(
     val reason: String? = null,
 ) {
     fun toJson(): String {
-        val reasonJson = reason?.let { ""","reason":"${jsonEscape(it)}"""" } ?: ""
+        val reasonJson = reason?.let { ""","reason":"${escapeJson(it)}"""" } ?: ""
         return """{"changes":${changesToJson(changes)}$reasonJson}"""
     }
 

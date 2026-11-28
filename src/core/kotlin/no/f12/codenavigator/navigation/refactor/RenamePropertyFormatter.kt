@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.escapeJson
+
 import no.f12.codenavigator.config.OutputFormat
 
 object RenamePropertyFormatter {
@@ -45,14 +47,14 @@ object RenamePropertyFormatter {
             "[]"
         } else {
             result.changes.joinToString(",", "[", "]") { change ->
-                val escapedPath = jsonEscape(change.filePath)
+                val escapedPath = escapeJson(change.filePath)
                 val diffLines = computeDiff(change.before, change.after)
-                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }
+                val diffJson = diffLines.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }
                 """{"filePath":"$escapedPath","diff":$diffJson}"""
             }
         }
-        val recommendationJson = if (!config.preview) ""","recommendation":"${jsonEscape(COMPILE_RECOMMENDATION)}"""" else ""
-        return """{"preview":${config.preview},"property":"${jsonEscape(config.propertyName)}","newName":"${jsonEscape(config.newName)}","changes":$changesJson$recommendationJson}"""
+        val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
+        return """{"preview":${config.preview},"property":"${escapeJson(config.propertyName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson$recommendationJson}"""
     }
 
     private fun formatLlm(result: RenamePropertyResult, config: RenamePropertyConfig): String {

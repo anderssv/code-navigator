@@ -1,6 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
-import no.f12.codenavigator.navigation.refactor.parseJsonObject
+import no.f12.codenavigator.formatting.parseJsonObject
 import java.io.File
 
 data class RingsConfig(

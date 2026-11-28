@@ -37,17 +37,6 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
   task's usage hint. (Hard to decide for config files that rely on today's leniency: warn first?)
 - Long numbers in `--compare-with`/durations throw in `RunHistory` although history must never fail a task.
 
-### JSON in and out: one escaper, one parser
-**Value: high** · **Complexity: medium** · ACTIVE · Source: review 2026-11 (registry, rewriter core, cross-cutting) + internal
-
-- Three escape functions (`JsonBuilder.escapeJson`, `RunComparisonFormatter`, refactor `JsonSupport`); none escapes
-  control characters (\b, \f, \u0000…), so output can be invalid JSON; NaN/Infinity throw.
-- Done: the locale crash in `PackageVolatilityFormatter`; all decimals are formatted with `Locale.ROOT`.
-- The hand-written parser doesn't decode `\uXXXX`, `\/`, `\b`, `\f`; it reads `cnav-config.json` and the results
-  passed back from Gradle workers. `PlanMutator` parses plan files with a regex.
-- Fix: one small JSON library (kotlinx.serialization or Jackson) for all of it. Merges old "Replace regex JSON
-  parsing with Jackson".
-
 ### Call graph: Kotlin edge cases still wrong
 **Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (call graph core, help)
 

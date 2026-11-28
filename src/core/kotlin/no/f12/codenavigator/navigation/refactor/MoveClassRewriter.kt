@@ -1,5 +1,11 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.parseJsonObject
+
+import no.f12.codenavigator.formatting.parseJsonObjectArray
+
+import no.f12.codenavigator.formatting.escapeJson
+
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -25,15 +31,15 @@ data class MoveClassResult(
         }
 
     fun toJson(): String {
-        val movedJson = movedFilePath?.let { ""","movedFilePath":"${jsonEscape(it)}"""" } ?: ""
-        val newJson = newFilePath?.let { ""","newFilePath":"${jsonEscape(it)}"""" } ?: ""
+        val movedJson = movedFilePath?.let { ""","movedFilePath":"${escapeJson(it)}"""" } ?: ""
+        val newJson = newFilePath?.let { ""","newFilePath":"${escapeJson(it)}"""" } ?: ""
         val warningsJson = if (warnings.isNotEmpty()) {
-            ""","warnings":${warnings.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }}"""
+            ""","warnings":${warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}"""
         } else ""
-        val errorJson = error?.let { ""","error":"${jsonEscape(it)}"""" } ?: ""
+        val errorJson = error?.let { ""","error":"${escapeJson(it)}"""" } ?: ""
         val alsoJson = if (alsoMoved.isEmpty()) "" else {
-            ""","alsoMovedFrom":${alsoMoved.keys.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }}""" +
-                ""","alsoMovedTo":${alsoMoved.values.joinToString(",", "[", "]") { "\"${jsonEscape(it)}\"" }}"""
+            ""","alsoMovedFrom":${alsoMoved.keys.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}""" +
+                ""","alsoMovedTo":${alsoMoved.values.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}"""
         }
         return """{"changes":${changesToJson(changes)}$movedJson$newJson$warningsJson$errorJson$alsoJson}"""
     }
