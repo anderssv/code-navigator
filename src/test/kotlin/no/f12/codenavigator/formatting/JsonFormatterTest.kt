@@ -829,7 +829,7 @@ class JsonFormatterTest {
 
         assertTrue(result.contains("\"totalClasses\":42"))
         assertTrue(result.contains("\"packageCount\":5"))
-        assertTrue(result.contains("\"averageFanIn\":8.5"))
+        assertTrue(result.contains("\"maxFanIn\":12"))
         assertTrue(result.contains("\"averageFanOut\":3.2"))
         assertTrue(result.contains("\"cycleCount\":2"))
         assertTrue(result.contains("\"deadClassCount\":3"))
@@ -843,8 +843,9 @@ class JsonFormatterTest {
         val metrics = MetricsResult(
             totalClasses = 10,
             packageCount = 2,
-            averageFanIn = 0.0,
             averageFanOut = 0.0,
+            maxFanIn = 12,
+            maxFanOut = 6,
             cycleCount = 0,
             deadClassCount = 0,
             deadMethodCount = 0,

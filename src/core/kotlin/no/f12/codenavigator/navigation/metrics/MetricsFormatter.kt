@@ -12,8 +12,9 @@ object MetricsFormatter {
         appendLine("===============")
         appendLine("  Classes:       ${result.totalClasses}")
         appendLine("  Packages:      ${result.packageCount}")
-        appendLine("  Avg fan-in:    ${formatDecimal(result.averageFanIn)}")
         appendLine("  Avg fan-out:   ${formatDecimal(result.averageFanOut)}")
+        appendLine("  Max fan-in:    ${result.maxFanIn}")
+        appendLine("  Max fan-out:   ${result.maxFanOut}")
         appendLine("  Cycles:        ${result.cycleCount}")
         appendLine("  Dead classes:  ${result.deadClassCount}")
         appendLine("  Dead methods:  ${result.deadMethodCount}")
@@ -39,8 +40,9 @@ object MetricsFormatter {
         jsonObject(
             "totalClasses" to metrics.totalClasses,
             "packageCount" to metrics.packageCount,
-            "averageFanIn" to metrics.averageFanIn,
             "averageFanOut" to metrics.averageFanOut,
+            "maxFanIn" to metrics.maxFanIn,
+            "maxFanOut" to metrics.maxFanOut,
             "cycleCount" to metrics.cycleCount,
             "deadClassCount" to metrics.deadClassCount,
             "deadMethodCount" to metrics.deadMethodCount,
@@ -56,8 +58,8 @@ object MetricsFormatter {
     fun formatLlm(metrics: MetricsResult): String = buildString {
         append("classes=${metrics.totalClasses}")
         append(" packages=${metrics.packageCount}")
-        append(" avg-fan-in=${"%.1f".format(java.util.Locale.ROOT, metrics.averageFanIn)}")
         append(" avg-fan-out=${"%.1f".format(java.util.Locale.ROOT, metrics.averageFanOut)}")
+        append(" max-fan-in=${metrics.maxFanIn} max-fan-out=${metrics.maxFanOut}")
         append(" cycles=${metrics.cycleCount}")
         append(" dead-classes=${metrics.deadClassCount}")
         append(" dead-methods=${metrics.deadMethodCount}")

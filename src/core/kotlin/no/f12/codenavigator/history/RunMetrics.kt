@@ -100,8 +100,9 @@ object RunMetrics {
             "cycles" to result.cycleCount.toDouble(),
             "deadClasses" to result.deadClassCount.toDouble(),
             "deadMethods" to result.deadMethodCount.toDouble(),
-            "avgFanIn" to result.averageFanIn,
             "avgFanOut" to result.averageFanOut,
+            "maxFanIn" to result.maxFanIn.toDouble(),
+            "maxFanOut" to result.maxFanOut.toDouble(),
         ),
     )
 

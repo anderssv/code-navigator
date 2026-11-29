@@ -10,8 +10,11 @@ import no.f12.codenavigator.navigation.rank.RankedType
 data class MetricsResult(
     val totalClasses: Int,
     val packageCount: Int,
-    val averageFanIn: Double,
+    /** Dependencies per type; the same as the average fan-in, since each dependency counts once on each side. */
     val averageFanOut: Double,
+    /** The most other types depending on one type, and the most types one type depends on. */
+    val maxFanIn: Int,
+    val maxFanOut: Int,
     val cycleCount: Int,
     val deadClassCount: Int,
     val deadMethodCount: Int,
@@ -22,16 +25,17 @@ object MetricsBuilder {
 
     fun build(
         classes: List<ClassInfo>,
-        packages: List<PackageName>,
         rankedTypes: List<RankedType>,
         cyclicPairCount: Int,
         deadCode: List<DeadCode>,
         hotspots: List<Hotspot>,
     ): MetricsResult = MetricsResult(
         totalClasses = classes.size,
-        packageCount = packages.size,
-        averageFanIn = rankedTypes.averageOrZero { it.inDegree },
+        // The project's own packages: not the ones it calls into (java.lang, ...).
+        packageCount = classes.map { it.className.packageName() }.distinct().size,
         averageFanOut = rankedTypes.averageOrZero { it.outDegree },
+        maxFanIn = rankedTypes.maxOfOrNull { it.inDegree } ?: 0,
+        maxFanOut = rankedTypes.maxOfOrNull { it.outDegree } ?: 0,
         cycleCount = cyclicPairCount,
         deadClassCount = deadCode.count { it.kind == DeadCodeKind.CLASS },
         deadMethodCount = deadCode.count { it.kind == DeadCodeKind.METHOD },

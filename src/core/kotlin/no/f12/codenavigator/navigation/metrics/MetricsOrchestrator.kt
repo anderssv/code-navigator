@@ -47,7 +47,6 @@ object MetricsOrchestrator {
         val graph = graphResult.data
 
         val classResult = ClassScanner.scan(classDirectories)
-        val packages = PackageDependencyBuilder.build(graph).allPackages()
         val rankedTypes = TypeRanker.rank(graph, projectOnly = true, collapseLambdas = true)
 
         val testClassDirectories = taggedDirs.filter { it.second == SourceSet.TEST }.map { it.first }
@@ -82,7 +81,6 @@ object MetricsOrchestrator {
 
         val metrics = MetricsBuilder.build(
             classes = classResult.data,
-            packages = packages,
             rankedTypes = rankedTypes,
             cyclicPairCount = cyclicPairCount,
             deadCode = deadCode,

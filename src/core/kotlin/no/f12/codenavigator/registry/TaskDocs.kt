@@ -401,7 +401,7 @@ object TaskDocs {
                 "Use it as a baseline before and after refactoring. A rising cycle count or average fan-out over time means the architecture is degrading; a falling cycle count means layering work is taking effect.",
             ),
             schema = listOf(
-                """{"totalClasses": 42, "packageCount": 8, "averageFanIn": 3.2, "averageFanOut": 5.1, "cycleCount": 1, "deadClassCount": 3, "deadMethodCount": 7,""",
+                """{"totalClasses": 42, "packageCount": 8, "averageFanOut": 5.1, "maxFanIn": 24, "maxFanOut": 11, "cycleCount": 1, "deadClassCount": 3, "deadMethodCount": 7,""",
                 """ "topHotspots": [{"file": "Service.kt", "revisions": 25, "totalChurn": 340}]}""",
             ),
             related = listOf("report", "cycles", "dead", "hotspots"),

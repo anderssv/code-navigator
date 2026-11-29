@@ -1455,7 +1455,7 @@ Examples:
   ./gradlew cnavMetrics --package-filter=com.example
 
 JSON output (--format=json):
-  {"totalClasses": 42, "packageCount": 8, "averageFanIn": 3.2, "averageFanOut": 5.1, "cycleCount": 1, "deadClassCount": 3, "deadMethodCount": 7,
+  {"totalClasses": 42, "packageCount": 8, "averageFanOut": 5.1, "maxFanIn": 24, "maxFanOut": 11, "cycleCount": 1, "deadClassCount": 3, "deadMethodCount": 7,
    "topHotspots": [{"file": "Service.kt", "revisions": 25, "totalChurn": 340}]}
 
 Reading the results:

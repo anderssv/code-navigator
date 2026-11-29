@@ -49,8 +49,7 @@ reproduced; watch for it.
 ### Architecture metrics: wrong numbers and disagreeing tasks
 **Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (architecture, dsm, both rounds) + field tests
 
-- `metrics`/`report` count external packages in `packages` (99 for cnav, which has 38); `avg-fan-in` always equals
-  `avg-fan-out`.
+- DONE: `metrics`/`report` packages and fan-in/fan-out (`MetricsNumbersTest`).
 - `balance`: its own `RingDetector` instead of `cnavRings`' inversion rings, ignores the rings config and
   `dsm-depth` (every edge distance=0 on cnav); `OVER_ENGINEERED` can never happen. `FileToPackageMapper` only maps
   `src/main|test` at the git root, so submodules get 0 volatility and balance never says DANGER.

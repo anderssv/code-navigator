@@ -68,7 +68,6 @@ object ReportOrchestrator {
         val graph = graphResult.data
 
         val classResult = ClassScanner.scan(classDirectories)
-        val packages = PackageDependencyBuilder.build(graph).allPackages()
         val rankedTypes = TypeRanker.rank(graph, projectOnly = true, collapseLambdas = true)
 
         val testGraph = if (testClassDirectories.isNotEmpty()) {
@@ -102,7 +101,6 @@ object ReportOrchestrator {
 
         val metrics = MetricsBuilder.build(
             classes = classResult.data,
-            packages = packages,
             rankedTypes = rankedTypes,
             cyclicPairCount = cycles.size,
             deadCode = deadCode,

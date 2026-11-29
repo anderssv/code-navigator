@@ -8,6 +8,8 @@ object GitLogRunner {
 
     /** Commits on HEAD after [after] that touch [projectDir], with paths relative to it. */
     fun run(projectDir: File, after: LocalDate, followRenames: Boolean = true): List<GitCommit> {
+        // A repository without commits has no history; git log fails on it instead of printing nothing.
+        if (runCatching { Git.run(projectDir, "rev-parse", "--verify", "-q", "HEAD") }.isFailure && Git.run(projectDir, "rev-parse", "--git-dir").isNotBlank()) return emptyList()
         val output = Git.run(projectDir, *buildCommand(after, followRenames).drop(1).toTypedArray())
 
         return GitLogParser.filterBuildOutput(GitLogParser.parse(output))

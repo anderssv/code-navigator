@@ -27,7 +27,6 @@ class MetricsBuilderTest {
 
         val result = MetricsBuilder.build(
             classes = classes,
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 0,
             deadCode = emptyList(),
@@ -35,22 +34,6 @@ class MetricsBuilderTest {
         )
 
         assertEquals(3, result.totalClasses)
-    }
-
-    @Test
-    fun `counts packages from package list`() {
-        val packages = listOf(PackageName("com.example.api"), PackageName("com.example.domain"), PackageName("com.example.infra"))
-
-        val result = MetricsBuilder.build(
-            classes = emptyList(),
-            packages = packages,
-            rankedTypes = emptyList(),
-            cyclicPairCount = 0,
-            deadCode = emptyList(),
-            hotspots = emptyList(),
-        )
-
-        assertEquals(3, result.packageCount)
     }
 
     @Test
@@ -62,14 +45,13 @@ class MetricsBuilderTest {
 
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = rankedTypes,
             cyclicPairCount = 0,
             deadCode = emptyList(),
             hotspots = emptyList(),
         )
 
-        assertEquals(8.0, result.averageFanIn)
+        assertEquals(10, result.maxFanIn)
         assertEquals(3.0, result.averageFanOut)
     }
 
@@ -77,7 +59,6 @@ class MetricsBuilderTest {
     fun `counts cycles from cyclic pair count`() {
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 5,
             deadCode = emptyList(),
@@ -98,7 +79,6 @@ class MetricsBuilderTest {
 
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 0,
             deadCode = deadCode,
@@ -118,7 +98,6 @@ class MetricsBuilderTest {
 
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 0,
             deadCode = emptyList(),
@@ -133,7 +112,6 @@ class MetricsBuilderTest {
     fun `returns zero hotspots when hotspot list is empty`() {
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 0,
             deadCode = emptyList(),
@@ -147,14 +125,13 @@ class MetricsBuilderTest {
     fun `averages are zero when ranked types list is empty`() {
         val result = MetricsBuilder.build(
             classes = emptyList(),
-            packages = emptyList(),
             rankedTypes = emptyList(),
             cyclicPairCount = 0,
             deadCode = emptyList(),
             hotspots = emptyList(),
         )
 
-        assertEquals(0.0, result.averageFanIn)
+        assertEquals(0, result.maxFanIn)
         assertEquals(0.0, result.averageFanOut)
     }
 }

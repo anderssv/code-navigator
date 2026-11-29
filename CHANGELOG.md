@@ -6,6 +6,7 @@
 - **`mvn cnav:change-signature`**: change-signature existed only for Gradle.
 
 ### Fixed
+- **metrics and report: `packages` counted every package the code calls into** (99 for cnav itself, which has 38); it now counts the project's own. Average fan-in always equals average fan-out (every dependency counts once on each side), so `averageFanIn` is replaced by `maxFanIn` and `maxFanOut` (also in LLM output and run history). metrics no longer fails in a git repository without commits.
 - **Gradle refactorings in multi-module builds edited only the module they ran in, and failed at an aggregator root.** A method renamed in `:lib` wasn't renamed where `:app` calls it. Refactorings now read and edit every project in the build (and compile all of them first); run without a path at the root, the refactoring runs once instead of once per project; the Kotlin compiler for the worker is resolved through a project that has repositories.
 - **`cnav-config.json` at the root of a multi-module build was ignored in its modules** (defaults and the `rings` section). A module now uses its own file or the nearest one up to its build's root.
 - **Path options resolve against the project in both tools**: Maven execute-plan, plan-file and dead's baseline used the directory mvn ran from, and Maven DSM's `html` turned an absolute path into one under the project.

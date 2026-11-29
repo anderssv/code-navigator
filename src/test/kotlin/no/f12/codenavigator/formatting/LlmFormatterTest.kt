@@ -550,8 +550,9 @@ class LlmFormatterTest {
         val metrics = MetricsResult(
             totalClasses = 42,
             packageCount = 5,
-            averageFanIn = 8.5,
             averageFanOut = 3.2,
+            maxFanIn = 12,
+            maxFanOut = 6,
             cycleCount = 2,
             deadClassCount = 3,
             deadMethodCount = 7,
@@ -564,7 +565,7 @@ class LlmFormatterTest {
         val result = MetricsFormatter.formatLlm(metrics)
 
         assertEquals(
-            "classes=42 packages=5 avg-fan-in=8.5 avg-fan-out=3.2 cycles=2 dead-classes=3 dead-methods=7\n" +
+            "classes=42 packages=5 avg-fan-out=3.2 max-fan-in=12 max-fan-out=6 cycles=2 dead-classes=3 dead-methods=7\n" +
                 "hotspots:\n" +
                 "src/main/Foo.kt revisions=15 churn=200\n" +
                 "src/main/Bar.kt revisions=10 churn=100",
@@ -577,8 +578,9 @@ class LlmFormatterTest {
         val metrics = MetricsResult(
             totalClasses = 10,
             packageCount = 2,
-            averageFanIn = 0.0,
             averageFanOut = 0.0,
+            maxFanIn = 12,
+            maxFanOut = 6,
             cycleCount = 0,
             deadClassCount = 0,
             deadMethodCount = 0,
@@ -588,7 +590,7 @@ class LlmFormatterTest {
         val result = MetricsFormatter.formatLlm(metrics)
 
         assertEquals(
-            "classes=10 packages=2 avg-fan-in=0.0 avg-fan-out=0.0 cycles=0 dead-classes=0 dead-methods=0",
+            "classes=10 packages=2 avg-fan-out=0.0 max-fan-in=12 max-fan-out=6 cycles=0 dead-classes=0 dead-methods=0",
             result,
         )
     }
