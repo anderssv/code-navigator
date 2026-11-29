@@ -37,6 +37,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
         for (taskDef in TaskRegistry.ALL_TASKS) {
             val legacy = taskDef.legacyGradleTaskName ?: continue
             project.tasks.register(legacy) {
+                notCompatibleWithConfigurationCache("code-navigator reads the project at execution time")
                 dependsOn(taskDef.gradleTaskName)
                 group = "code-navigator (deprecated)"
                 description = "DEPRECATED: Use ${taskDef.gradleTaskName} instead"
@@ -66,6 +67,9 @@ class CodeNavigatorPlugin : Plugin<Project> {
             project.tasks.register(taskName, taskClass) {
                 description = taskDef.description
                 group = "code-navigator"
+                // The tasks read the project while they run (source sets, git root, other modules). With the
+                // configuration cache on, Gradle then runs them without it instead of failing the build.
+                notCompatibleWithConfigurationCache("code-navigator reads the project at execution time")
                 if (taskDef.requiresCompilation || taskDef.requiresTestCompilation) {
                     val compileFirst = project.findProperty("cnav.compile")?.toString() != "false"
                     val allowStale = project.findProperty("cnav.allowStale")?.toString() == "true"

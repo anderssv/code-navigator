@@ -1,0 +1,86 @@
+package no.f12.codenavigator.gradle
+
+import org.gradle.testkit.runner.BuildResult
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Real Gradle builds of a copy of test-project-maven's sources with this build's plugin: option wiring, the worker
+ * classloader with the Kotlin compiler (refactorings), exit codes and the configuration cache. Run with `gradleTest`.
+ */
+@Tag("gradle")
+class GradleTasksEndToEndTest {
+
+    @TempDir lateinit var project: File
+
+    private val repoRoot = File(System.getProperty("cnav.repoRoot") ?: ".")
+
+    private fun setUp() {
+        File(repoRoot, "test-project-maven/src").copyRecursively(File(project, "src"))
+        File(project, "settings.gradle.kts").writeText("rootProject.name = \"e2e\"\n")
+        File(project, "build.gradle.kts").writeText(
+            """
+            plugins {
+                kotlin("jvm") version "2.2.0"
+                id("no.f12.code-navigator")
+            }
+            kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+            java { targetCompatibility = JavaVersion.VERSION_17 }
+            repositories { mavenCentral() }
+            dependencies { implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2") }
+            """.trimIndent(),
+        )
+    }
+
+    private fun gradle(vararg args: String) = GradleRunner.create().withProjectDir(project).withPluginClasspath()
+        .withArguments(*args, "--stacktrace")
+
+    private fun BuildResult.text() = output
+
+    @Test
+    fun `a query and a refactoring run through the real tasks`() {
+        setUp()
+
+        val callers = gradle("cnavFindCallers", "--pattern=AuditService.auditUser", "--format=llm").build()
+        assertTrue("UserRoute.handleDeactivate" in callers.text(), callers.text())
+
+        val moved = gradle("cnavMoveClass", "--from=com.example.services.AuditService", "--to=com.example.audit.AuditService").build()
+        assertTrue(File(project, "src/main/kotlin/com/example/audit/AuditService.kt").exists(), moved.text())
+        assertTrue(!File(project, "src/main/kotlin/com/example/services/AuditService.kt").exists(), moved.text())
+        gradle("compileKotlin", "compileTestKotlin").build()
+    }
+
+    @Test
+    fun `a refused refactoring fails the build`() {
+        setUp()
+
+        val refused = gradle("cnavSafeDelete", "--pattern=com.example.services.AuditService.auditUser").buildAndFail()
+
+        assertTrue("Cannot delete" in refused.text(), refused.text())
+    }
+
+    @Test
+    fun `with the configuration cache on, tasks still run instead of failing the build`() {
+        setUp()
+        File(project, "gradle.properties").writeText("org.gradle.configuration-cache=true\n")
+
+        val run = gradle("cnavFindCallers", "--pattern=AuditService.auditUser").build()
+
+        assertTrue("UserRoute.handleDeactivate" in run.text(), run.text())
+    }
+
+    @Test
+    fun `move-package moves the package and the project still compiles`() {
+        setUp()
+
+        val run = gradle("cnavMovePackage", "--from-package=com.example.services", "--to-package=com.example.app").build()
+
+        assertTrue(File(project, "src/main/kotlin/com/example/app/AuditService.kt").exists(), run.text())
+        assertTrue(File(project, "src/main/kotlin/com/example/services").listFiles().orEmpty().isEmpty(), run.text())
+        gradle("compileKotlin", "compileTestKotlin").build()
+    }
+}

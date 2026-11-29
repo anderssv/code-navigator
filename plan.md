@@ -52,13 +52,15 @@ find-callees skip the misplaced-option warning; `cnav-config.json` at a multi-mo
 (needs investigation). Merges old "Reduce Gradle/Maven duplication via orchestrator extraction" and "`cnavConverge`
 (Gradle) reads only the current module's classes".
 
-### Gradle tasks tested end to end; configuration cache
-**Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (adapters, cross-cutting)
+### Configuration cache: make the tasks compatible
+**Value: medium** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters) + gradleTest
 
-No test runs a Gradle task end to end (TestKit): the worker classloader, PSI classpath and option wiring are never
-exercised, while Maven has `mavenTest`. `build.gradle.kts` claims configuration-cache support but every task reads
-`Task.project` at execution time; no test runs with `--configuration-cache`.
+The tasks are marked `notCompatibleWithConfigurationCache` (Gradle runs them without the cache). Real support needs
+every task to resolve what it reads from `Task.project` (source sets, class dirs, git root, other modules, config) at
+configuration time into inputs. `GradleTasksEndToEndTest` has the cache-on test to extend when this is done.
 
+Note: one unit-test run took 33 min, all in `RunHistoryTest` "only the last 50 runs…" (954 s; 0.16 s alone). Not
+reproduced; watch for it.
 
 ## 3. Wrong numbers and results in analysis tasks
 

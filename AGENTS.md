@@ -14,6 +14,7 @@ Refactoring operations try to be as deterministic as possible, but sometimes res
 - **Regenerate `doc/tasks.md`** after changing tasks, params or `TaskDocs`: `CNAV_UPDATE_DOCS=1 mise exec -- ./gradlew test --tests '*TasksDocTest'` (the test fails when it is out of date)
 - **No `mise`?** (e.g. cloud sandboxes) Run `./gradlew` directly; a JDK 21 on the PATH is enough. Run one test class with `./gradlew test --tests '*CallPathFinderTest'`.
 - **Run the Maven goals end to end**: `mise exec -- ./gradlew mavenTest` — installs the plugin into `~/.m2`, then runs real `mvn` goals against `test-project-maven` (needs network the first time, ~1 min warm). Not part of `test` (Gradle excludes the JUnit tag `maven`) or of the Maven build (surefire `excludedGroups` in `pom.xml` — `mvnw deploy` runs the whole test tree, so a new tagged test needs that exclusion too); run it after touching `src/maven`, the pom, or anything the mojos depend on, and before a release. Unit tests can't see how a mojo derives source roots from a `MavenProject` or whether the plugin's own classpath is complete — both broke every refactoring goal in Kotlin projects while the unit suite was green.
+- **Run the Gradle tasks end to end**: `mise exec -- ./gradlew gradleTest` — TestKit builds of a copy of `test-project-maven`'s sources with this build's plugin (tag `gradle`, in `src/gradleTest`; not part of `test`). Run it after touching `src/gradle` and before a release.
 - **Publish locally**: `mise exec -- ./gradlew publishToMavenLocal`
 - **Version**: `build.gradle.kts` + `pom.xml` (keep in sync, `-SNAPSHOT` for dev)
 - **Plan**: `plan.md` (roadmap), `plan-completed.md` (done)
@@ -223,7 +224,7 @@ Gradle gets this for every task from one central hook (`CodeNavigatorTask.buildO
 
 ## Release Process
 
-1. Run `mise exec -- ./gradlew test mavenTest` — both must pass (`mavenTest` is not part of `test`)
+1. Run `mise exec -- ./gradlew test mavenTest gradleTest` — all must pass (`mavenTest` and `gradleTest` are not part of `test`)
 2. Update `CHANGELOG.md` with changes since last tag (`git log` / `git diff`)
 3. Remove `-SNAPSHOT` from `build.gradle.kts` and `pom.xml`
 4. Update version in `README.md` installation examples

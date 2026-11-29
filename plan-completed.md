@@ -1,5 +1,12 @@
 # Plan — Completed
 
+### ~~Gradle tasks tested end to end~~ — DONE (unreleased after 0.3.0)
+
+`gradleTest` (TestKit, tag `gradle`, `src/gradleTest`): a query, move-class and move-package followed by a compile, a
+refused safe-delete failing the build, and configuration cache on. Found and fixed: every task failed with the
+configuration cache on. Making them compatible is its own item.
+
+
 ### ~~Call graph: Kotlin edge cases still wrong~~ — DONE (0.3.0 and unreleased after)
 **Value: medium** · **Complexity: medium** · DONE · Source: review 2026-11 (call graph core, help)
 

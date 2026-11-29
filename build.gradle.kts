@@ -24,7 +24,7 @@ gradlePlugin {
             implementationClass = "no.f12.codenavigator.gradle.CodeNavigatorPlugin"
             compatibility {
                 features {
-                    configurationCache = true
+                    configurationCache = false
                 }
             }
         }
@@ -41,6 +41,7 @@ dependencies {
     compileOnly("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.0")
     testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.0")
     testImplementation(kotlin("test"))
+    testImplementation(gradleTestKit())
     testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
@@ -58,7 +59,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     // Tests tagged "maven" run real mvn against test-project-maven and need network and a few minutes: see mavenTest.
-    useJUnitPlatform { excludeTags("maven") }
+    useJUnitPlatform { excludeTags("maven", "gradle") }
     dependsOn(gradle.includedBuild("test-project").task(":compileKotlin"))
     dependsOn(gradle.includedBuild("test-project").task(":compileTestKotlin"))
     finalizedBy(tasks.jacocoTestReport)
@@ -85,6 +86,20 @@ val mavenTest by tasks.registering(Test::class) {
     useJUnitPlatform { includeTags("maven") }
     systemProperty("cnav.repoRoot", projectDir.absolutePath)
     systemProperty("cnav.version", project.version.toString())
+    outputs.upToDateWhen { false }
+    testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
+}
+
+// Runs real Gradle tasks (TestKit, this build's plugin classpath) against a copy of test-project-maven's sources.
+// Separate from `test`: each build starts a Gradle daemon and resolves the Kotlin plugin. Run with `./gradlew gradleTest`.
+val gradleTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Runs the Gradle tasks end to end with TestKit"
+    dependsOn(tasks.named("pluginUnderTestMetadata"))
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("gradle") }
+    systemProperty("cnav.repoRoot", projectDir.absolutePath)
     outputs.upToDateWhen { false }
     testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
 }

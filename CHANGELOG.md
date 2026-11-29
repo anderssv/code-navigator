@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **With the configuration cache on (`org.gradle.configuration-cache=true`), every cnav task failed the build** ("Invocation of 'Task.project' … at execution time is unsupported"), although the plugin declared configuration-cache support. The tasks are now marked as not compatible, so Gradle runs them without the cache, and the plugin no longer declares support.
 - **Calls that leave out default arguments of an interface method compiled the pre-Kotlin-2.2 way** (`DefaultImpls`, the default before 2.2) had no caller: the call was attributed to the `DefaultImpls` bridge.
 - **Inlined calls are attributed to the class the inlined code came from**, read from the class file's SMAP line mapping. Before, every inlined class with a function of the same name got the caller (`Alpha.wrap` inlined gave `Beta.wrap` a caller too).
 - **`--branches` no longer repeats a function's branches on its `$default` bridge, and no longer lists `<field:INSTANCE>`** (the read of an object before calling it) as a call.
