@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+### Changed (may affect scripts and agents)
+- rename-method/-property/-param and change-signature edit what resolves to the target, not every same-named identifier; change-signature refuses overloaded names, removed-but-used parameters, function references and nested calls. rename-property and rename-param compile first.
+- Gradle refactorings read and edit every project in the build, and run once when invoked at a root.
+- metrics JSON: `averageFanIn` replaced by `maxFanIn` and `maxFanOut`. balance: `OVER_ENGINEERED` removed; strength: new `UNKNOWN`.
+- The Gradle plugin no longer declares configuration-cache support (tasks run without it instead of failing).
 
 ### Added
 - **`mvn cnav:change-signature`**: change-signature existed only for Gradle.
