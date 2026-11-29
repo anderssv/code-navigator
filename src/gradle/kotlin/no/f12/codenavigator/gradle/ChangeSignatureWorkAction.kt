@@ -16,6 +16,8 @@ interface ChangeSignatureWorkParameters : WorkParameters {
     val preview: Property<Boolean>
     val sourceRoots: ListProperty<String>
     val classDirectories: ListProperty<String>
+    /** Library jars and dirs the sources compile against. */
+    val dependencies: ListProperty<String>
     val resultFile: RegularFileProperty
 }
 
@@ -34,6 +36,7 @@ abstract class ChangeSignatureWorkAction : WorkAction<ChangeSignatureWorkParamet
             newParams = p.params.get(),
             defaults = p.defaults.get(),
             preview = p.preview.get(),
+            dependencyClasspath = p.dependencies.get().map { java.nio.file.Path.of(it) },
         )
 
         p.resultFile.get().asFile.writeText(result.toJson())

@@ -26,9 +26,8 @@ same-named members on other receivers and miss real uses, then report success:
 - rename-param: DONE (resolved edits, overrides included; `RenameParamResolvedTest`, gradleTest). Left: a
   constructor `val`/`var` still takes the old path (warns); could hand over to rename-property.
 - rename-property: DONE (resolved edits; `RenamePropertyResolvedTest`, gradleTest).
-- change-signature: rewrites every call with the name (other functions, other overloads) but only the first
-  overload's declaration; no overrides or body; `TODO()` for defaulted params; trailing lambdas moved into the
-  brackets; positional arguments dropped in mixed calls; `Map<String, Int>` split on the comma; no Maven mojo.
+- change-signature: DONE (`ResolvedChangeSignature`, `ChangeSignatureResolvedTest`, Maven goal added and tested).
+  Left: choosing an overload (refused today), function references (refused).
 - Kotlin `object` declarations unsupported in the declaration finder, despite CHANGELOG; two finders disagree.
 - Without the resolver (the batch path), renaming a class also renames same-named enum entries, nested classes,
   functions and named arguments.

@@ -281,4 +281,18 @@ class MavenGoalsIntegrationTest {
         assertEquals(0, ok.exitCode, ok.output)
         assertTrue(!audit.exists() && File(project, "src/main/kotlin/com/example/audit/AuditService.kt").exists(), ok.output)
     }
+
+    @Test
+    fun `change-signature rewrites the declaration and its callers and the project still compiles`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+
+        val run = mvn(pom, goal("change-signature"), "-Dtarget-class=com.example.services.AuditService", "-Dmethod=auditUser",
+            "-Dparams=userId: String, reason: String", "-Ddefaults=reason=\"manual\"")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue("reason: String" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.output)
+        compile(pom)
+    }
 }

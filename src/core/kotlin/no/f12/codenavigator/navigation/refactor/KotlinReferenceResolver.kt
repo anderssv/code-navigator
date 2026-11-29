@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.descriptors.ConstructorDescriptor
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtReferenceExpression
 import org.jetbrains.kotlin.resolve.BindingContext
+import org.jetbrains.kotlin.resolve.calls.util.getCall
 import org.jetbrains.kotlin.resolve.descriptorUtil.fqNameSafe
 import java.io.File
 import java.nio.file.Path
@@ -49,6 +50,10 @@ class KotlinReferenceResolver private constructor(
     /** What [ref] resolves to (a call's function, a property, a callable reference's target), or null. */
     fun targetOf(ref: KtReferenceExpression): org.jetbrains.kotlin.descriptors.DeclarationDescriptor? =
         bindingContext[BindingContext.REFERENCE_TARGET, ref]
+
+    /** How [call] resolved: the function called and which argument went to which parameter. */
+    fun resolvedCall(call: org.jetbrains.kotlin.psi.KtCallElement): org.jetbrains.kotlin.resolve.calls.model.ResolvedCall<*>? =
+        bindingContext[BindingContext.RESOLVED_CALL, call.getCall(bindingContext)]
 
     /** The descriptor [declaration] declares, or null. */
     fun descriptorOf(declaration: org.jetbrains.kotlin.psi.KtDeclaration): org.jetbrains.kotlin.descriptors.DeclarationDescriptor? =

@@ -73,9 +73,9 @@ abstract class ChangeSignatureTask @Inject constructor(
             )
         }
 
-        val sourceSets = project.extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java)
-        val mainSourceSet = sourceSets.getByName("main")
-        val classDirectories = mainSourceSet.output.classesDirs.files.filter { it.exists() }.map { it.absolutePath }
+        // Test classes too: calls from tests must be rewritten as well.
+        val classDirs = project.compiledClassDirs()
+        val classDirectories = classDirs.map { it.absolutePath }
         val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("change-signature-result.json")
 
@@ -91,6 +91,7 @@ abstract class ChangeSignatureTask @Inject constructor(
             this.preview.set(config.preview)
             sourceRoots.set(sourceRootPaths)
             this.classDirectories.set(classDirectories)
+            this.dependencies.set(project.resolverClasspath(classDirs) - classDirectories.toSet())
             resultFile.set(resultFileLocation)
         }
 

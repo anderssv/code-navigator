@@ -42,6 +42,39 @@ object ChangeSignatureRewriter {
         newParams: String,
         defaults: Map<String, String> = emptyMap(),
         preview: Boolean = false,
+        /** Library jars and dirs the sources compile against: calls through library types only resolve with them. */
+        dependencyClasspath: List<java.nio.file.Path> = emptyList(),
+    ): ChangeSignatureResult {
+        // Calls are found and rebuilt by resolution: without it, a call can't be told from a same-named one, or its
+        // arguments mapped to parameters, so there is no name-matching fallback.
+        if (classDirectories.isEmpty()) return ChangeSignatureResult(reason = "change-signature needs the compiled classes; compile first.")
+        val newParamSpecs = try { parseParamList(newParams) } catch (e: IllegalStateException) { return ChangeSignatureResult(reason = e.message) }
+        val outcome = KotlinReferenceResolver.tryBuild(sourceRoots, classDirectories.map { it.toPath() } + dependencyClasspath)?.use { resolver ->
+            ResolvedChangeSignature.change(resolver, className, methodName, newParamSpecs, defaults)
+        } ?: return ChangeSignatureResult(reason = "Couldn't resolve the sources (the Kotlin compiler failed to start); nothing was changed.")
+        return when (outcome) {
+            is ResolvedChangeSignature.Refused -> ChangeSignatureResult(reason = outcome.reason)
+            is ResolvedChangeSignature.Edits -> {
+                val changes = sourceRoots.flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+                    .mapNotNull { file ->
+                        val edits = outcome.byFile[file.canonicalPath] ?: return@mapNotNull null
+                        val content = file.readText()
+                        RenameChange(file.absolutePath, content, applyEdits(content, edits))
+                    }
+                if (!preview) changes.forEach { SourceWriter.write(it.filePath, it.after) }
+                ChangeSignatureResult(changes = changes)
+            }
+        }
+    }
+
+    @Suppress("unused")
+    private fun changeByName(
+        sourceRoots: List<File>,
+        className: String,
+        methodName: String,
+        newParams: String,
+        defaults: Map<String, String>,
+        preview: Boolean,
     ): ChangeSignatureResult {
         val location = DeclarationFinder.locate(sourceRoots, className)
         if (!location.found) return ChangeSignatureResult(reason = "Declaration not found: $className")
@@ -238,7 +271,7 @@ object ChangeSignatureRewriter {
 
     internal fun parseParamList(params: String): List<ParamSpec> {
         if (params.isBlank()) return emptyList()
-        return params.split(",").map { param ->
+        return splitTopLevel(params).map { param ->
             val trimmed = param.trim()
             val colonIdx = trimmed.indexOf(':')
             if (colonIdx < 0) error("Invalid param spec: $trimmed (expected 'name: Type')")
@@ -246,6 +279,25 @@ object ChangeSignatureRewriter {
             val typeAndDefault = trimmed.substring(colonIdx + 1).trim()
             ParamSpec(name, typeAndDefault)
         }
+    }
+
+    /** Splits on commas outside brackets and strings: `m: Map<String, Int>, n: Int` is two parameters. */
+    private fun splitTopLevel(s: String): List<String> {
+        val parts = mutableListOf<String>()
+        var depth = 0
+        var inString = false
+        var start = 0
+        for ((i, c) in s.withIndex()) {
+            when {
+                c == '"' && s.getOrNull(i - 1) != '\\' -> inString = !inString
+                inString -> {}
+                c in "<([{" -> depth++
+                c in ">)]}" && !(c == '>' && s.getOrNull(i - 1) == '-') -> depth--
+                c == ',' && depth == 0 -> { parts += s.substring(start, i); start = i + 1 }
+            }
+        }
+        parts += s.substring(start)
+        return parts.filter { it.isNotBlank() }
     }
 
 }

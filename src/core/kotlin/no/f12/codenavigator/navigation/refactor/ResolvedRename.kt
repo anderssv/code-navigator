@@ -107,6 +107,9 @@ internal object ResolvedRename {
         return MemberEdits(edits.filterValues { it.isNotEmpty() }, unresolved)
     }
 
+    /** A member's override family: the declarations it ultimately overrides, as keys comparable across members. */
+    fun familyOf(d: CallableMemberDescriptor): Set<String> = roots(d)
+
     /** A function's override family (its roots), or for a constructor the constructor itself. */
     private fun functionKeys(fn: CallableMemberDescriptor): Set<String> =
         if (fn is ConstructorDescriptor) setOf("<init>:" + key(fn.original)) else roots(fn)

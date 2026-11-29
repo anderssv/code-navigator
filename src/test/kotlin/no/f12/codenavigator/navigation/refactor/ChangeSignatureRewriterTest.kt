@@ -61,7 +61,7 @@ class ChangeSignatureRewriterTest {
     }
 
     @Test
-    fun `removes a parameter from declaration and call sites`() {
+    fun `refuses to remove a parameter the body still uses`() {
         val sourceDir = copySourcesToTemp("changesig-remove", "com/example/variants/changesig")
 
         val result = ChangeSignatureRewriter.change(
@@ -74,11 +74,8 @@ class ChangeSignatureRewriterTest {
             preview = false,
         )
 
-        assertTrue(result.changes.isNotEmpty(), "Should have changes")
-        val declChange = result.changes.first { it.filePath.endsWith("UserService.kt") }
-        assertTrue(declChange.after.contains("fun findUsers(limit: Int)"), "Declaration should only have limit. Content:\n${declChange.after}")
-        assertTrue(declChange.after.contains("findUsers(10)"), "Call site should drop removed param. Content:\n${declChange.after}")
-        assertTrue(declChange.after.contains("findUsers(20)"), "Second call site too. Content:\n${declChange.after}")
+        assertTrue(result.changes.isEmpty(), "Removing offset breaks the body (drop(offset)): ${result.changes.map { it.after }}")
+        assertTrue(result.reason!!.contains("offset"), result.reason)
     }
 
     @Test
