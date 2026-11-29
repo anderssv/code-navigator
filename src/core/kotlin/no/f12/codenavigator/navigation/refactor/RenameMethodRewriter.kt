@@ -1,18 +1,21 @@
 package no.f12.codenavigator.navigation.refactor
 
+import no.f12.codenavigator.formatting.escapeJson
 import no.f12.codenavigator.formatting.parseJsonObject
 
 import java.io.File
 
 data class RenameMethodResult(
     val changes: List<RenameChange>,
+    val warnings: List<String> = emptyList(),
 ) {
-    fun toJson(): String = """{"changes":${changesToJson(changes)}}"""
+    fun toJson(): String =
+        """{"changes":${changesToJson(changes)},"warnings":${warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}}"""
 
     companion object {
         fun fromJson(json: String): RenameMethodResult {
             val obj = parseJsonObject(json)
-            return RenameMethodResult(changesFromJson(obj))
+            return RenameMethodResult(changesFromJson(obj), (obj["warnings"] as? List<*>).orEmpty().map { it as String })
         }
     }
 }
@@ -106,6 +109,8 @@ object RenameMethodRewriter {
         newName: String,
         preview: Boolean = false,
         classesRoots: List<File> = emptyList(),
+        /** Library jars and dirs the sources compile against: calls through library types only resolve with them. */
+        dependencyClasspath: List<java.nio.file.Path> = emptyList(),
     ): RenameMethodResult {
         // Phase B: Use bytecode to find call sites and the full declaration set when classes are available.
         val callSiteFiles: Set<String>
@@ -121,7 +126,30 @@ object RenameMethodRewriter {
             callSiteFiles = emptySet()
             implementorFqns = emptySet()
         }
+        val classpath = if (classesRoots.isEmpty()) null else classesRoots.map { it.toPath() } + dependencyClasspath
+        return edit(sourceRoots, className, methodName, newName, preview, callSiteFiles, implementorFqns, classpath)
+    }
 
+    /**
+     * The source edits, given what the bytecode found. Both build tools end here (Gradle from its worker, where ASM
+     * isn't available, so the bytecode part runs before). With a [classpath], Kotlin edits come from resolution:
+     * exactly what resolves to the method's override family. A same-named reference that doesn't resolve (a type
+     * missing from the classpath) is still renamed in files the bytecode says call the method, with a warning.
+     * Without a classpath, or if the resolver can't be built, names are matched as before.
+     */
+    fun edit(
+        sourceRoots: List<File>,
+        className: String,
+        methodName: String,
+        newName: String,
+        preview: Boolean,
+        callSiteFiles: Set<String>,
+        implementorFqns: Set<String>,
+        classpath: List<java.nio.file.Path>?,
+    ): RenameMethodResult {
+        val resolved = classpath?.let { cp ->
+            KotlinReferenceResolver.tryBuild(sourceRoots, cp)?.use { ResolvedRename.memberEdits(it, className, methodName, newName) }
+        }
         return RenameMethodEditor.rename(
             sourceRoots = sourceRoots,
             className = className,
@@ -130,6 +158,7 @@ object RenameMethodRewriter {
             preview = preview,
             callSiteFiles = callSiteFiles,
             implementorFqns = implementorFqns,
+            resolved = resolved,
         )
     }
 }

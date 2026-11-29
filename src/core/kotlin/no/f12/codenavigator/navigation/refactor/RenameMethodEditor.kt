@@ -35,12 +35,15 @@ object RenameMethodEditor {
         preview: Boolean = false,
         callSiteFiles: Set<String> = emptySet(),
         implementorFqns: Set<String> = emptySet(),
+        /** Kotlin edits from [ResolvedRename]; when given, they replace name matching for `.kt` files. */
+        resolved: MemberEdits? = null,
     ): RenameMethodResult {
         val sourceFiles = collectAllSourceFiles(sourceRoots)
         if (sourceFiles.isEmpty()) return RenameMethodResult(emptyList())
 
         try {
             val changes = mutableListOf<RenameChange>()
+            val byNameOnly = mutableListOf<String>()
 
             for (file in sourceFiles) {
                 val rewriter = rewriterFor(file) ?: continue
@@ -53,7 +56,11 @@ object RenameMethodEditor {
                 } ?: file.name
                 val isBytecodeCallSite = callSiteFiles.any { relativePath.endsWith(it) || it.endsWith(relativePath) }
 
-                val edits = rewriter.findEdits(
+                val edits = if (resolved != null && rewriter is KotlinRenameMethodRewriter) {
+                    val guessed = if (isBytecodeCallSite) resolved.unresolved[file.canonicalPath].orEmpty() else emptyList()
+                    if (guessed.isNotEmpty()) byNameOnly += "${file.name} (${guessed.size})"
+                    resolved.edits[file.canonicalPath].orEmpty() + guessed
+                } else rewriter.findEdits(
                     content = content,
                     fileName = file.name,
                     className = className,
@@ -75,7 +82,11 @@ object RenameMethodEditor {
                 }
             }
 
-            return RenameMethodResult(changes)
+            val warnings = if (byNameOnly.isEmpty()) emptyList() else listOf(
+                "Renamed by name only, the type couldn't be resolved: ${byNameOnly.joinToString(", ")}. The compiled code " +
+                    "calls the method there; check those lines.",
+            )
+            return RenameMethodResult(changes, warnings)
         } finally {
             rewriters.forEach { rewriter ->
                 when (rewriter) {

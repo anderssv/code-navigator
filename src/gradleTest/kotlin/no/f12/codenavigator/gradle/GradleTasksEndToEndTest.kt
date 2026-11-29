@@ -83,4 +83,15 @@ class GradleTasksEndToEndTest {
         assertTrue(File(project, "src/main/kotlin/com/example/services").listFiles().orEmpty().isEmpty(), run.text())
         gradle("compileKotlin", "compileTestKotlin").build()
     }
+
+    @Test
+    fun `rename-method renames the method and its callers and the project still compiles`() {
+        setUp()
+
+        val run = gradle("cnavRenameMethod", "--pattern=com.example.services.AuditService.auditUser", "--new-name=recordUser").build()
+
+        assertTrue("WARNING" !in run.text(), run.text())
+        assertTrue("fun recordUser" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.text())
+        gradle("compileKotlin", "compileTestKotlin").build()
+    }
 }

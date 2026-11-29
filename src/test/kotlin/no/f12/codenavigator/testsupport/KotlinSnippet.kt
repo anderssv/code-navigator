@@ -11,13 +11,13 @@ import java.io.PrintStream
  * produce (e.g. `-jvm-default=disable`, the default before Kotlin 2.2).
  */
 object KotlinSnippet {
-    fun compile(outDir: File, sources: Map<String, String>, vararg options: String): File {
+    fun compile(outDir: File, sources: Map<String, String>, vararg options: String, classpath: List<File> = emptyList()): File {
         val srcDir = File(outDir, "src").apply { mkdirs() }
         sources.forEach { (name, text) -> File(srcDir, name).writeText(text) }
         val classes = File(outDir, "classes")
         val stdlib = System.getProperty("java.class.path").split(File.pathSeparator).filter { "kotlin-stdlib" in it }
         val log = ByteArrayOutputStream()
-        val args = arrayOf("-d", classes.path, "-classpath", stdlib.joinToString(File.pathSeparator), "-no-stdlib", "-no-reflect", *options, srcDir.path)
+        val args = arrayOf("-d", classes.path, "-classpath", (stdlib + classpath.map { it.path }).joinToString(File.pathSeparator), "-no-stdlib", "-no-reflect", *options, srcDir.path)
         val exit = K2JVMCompiler().exec(PrintStream(log), *args)
         check(exit == ExitCode.OK) { "compile failed:\n$log" }
         return classes

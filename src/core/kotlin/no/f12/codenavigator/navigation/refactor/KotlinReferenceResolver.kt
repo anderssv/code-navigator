@@ -46,9 +46,21 @@ class KotlinReferenceResolver private constructor(
         return target.fqNameSafe.asString()
     }
 
+    /** What [ref] resolves to (a call's function, a property, a callable reference's target), or null. */
+    fun targetOf(ref: KtReferenceExpression): org.jetbrains.kotlin.descriptors.DeclarationDescriptor? =
+        bindingContext[BindingContext.REFERENCE_TARGET, ref]
+
+    /** The descriptor [declaration] declares, or null. */
+    fun descriptorOf(declaration: org.jetbrains.kotlin.psi.KtDeclaration): org.jetbrains.kotlin.descriptors.DeclarationDescriptor? =
+        bindingContext[BindingContext.DECLARATION_TO_DESCRIPTOR, declaration]
+
     override fun close() = Disposer.dispose(disposable)
 
     companion object {
+        /** The Kotlin standard library this code runs with: without it `with`, `listOf`, `map` don't resolve. */
+        private fun stdlibJar(): File? =
+            runCatching { File(Unit::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull()?.takeIf { it.isFile }
+
         fun tryBuild(sourceRoots: List<File>, classpath: List<Path>): KotlinReferenceResolver? {
             if (sourceRoots.isEmpty()) return null
             val disposable = Disposer.newDisposable("move-class-resolver")
@@ -57,7 +69,7 @@ class KotlinReferenceResolver private constructor(
                     put(CommonConfigurationKeys.MODULE_NAME, "move-class-resolver")
                     put(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
                     sourceRoots.filter { it.exists() }.forEach { addKotlinSourceRoot(it.absolutePath) }
-                    addJvmClasspathRoots(classpath.map { it.toFile() }.filter { it.exists() })
+                    addJvmClasspathRoots(classpath.map { it.toFile() }.filter { it.exists() } + listOfNotNull(stdlibJar()))
                     configureJdkClasspathRoots()
                 }
                 val environment = KotlinCoreEnvironment.createForProduction(disposable, configuration, EnvironmentConfigFiles.JVM_CONFIG_FILES)

@@ -1,6 +1,6 @@
 package no.f12.codenavigator.gradle
 
-import no.f12.codenavigator.navigation.refactor.RenameMethodEditor
+import no.f12.codenavigator.navigation.refactor.RenameMethodRewriter
 import no.f12.codenavigator.navigation.refactor.RenameMethodResult
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
@@ -16,6 +16,8 @@ interface RenameMethodWorkParameters : WorkParameters {
     val sourceRoots: ListProperty<String>
     val callSiteFiles: ListProperty<String>
     val implementorFqns: ListProperty<String>
+    /** Class dirs and library jars the sources compile against; empty means no compiled classes (name matching). */
+    val classpath: ListProperty<String>
     val resultFile: RegularFileProperty
 }
 
@@ -25,7 +27,7 @@ abstract class RenameMethodWorkAction : WorkAction<RenameMethodWorkParameters> {
         val params = parameters
         val sourceRootFiles = params.sourceRoots.get().map { java.io.File(it) }
 
-        val result = RenameMethodEditor.rename(
+        val result = RenameMethodRewriter.edit(
             sourceRoots = sourceRootFiles,
             className = params.className.get(),
             methodName = params.methodName.get(),
@@ -33,6 +35,7 @@ abstract class RenameMethodWorkAction : WorkAction<RenameMethodWorkParameters> {
             preview = params.preview.get(),
             callSiteFiles = params.callSiteFiles.get().toSet(),
             implementorFqns = params.implementorFqns.get().toSet(),
+            classpath = params.classpath.get().map { java.nio.file.Path.of(it) }.ifEmpty { null },
         )
 
         params.resultFile.get().asFile.writeText(result.toJson())

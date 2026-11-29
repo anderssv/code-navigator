@@ -99,6 +99,10 @@ abstract class RenameMethodTask @Inject constructor(
             sourceRoots.set(sourceRootPaths)
             this.callSiteFiles.set(callSiteFiles.toList())
             this.implementorFqns.set(implementorFqns.toList())
+            // The compile classpath too: calls through library types only resolve with it.
+            val sourceSets = project.extensions.getByType(SourceSetContainer::class.java)
+            val dependencies = sourceSets.flatMap { it.compileClasspath.files }.filter { it.exists() }
+            this.classpath.set(if (classesRoots.isEmpty()) emptyList() else (classesRoots + dependencies).map { it.absolutePath }.distinct())
             resultFile.set(resultFileLocation)
         }
 

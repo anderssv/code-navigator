@@ -36,6 +36,7 @@ object RenameMethodFormatter {
                 }
                 appendLine()
             }
+            result.warnings.forEach { appendLine("WARNING: $it") }
             if (!config.preview) {
                 appendLine(COMPILE_RECOMMENDATION)
             }
@@ -54,7 +55,7 @@ object RenameMethodFormatter {
             }
         }
         val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
-        return """{"preview":${config.preview},"method":"${escapeJson(config.methodName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson$recommendationJson}"""
+        return """{"preview":${config.preview},"method":"${escapeJson(config.methodName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson,"warnings":${result.warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}$recommendationJson}"""
     }
 
     private fun formatLlm(result: RenameMethodResult, config: RenameMethodConfig): String {
@@ -72,6 +73,7 @@ object RenameMethodFormatter {
                     appendLine(diff)
                 }
             }
+            result.warnings.forEach { appendLine("WARNING: $it") }
             if (!config.preview) {
                 appendLine(COMPILE_RECOMMENDATION)
                 append(RefactoringHints.renameMethodFollowUp(config.methodName, config.newName))

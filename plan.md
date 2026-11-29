@@ -21,8 +21,8 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
 
 rename-method, rename-param, rename-property and change-signature decide what to edit by identifier, so they edit
 same-named members on other receivers and miss real uses, then report success:
-- rename-method: any receiver, Kotlin and Java; misses unqualified calls (`with`/`apply`/extensions), callable
-  references, infix calls, and callers through a subtype or the interface (bytecode scan matches the exact class).
+- rename-method: DONE for Kotlin (resolved edits, `ResolvedRename`, `RenameMethodResolvedTest`, gradleTest). Java
+  call sites are still matched by name in bytecode call-site files.
 - rename-param: renames `other.name`, shadowing locals, named arguments on any receiver; on constructors only the
   declaration (init blocks, initializers, `super(...)` break; `val`/`var` params only warn); misses overrides.
 - rename-property: renames `x.prop` on any receiver and every `.copy(prop=)`, but not unqualified uses in the class.

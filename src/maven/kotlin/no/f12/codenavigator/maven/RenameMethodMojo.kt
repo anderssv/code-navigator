@@ -13,11 +13,12 @@ import org.apache.maven.plugin.AbstractMojo
 import org.apache.maven.plugins.annotations.Execute
 import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
+import org.apache.maven.plugins.annotations.ResolutionScope
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
 import java.io.File
 
-@Mojo(name = "rename-method")
+@Mojo(name = "rename-method", requiresDependencyResolution = ResolutionScope.TEST)
 @Execute(phase = LifecyclePhase.TEST_COMPILE)
 class RenameMethodMojo : AbstractMojo() {
 
@@ -67,6 +68,8 @@ class RenameMethodMojo : AbstractMojo() {
             newName = config.newName,
             preview = config.preview,
             classesRoots = classesRoots,
+            // Calls through library types only resolve with the libraries.
+            dependencyClasspath = project.testClasspathElements.map { File(it.toString()).toPath() },
         )
 
         if (result.changes.isEmpty()) {
