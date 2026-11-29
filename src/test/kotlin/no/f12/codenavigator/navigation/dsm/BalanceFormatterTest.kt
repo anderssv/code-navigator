@@ -17,7 +17,7 @@ class BalanceFormatterTest {
     fun `empty result produces no-results message`() {
         val result = BalanceResult(entries = emptyList())
 
-        val output = BalanceFormatter.format(result)
+        val output = BalanceFormatter.format(result).substringAfter("\n\n")
 
         assertEquals("No balance findings.", output)
     }
@@ -39,7 +39,7 @@ class BalanceFormatterTest {
             ),
         )
 
-        val output = BalanceFormatter.format(result)
+        val output = BalanceFormatter.format(result).substringAfter("\n\n")
 
         assertEquals(
             "com.example.web → com.example.persistence  verdict=DANGER  strength=FUNCTIONAL  distance=4  volatility=50/40\n" +
@@ -65,7 +65,7 @@ class BalanceFormatterTest {
             ),
         )
 
-        val output = BalanceFormatter.format(result)
+        val output = BalanceFormatter.format(result).substringAfter("\n\n")
 
         assertEquals(
             "com.example.api → com.example.infra  verdict=BALANCED  strength=CONTRACT  distance=4  volatility=30/20",

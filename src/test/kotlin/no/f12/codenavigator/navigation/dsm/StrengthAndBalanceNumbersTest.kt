@@ -57,3 +57,15 @@ class BalanceCompositionRootConfigTest {
         )
     }
 }
+
+class BalanceVolatilityContextTest {
+    @kotlin.test.Test
+    fun `volatility numbers say what they are and what counts as high`() {
+        val entry = BalanceEntry(PackageName("a"), PackageName("b"), IntegrationStrength.FUNCTIONAL, 2, 30, 4, BalanceVerdict.DANGER, "", volatile = true)
+        val result = BalanceResult(listOf(entry), volatilityMedian = 12)
+
+        kotlin.test.assertTrue("median" in BalanceFormatter.format(result) && "12" in BalanceFormatter.format(result), BalanceFormatter.format(result))
+        kotlin.test.assertTrue("median" in BalanceFormatter.formatLlm(result), BalanceFormatter.formatLlm(result))
+        kotlin.test.assertTrue("\"volatile\":true" in BalanceFormatter.formatJson(result), BalanceFormatter.formatJson(result))
+    }
+}

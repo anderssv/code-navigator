@@ -18,10 +18,14 @@ data class BalanceEntry(
     val targetVolatility: Int,
     val verdict: BalanceVerdict,
     val suggestion: String,
+    /** Whether the busier side's revisions are at or above the median: what the verdict counts as volatile. */
+    val volatile: Boolean = false,
 )
 
 data class BalanceResult(
     val entries: List<BalanceEntry>,
+    /** Median revisions per package in the period: the line between volatile and not. */
+    val volatilityMedian: Int = 0,
 )
 
 object BalanceBuilder {
@@ -70,6 +74,7 @@ object BalanceBuilder {
                 targetVolatility = targetVol,
                 verdict = verdict,
                 suggestion = suggestion,
+                volatile = volatilityHigh,
             )
         }
             .sortedWith(
@@ -80,7 +85,7 @@ object BalanceBuilder {
             )
             .take(top)
 
-        return BalanceResult(entries = entries)
+        return BalanceResult(entries = entries, volatilityMedian = volatilityMedian)
     }
 
     /**

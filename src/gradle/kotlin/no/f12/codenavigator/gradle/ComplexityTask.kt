@@ -77,20 +77,10 @@ abstract class ComplexityTask : CodeNavigatorTask() {
 
         val taggedDirs = project.taggedClassDirectories()
 
-        val cacheFile = File(project.layout.buildDirectory.asFile.get(), "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
-        val result = CallGraphCache.getOrBuildTagged(cacheFile, taggedDirs)
-        val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { logger.warn(it) }
-        val graph = result.data
-
-        val rawResults = ClassComplexityAnalyzer.analyze(
-            graph = graph,
-            classPattern = config.classPattern,
-            projectOnly = config.projectOnly,
-        )
-        val collapsed = if (config.collapseLambdas) LambdaCollapser.collapseComplexity(rawResults) else rawResults
-        val filtered = collapsed.filter { graph.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
-        val truncated = filtered.take(config.top)
+        val output = no.f12.codenavigator.navigation.complexity.ComplexityOrchestrator.run(config, taggedDirs, File(project.layout.buildDirectory.asFile.get(), "cnav"))
+        output.skippedFileWarning?.let { logger.warn(it) }
+        val filtered = output.results
+        val truncated = output.shown
 
         if (truncated.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No matching classes found."))

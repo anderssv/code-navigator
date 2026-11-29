@@ -72,7 +72,7 @@ object CohesionScorer {
         }
             .filter { it.internalEdges + it.externalEdges > 0 }
             .filter { it.internalEdges + it.externalEdges >= minEdges }
-            .sortedBy { it.cohesion }
+            .sortedWith(compareBy<CohesionEntry> { it.cohesion }.thenBy { it.packageName.value })
             .take(top)
 
         val features = dependencies.groupBy { featureOf(it.sourcePackage) }
@@ -83,7 +83,7 @@ object CohesionScorer {
                 FeatureCohesionEntry(feature!!, packages, internal, deps.size - internal, ratio(internal, deps.size))
             }
             .filter { it.packageCount > 1 }
-            .sortedBy { it.cohesion }
+            .sortedWith(compareBy<FeatureCohesionEntry> { it.cohesion }.thenBy { it.feature.value })
 
         return CohesionResult(entries, features)
     }
@@ -125,10 +125,11 @@ object CohesionScorer {
     fun detail(dependencies: List<PackageDependency>, packageName: PackageName): List<CohesionDetailEntry> {
         val pkgDeps = dependencies.filter { it.sourcePackage == packageName }
         val classes = pkgDeps.map { it.sourceClass }.distinct()
+        // Internal as in the score: the package itself and its parent and child packages.
         return classes.map { cls ->
-            val internal = pkgDeps.count { it.sourceClass == cls && it.targetPackage == packageName }
-            val external = pkgDeps.count { it.sourceClass == cls && it.targetPackage != packageName }
-            CohesionDetailEntry(cls, internal, external)
-        }.sortedByDescending { it.externalEdges }
+            val own = pkgDeps.filter { it.sourceClass == cls }
+            val internal = own.count { isNested(packageName.toString(), it.targetPackage.toString()) }
+            CohesionDetailEntry(cls, internal, own.size - internal)
+        }.sortedWith(compareByDescending<CohesionDetailEntry> { it.externalEdges }.thenBy { it.className.value })
     }
 }

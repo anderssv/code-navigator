@@ -143,7 +143,7 @@ object MoveSuggester {
                 null
             }
         }
-            .sortedByDescending { it.confidence }
+            .sortedWith(compareByDescending<MoveSuggestion> { it.confidence }.thenBy { it.className.value })
             .take(top)
 
         return MoveSuggestionResult(suggestions)

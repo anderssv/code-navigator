@@ -16,7 +16,11 @@ object TypeAffinityFormatter {
         if (result.singleOwnerTypes.isNotEmpty()) {
             appendLine("SINGLE-OWNER TYPES (candidates to move):")
             for (entry in result.singleOwnerTypes) {
-                val ringNote = if (entry.ringImpact > 0) " (ring drops by ${entry.ringImpact})" else ""
+                val ringNote = when {
+                    entry.ringImpact > 0 -> " (ring drops by ${entry.ringImpact})"
+                    entry.ringImpact < 0 -> " (ring rises by ${-entry.ringImpact}: the type's dependencies come along)"
+                    else -> ""
+                }
                 appendLine("  ${entry.type.shortName()} → owned by: ${entry.ownerPackage.lastSegment()} (${entry.usageCount} usages)$ringNote")
                 appendLine("    Move to: ${entry.ownerPackage}")
             }
@@ -35,7 +39,7 @@ object TypeAffinityFormatter {
         if (result.singleOwnerTypes.isNotEmpty()) {
             appendLine("SINGLE-OWNER (move candidates):")
             for (entry in result.singleOwnerTypes) {
-                val ring = if (entry.ringImpact > 0) " ring-drop=${entry.ringImpact}" else ""
+                val ring = if (entry.ringImpact != 0) " ring-drop=${entry.ringImpact}" else ""
                 appendLine("${entry.type.shortName()} -> ${entry.ownerPackage.lastSegment()} (${entry.usageCount} refs)$ring")
             }
         }

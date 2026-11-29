@@ -25,8 +25,8 @@ object StructureGrouper {
         val grouped = suggestions.suggestions
             .groupBy { it.suggestedPackage }
             .filter { (_, classes) -> classes.size >= minGroupSize }
-            .map { (pkg, classes) -> StructureGroup(pkg, classes.sortedByDescending { it.confidence }) }
-            .sortedByDescending { it.classes.size }
+            .map { (pkg, classes) -> StructureGroup(pkg, classes.sortedWith(compareByDescending<MoveSuggestion> { it.confidence }.thenBy { it.className.value })) }
+            .sortedWith(compareByDescending<StructureGroup> { it.classes.size }.thenBy { it.targetPackage.value })
 
         val misplacedCount = suggestions.suggestions.size
         val driftScore = if (totalClassCount > 0) misplacedCount.toDouble() / totalClassCount else 0.0

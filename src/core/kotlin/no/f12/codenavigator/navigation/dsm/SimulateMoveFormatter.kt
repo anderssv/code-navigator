@@ -28,6 +28,12 @@ object SimulateMoveFormatter {
         }
     }.trimEnd()
 
+    fun formatJson(result: SimulateMoveResult): String {
+        fun cycles(list: List<CycleDetail>) = list.joinToString(",", "[", "]") { c -> c.packages.joinToString(",", "[", "]") { "\"${no.f12.codenavigator.formatting.escapeJson(it.value)}\"" } }
+        return """{"classToMove":"${no.f12.codenavigator.formatting.escapeJson(result.classToMove.value)}","targetPackage":"${no.f12.codenavigator.formatting.escapeJson(result.targetPackage.value)}",""" +
+            """"cyclesBefore":${result.cyclesBefore},"cyclesAfter":${result.cyclesAfter},"removedCycles":${cycles(result.removedCycles)},"addedCycles":${cycles(result.addedCycles)}}"""
+    }
+
     fun formatLlm(result: SimulateMoveResult): String = buildString {
         append("simulate-move: ${result.classToMove.simpleName()} -> ${result.targetPackage}")
         append(" cycles:${result.cyclesBefore}->${result.cyclesAfter}")

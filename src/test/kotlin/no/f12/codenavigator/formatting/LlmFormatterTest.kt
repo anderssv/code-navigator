@@ -1400,7 +1400,7 @@ class LlmFormatterTest {
             ),
         )
 
-        val llm = BalanceFormatter.formatLlm(result)
+        val llm = BalanceFormatter.formatLlm(result).substringAfter("\n")
 
         assertEquals(
             "com.example.web->com.example.persistence verdict=DANGER strength=FUNCTIONAL distance=4 volatility=50/40 | Consider co-locating.\n\n${BalanceFormatter.BALANCE_INTERPRETATION}",

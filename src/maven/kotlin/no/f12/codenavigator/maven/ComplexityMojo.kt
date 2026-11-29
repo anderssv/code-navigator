@@ -74,19 +74,10 @@ class ComplexityMojo : AbstractMojo() {
             throw MojoFailureException(e.message)
         }
 
-        val result = CallGraphCache.getOrBuildTagged(File(project.build.directory, "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME), taggedDirs)
-        val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { log.warn(it) }
-        val graph = result.data
-
-        val rawResults = ClassComplexityAnalyzer.analyze(
-            graph = graph,
-            classPattern = config.classPattern,
-            projectOnly = config.projectOnly,
-        )
-        val collapsed = if (config.collapseLambdas) LambdaCollapser.collapseComplexity(rawResults) else rawResults
-        val filtered = collapsed.filter { graph.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
-        val truncated = filtered.take(config.top)
+        val output = no.f12.codenavigator.navigation.complexity.ComplexityOrchestrator.run(config, taggedDirs, File(project.build.directory, "cnav"))
+        output.skippedFileWarning?.let { log.warn(it) }
+        val filtered = output.results
+        val truncated = output.shown
 
         if (truncated.isEmpty()) {
             println(OutputWrapper.emptyResult(config.format, "No matching classes found."))

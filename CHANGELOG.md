@@ -6,6 +6,12 @@
 - **`mvn cnav:change-signature`**: change-signature existed only for Gradle.
 
 ### Fixed
+- **simulate-move missed cycles a move creates** (edges inside the moved class's package were dropped), listed surviving cycles as both removed and added, ignored `--dsm-depth`, printed text for `--format=json`, and Maven ignored `--plan-file`. One shared orchestrator now; an ambiguous class name is an error instead of the first match.
+- **complexity `--scope=prod` counted test callers in fan-in.**
+- **type-affinity's ring impact ignored the moved type's own dependencies**; it now simulates the move, and says when the owner's ring would rise.
+- **cohesion, move-suggest and structure ordered ties by scan order**, so `--top` could differ between machines; cohesion's detail view now counts parent/child packages as internal, like its score.
+- **converge `--mode=risk` ranked classes with no calls in or out.**
+- **balance's volatility numbers now say what they are**: revisions per package, and the median that counts as high (`volatile` per entry in JSON).
 - **balance and volatility only counted the 50 most changed files**, so most packages had volatility 0 and balance could rarely say DANGER. Files are also mapped to packages by their own `package` line, so source layouts other than `src/main|test/kotlin|java` at the module root (e.g. `src/core/kotlin`, other source sets) count.
 - **strength and balance: edges whose targets couldn't be classified were reported as CONTRACT**; they are now UNKNOWN. `--dsm-depth` was accepted but ignored; it now groups packages for both (default 0: full package names, as before). Balance also treats packages with composition roots configured in `cnav-config.json`'s `rings` section as composition roots, and no longer documents an `OVER_ENGINEERED` verdict it could never give. Per-task option defaults shown in help are now the ones the task actually uses.
 - **metrics and report: `packages` counted every package the code calls into** (99 for cnav itself, which has 38); it now counts the project's own. Average fan-in always equals average fan-out (every dependency counts once on each side), so `averageFanIn` is replaced by `maxFanIn` and `maxFanOut` (also in LLM output and run history). metrics no longer fails in a git repository without commits.

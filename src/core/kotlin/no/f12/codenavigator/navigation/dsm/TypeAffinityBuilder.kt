@@ -99,9 +99,8 @@ object TypeAffinityBuilder {
     }
 
     /**
-     * Computes the ring drop if [type] were moved from [targetPackage] into [ownerPackage].
-     * Simulates by removing deps from ownerPackage→targetPackage that reference this type,
-     * and recomputing rings.
+     * How many rings [ownerPackage] drops if [type] is moved into it (negative: it rises). The move is simulated in
+     * full: the owner's edges to the type become internal, and the type's own dependencies now leave the owner.
      */
     private fun computeRingImpact(
         dependencies: List<PackageDependency>,
@@ -112,10 +111,7 @@ object TypeAffinityBuilder {
     ): Int {
         val currentRing = currentRings[ownerPackage] ?: return 0
 
-        // Simulate: remove edges from ownerPackage→targetPackage for this specific type
-        val simulatedDeps = dependencies.filter {
-            !(it.sourcePackage == ownerPackage && it.targetPackage == targetPackage && it.targetClass == type)
-        }
+        val simulatedDeps = PlanMutator.apply(dependencies, listOf(PlanStep.Move(type, ownerPackage)))
 
         val simulatedRings = RingDetector.detect(simulatedDeps).rings
         val newRing = simulatedRings[ownerPackage] ?: 0

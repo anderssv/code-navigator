@@ -201,10 +201,12 @@ object ConvergeOrchestrator {
             val gitPath = hotspotByPath.keys.firstOrNull { it.endsWith(reconstructedPath) } ?: return@mapNotNull null
             val changeFrequency = hotspotByPath[gitPath]?.revisions ?: 0
             val complexityScore = complexity.fanOut + complexity.fanIn
+            // No calls in or out: no structural risk, however often the file changes.
+            if (complexityScore == 0) return@mapNotNull null
             val couplingDegree = couplingByPath[gitPath]
             val riskScore = changeFrequency.toLong() * maxOf(complexityScore, 1) * (couplingDegree ?: 1)
             ConvergeRiskEntry(complexity.className, gitPath, changeFrequency, complexityScore, couplingDegree, riskScore)
-        }.sortedByDescending { it.riskScore }.take(config.top)
+        }.sortedWith(compareByDescending<ConvergeRiskEntry> { it.riskScore }.thenBy { it.className.value }).take(config.top)
 
         return ConvergeRiskOutput(entries, skippedFileWarning)
     }

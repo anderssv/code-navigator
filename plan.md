@@ -46,24 +46,6 @@ reproduced; watch for it.
 
 ## 3. Wrong numbers and results in analysis tasks
 
-### Architecture metrics: wrong numbers and disagreeing tasks
-**Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (architecture, dsm, both rounds) + field tests
-
-- DONE: `metrics`/`report` packages and fan-in/fan-out (`MetricsNumbersTest`).
-- DONE: balance/strength volatility (all files, package from the file), UNKNOWN strength, `dsm-depth`, configured
-  composition roots, unreachable OVER_ENGINEERED removed. Kept on purpose: balance's distance is dependency depth
-  (RingDetector), not the rings task's inversion rings (one ring, distance 0, on projects without ports).
-  `include-external` disagreement between strength and balance not checked.
-- simulate-move: drops intra-package edges (misses cycles a move creates), lists surviving cycles as removed and
-  added, ignores `--dsm-depth`/root package; its move logic is a copy of `PlanMutator.applyMove`.
-- type-affinity ring impact only removes edges.
-- complexity: `--scope=prod` still counts test callers.
-- cohesion: detail mode counts only the same package while the score counts parent/child; its own root/nesting
-  detection breaks on the default package; ties sort by file-walk order (also in MoveSuggester, StructureGrouper),
-  so `--top` differs between machines.
-- Old items folded in: "`cnavBalance` volatility values lack context", "`cnavConverge --mode=risk` includes
-  complexity=0 classes".
-
 ### Dead code: remaining false positives and gaps
 **Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (dead code) + internal
 

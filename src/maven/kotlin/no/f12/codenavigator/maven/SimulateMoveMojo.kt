@@ -55,58 +55,10 @@ class SimulateMoveMojo : AbstractMojo() {
 
         val config = SimulateMoveConfig.parse(TaskRegistry.SIMULATE_MOVE.enhanceProperties(project.applyConfigDefaults(TaskRegistry.SIMULATE_MOVE, buildPropertyMap())))
 
-        val taggedDirs = project.taggedClassDirectories()
-        val filteredDirs = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }
-        val classDirectories = filteredDirs.map { it.first }
-
-        if (classDirectories.isEmpty() || classDirectories.none { it.exists() }) {
-            log.warn("Classes directory does not exist — run 'mvn compile' first.")
-            return
-        }
-
-        val projectClasses = scanProjectClasses(classDirectories)
-
-        val resolvedClass = resolveClassName(config.type, projectClasses)
-            ?: run {
-                println(OutputWrapper.emptyResult(config.format, "Class '${config.type}' not found in project."))
-                return
-            }
-
-        val result = DsmDependencyExtractor.extract(classDirectories, projectClasses, config.packageFilter, includeExternal = false, filterTargets = true)
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { log.warn(it) }
-        val dependencies = result.data
-
-        val displayPrefix = RootPackageDetector.detectFromClassNames(projectClasses.toList())
-
-        val moveResult = SimulateMoveAnalyzer.analyze(
-            dependencies = dependencies,
-            classToMove = resolvedClass,
-            targetPackage = config.toPackage,
-        )
-
-        println(OutputWrapper.formatAndWrap(config.format) { format ->
-            when (format) {
-                OutputFormat.TEXT, OutputFormat.DIFF -> SimulateMoveFormatter.formatText(moveResult, displayPrefix)
-                OutputFormat.JSON -> SimulateMoveFormatter.formatText(moveResult, displayPrefix)
-                OutputFormat.LLM -> SimulateMoveFormatter.formatLlm(moveResult)
-            }
-        })
+        println(no.f12.codenavigator.navigation.dsm.SimulateMoveOrchestrator.output(config, type ?: config.type, project.taggedClassDirectories(), project.loadPlanSteps(planFile), reportFile))
     }
 
-    private fun resolveClassName(name: String, projectClasses: Set<ClassName>): ClassName? {
-        val exact = ClassName(name)
-        if (exact in projectClasses) return exact
-        val matches = projectClasses.filter { it.simpleName() == name }
-        return when {
-            matches.size == 1 -> matches.first()
-            matches.size > 1 -> {
-                log.warn("Ambiguous class name '$name'. Matches: ${matches.joinToString(", ")}. Using first match.")
-                matches.first()
-            }
-            else -> null
-        }
-    }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
         format?.let { put("format", it) }

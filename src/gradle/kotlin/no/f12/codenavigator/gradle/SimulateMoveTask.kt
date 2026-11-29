@@ -7,7 +7,7 @@ import no.f12.codenavigator.navigation.bytecode.RootPackageDetector
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.dsm.DsmDependencyExtractor
-import no.f12.codenavigator.navigation.dsm.SimulateMoveAnalyzer
+import no.f12.codenavigator.navigation.dsm.SimulateMoveOrchestrator
 import no.f12.codenavigator.navigation.dsm.SimulateMoveConfig
 import no.f12.codenavigator.navigation.dsm.SimulateMoveFormatter
 import no.f12.codenavigator.navigation.types.ClassName
@@ -62,56 +62,9 @@ abstract class SimulateMoveTask : CodeNavigatorTask() {
 
         val config = SimulateMoveConfig.parse(props)
 
-        val taggedDirs = project.taggedClassDirectories()
-        val filteredDirs = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }
-        val classDirectories = filteredDirs.map { it.first }
-
-        val projectClasses = scanProjectClasses(classDirectories)
-
-        // Use raw type value (not pattern-enhanced) for exact class resolution
         val rawType = rawOptionsMap["type"] ?: config.type
-        val resolvedClass = resolveClassName(rawType, projectClasses)
-            ?: run {
-                logger.quiet(OutputWrapper.emptyResult(config.format, "Class '${config.type}' not found in project."))
-                return
-            }
-
-        val result = DsmDependencyExtractor.extract(classDirectories, projectClasses, config.packageFilter, includeExternal = false, filterTargets = true)
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        SkippedFileReporter.report(result.skippedFiles, reportFile)?.let { logger.warn(it) }
-        val dependencies = applyPlan(result.data)
-
-        val displayPrefix = RootPackageDetector.detectFromClassNames(projectClasses.toList())
-
-        val moveResult = SimulateMoveAnalyzer.analyze(
-            dependencies = dependencies,
-            classToMove = resolvedClass,
-            targetPackage = config.toPackage,
-        )
-
-        logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->
-            when (format) {
-                OutputFormat.TEXT, OutputFormat.DIFF -> SimulateMoveFormatter.formatText(moveResult, displayPrefix)
-                OutputFormat.JSON -> SimulateMoveFormatter.formatText(moveResult, displayPrefix)
-                OutputFormat.LLM -> SimulateMoveFormatter.formatLlm(moveResult)
-            }
-        })
+        logger.quiet(SimulateMoveOrchestrator.output(config, rawType, project.taggedClassDirectories(), loadPlanSteps(), reportFile))
     }
 
-    private fun resolveClassName(name: String, projectClasses: Set<ClassName>): ClassName? {
-        // Exact match first
-        val exact = ClassName(name)
-        if (exact in projectClasses) return exact
-
-        // Simple name match (case-sensitive)
-        val matches = projectClasses.filter { it.simpleName() == name }
-        return when {
-            matches.size == 1 -> matches.first()
-            matches.size > 1 -> {
-                logger.warn("Ambiguous class name '$name'. Matches: ${matches.joinToString(", ")}. Using first match.")
-                matches.first()
-            }
-            else -> null
-        }
-    }
 }
