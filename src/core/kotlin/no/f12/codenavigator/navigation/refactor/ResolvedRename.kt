@@ -58,6 +58,60 @@ internal object ResolvedRename {
     }
 
     /**
+     * Edits renaming parameter [paramName] of [functionName] (`<init>` for constructors) in [ownerFqn]: the parameter in
+     * the function and every override, its uses in their bodies (and initializers and `init` blocks for a constructor),
+     * and named arguments in calls to any of them. Null when the parameter isn't found, or when it's a constructor
+     * `val`/`var` (a property: rename-property's job).
+     */
+    fun parameterEdits(resolver: KotlinReferenceResolver, ownerFqn: String, functionName: String, paramName: String, newName: String): MemberEdits? {
+        val isConstructor = functionName == "<init>" || functionName == "<constructor>"
+        val params = resolver.ktFilesByPath.values.flatMap { it.collectDescendantsOfType<org.jetbrains.kotlin.psi.KtParameter>() }
+            .filter { it.name == paramName }
+        val targets = params.mapNotNull { p ->
+            val vp = resolver.descriptorOf(p) as? ValueParameterDescriptor ?: return@mapNotNull null
+            val fn = vp.containingDeclaration as? CallableMemberDescriptor ?: return@mapNotNull null
+            val owner = fn.containingDeclaration.fqNameSafe.asString()
+            val matches = if (isConstructor) fn is ConstructorDescriptor && owner == ownerFqn else fn !is ConstructorDescriptor && fn.name.asString() == functionName && owner == ownerFqn
+            if (matches) p to vp else null
+        }
+        if (targets.isEmpty()) return null
+        if (isConstructor && targets.any { it.first.hasValOrVar() }) return null
+        val index = targets.first().second.index
+        val family = targets.flatMapTo(mutableSetOf()) { (_, vp) -> functionKeys(vp.containingDeclaration as CallableMemberDescriptor) }
+        fun matches(d: DeclarationDescriptor?): Boolean {
+            val vp = d as? ValueParameterDescriptor ?: return false
+            val fn = vp.containingDeclaration as? CallableMemberDescriptor ?: return false
+            return vp.index == index && vp.name.asString() == paramName && functionKeys(fn).any { it in family }
+        }
+
+        val edits = mutableMapOf<String, MutableList<TextEdit>>()
+        val unresolved = mutableMapOf<String, MutableList<TextEdit>>()
+        for ((path, file) in resolver.ktFilesByPath) {
+            val key = File(path).canonicalPath
+            val out = edits.getOrPut(key) { mutableListOf() }
+            for (p in file.collectDescendantsOfType<org.jetbrains.kotlin.psi.KtParameter>()) {
+                val id = p.nameIdentifier ?: continue
+                if (p.name == paramName && matches(resolver.descriptorOf(p))) out += TextEdit(id.textRange.startOffset, id.textLength, newName)
+            }
+            for (ref in file.collectDescendantsOfType<KtSimpleNameExpression>()) {
+                if (ref.getReferencedName() != paramName) continue
+                val id = ref.getReferencedNameElement()
+                val edit = TextEdit(id.textRange.startOffset, id.textLength, newName)
+                val target = resolver.targetOf(ref)
+                when {
+                    target == null && ref.parent is org.jetbrains.kotlin.psi.KtValueArgumentName -> unresolved.getOrPut(key) { mutableListOf() } += edit
+                    matches(target) -> out += edit
+                }
+            }
+        }
+        return MemberEdits(edits.filterValues { it.isNotEmpty() }, unresolved)
+    }
+
+    /** A function's override family (its roots), or for a constructor the constructor itself. */
+    private fun functionKeys(fn: CallableMemberDescriptor): Set<String> =
+        if (fn is ConstructorDescriptor) setOf("<init>:" + key(fn.original)) else roots(fn)
+
+    /**
      * The member [d] stands for: itself, or for a parameter of a constructor or a data class's `copy` the property of
      * that name (so `Person(name = …)`, `copy(name = …)` and `class Person(val name: …)` follow the property).
      */

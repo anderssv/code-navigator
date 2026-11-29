@@ -23,8 +23,8 @@ rename-method, rename-param, rename-property and change-signature decide what to
 same-named members on other receivers and miss real uses, then report success:
 - rename-method: DONE for Kotlin (resolved edits, `ResolvedRename`, `RenameMethodResolvedTest`, gradleTest). Java
   call sites are still matched by name in bytecode call-site files.
-- rename-param: renames `other.name`, shadowing locals, named arguments on any receiver; on constructors only the
-  declaration (init blocks, initializers, `super(...)` break; `val`/`var` params only warn); misses overrides.
+- rename-param: DONE (resolved edits, overrides included; `RenameParamResolvedTest`, gradleTest). Left: a
+  constructor `val`/`var` still takes the old path (warns); could hand over to rename-property.
 - rename-property: DONE (resolved edits; `RenamePropertyResolvedTest`, gradleTest).
 - change-signature: rewrites every call with the name (other functions, other overloads) but only the first
   overload's declaration; no overrides or body; `TODO()` for defaulted params; trailing lambdas moved into the

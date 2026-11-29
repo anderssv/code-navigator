@@ -1006,7 +1006,7 @@ object TaskRegistry {
         goal = "rename-param",
         description = "Rename a method parameter and update all named-argument call sites",
         params = FORMAT_PARAMS + listOf(TARGET_PATTERN, RENAME_CLASS, RENAME_METHOD, RENAME_PARAM, RENAME_NEW_NAME, PREVIEW),
-        requiresCompilation = false,
+        requiresCompilation = true,
         category = TaskCategory.SOURCE,
         kind = TaskKind.MUTATION,
         intent = "Rename a parameter",

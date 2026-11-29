@@ -75,6 +75,10 @@ abstract class RenameParamTask @Inject constructor(
 
         val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("rename-result.json")
+        // Bytecode here (ASM isn't in the worker): the files that call the function.
+        val classDirs = project.compiledClassDirs()
+        val bytecodeName = if (config.methodName == "<constructor>") "<init>" else config.methodName
+        val callSiteFiles = no.f12.codenavigator.navigation.refactor.RenameLocationFinder.findCallSiteFiles(classDirs, config.className, bytecodeName)
 
         val workQueue = workerExecutor.classLoaderIsolation {
             classpath.from(psiClasspath)
@@ -87,6 +91,8 @@ abstract class RenameParamTask @Inject constructor(
             this.newName.set(config.newName)
             this.preview.set(config.preview)
             sourceRoots.set(sourceRootPaths)
+            this.callSiteFiles.set(callSiteFiles.toList())
+            this.classpath.set(project.resolverClasspath(classDirs))
             resultFile.set(resultFileLocation)
         }
 

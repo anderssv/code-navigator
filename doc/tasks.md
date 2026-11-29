@@ -1701,7 +1701,7 @@ Related: cnavFindCallers, cnavChangeSignature
 ```
 ## cnavRenameParam
 
-Rename a method parameter and update all named-argument call sites.
+Rename a method parameter and update all named-argument call sites. Needs compiled classes.
 Renames a method parameter and updates all named-argument call sites. Applies by default; --preview shows the plan without writing.
 
 Use it when asking:

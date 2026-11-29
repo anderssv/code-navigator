@@ -105,4 +105,14 @@ class GradleTasksEndToEndTest {
         assertTrue("emailAddress" in File(project, "src/main/kotlin/com/example/domain/Domain.kt").readText(), run.text())
         gradle("compileKotlin", "compileTestKotlin").build()
     }
+
+    @Test
+    fun `rename-param renames the parameter and its named arguments and the project still compiles`() {
+        setUp()
+
+        val run = gradle("cnavRenameParam", "--target-class=com.example.services.AuditService", "--method=auditUser", "--param=userId", "--new-name=accountId").build()
+
+        assertTrue("accountId" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.text())
+        gradle("compileKotlin", "compileTestKotlin").build()
+    }
 }
