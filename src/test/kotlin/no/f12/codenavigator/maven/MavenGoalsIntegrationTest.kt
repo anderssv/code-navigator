@@ -276,7 +276,8 @@ class MavenGoalsIntegrationTest {
         assertTrue(audit.exists(), "the good step was written although another failed:\n${failing.output}")
 
         plan.writeText("""[{"action":"move","type":"com.example.services.AuditService","to":"com.example.audit"}]""")
-        val ok = mvn(pom, goal("execute-plan"), "-Dplan-file=${plan.path}")
+        // Relative to the project, not to where mvn runs (the repo root here).
+        val ok = mvn(pom, goal("execute-plan"), "-Dplan-file=plan.json")
 
         assertEquals(0, ok.exitCode, ok.output)
         assertTrue(!audit.exists() && File(project, "src/main/kotlin/com/example/audit/AuditService.kt").exists(), ok.output)

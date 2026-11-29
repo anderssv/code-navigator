@@ -63,8 +63,8 @@ abstract class MoveFileTask @Inject constructor(
             )
         }
 
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
-        val classpathDirs = project.taggedClassDirectories().map { (dir, _) -> dir.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
+        val classpathDirs = project.compiledClassDirs().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("move-result.json")
 
         val workQueue = workerExecutor.classLoaderIsolation {

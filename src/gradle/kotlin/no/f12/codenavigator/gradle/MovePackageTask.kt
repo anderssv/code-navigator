@@ -60,7 +60,7 @@ abstract class MovePackageTask @Inject constructor(
             )
         }
 
-        val classesRoots = project.taggedClassDirectories().map { (dir, _) -> dir }
+        val classesRoots = project.compiledClassDirs()
         val classesInPackage = scanProjectClasses(classesRoots)
             .filter { ClassName(it.value).packageName().value == config.fromPackage }
             .map { it.value }
@@ -72,7 +72,7 @@ abstract class MovePackageTask @Inject constructor(
             return
         }
 
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
         val classpathDirs = classesRoots.map { it.absolutePath }
 
         val workQueue = workerExecutor.classLoaderIsolation {

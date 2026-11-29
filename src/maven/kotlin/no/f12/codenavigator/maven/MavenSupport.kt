@@ -90,11 +90,11 @@ fun MavenProject.taggedClassDirectories(): List<Pair<File, SourceSet>> {
 }
 
 /** Parses a `--plan-file` (if given) into plan steps. Returns an empty list when absent. */
-fun loadPlanSteps(planFile: String?): List<PlanStep> =
-    planFile?.let { PlanMutator.parseFile(File(it)) } ?: emptyList()
+fun MavenProject.loadPlanSteps(planFile: String?): List<PlanStep> =
+    planFile?.let { PlanMutator.parseFile(no.f12.codenavigator.config.ProjectPaths.resolve(basedir, it)) } ?: emptyList()
 
 /** Merges cnav-config.json's `defaults` section under [properties] — explicit mojo properties always win. See [CnavConfig]. */
-fun MavenProject.applyConfigDefaults(properties: Map<String, String?>): Map<String, String?> =
+private fun MavenProject.applyConfigDefaults(properties: Map<String, String?>): Map<String, String?> =
     CnavConfig.applyDefaults(properties, basedir)
 
 /** Also warns about -D options that belong to another cnav goal: Maven would otherwise drop them without a word. */

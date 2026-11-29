@@ -62,7 +62,7 @@ abstract class RenameMethodTask @Inject constructor(
     fun renameMethod() {
         val config = try {
             RenameMethodConfig.parse(
-                TaskRegistry.RENAME_METHOD_TASK.enhanceProperties(buildOptionsMap()), project.sourceDirectories(),
+                TaskRegistry.RENAME_METHOD_TASK.enhanceProperties(buildOptionsMap()), project.buildSourceDirectories(),
             )
         } catch (e: IllegalArgumentException) {
             throw GradleException(
@@ -71,10 +71,8 @@ abstract class RenameMethodTask @Inject constructor(
             )
         }
 
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
-        val classesRoots = project.extensions.getByType(SourceSetContainer::class.java)
-            .flatMap { it.output.classesDirs.files }
-            .filter { it.exists() }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
+        val classesRoots = project.compiledClassDirs()
 
         // Phase 1: Bytecode analysis (runs in main classpath where ASM is available)
         val callSiteFiles = RenameLocationFinder.findCallSiteFiles(classesRoots, config.className, config.methodName)

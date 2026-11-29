@@ -6,6 +6,11 @@
 - **`mvn cnav:change-signature`**: change-signature existed only for Gradle.
 
 ### Fixed
+- **Gradle refactorings in multi-module builds edited only the module they ran in, and failed at an aggregator root.** A method renamed in `:lib` wasn't renamed where `:app` calls it. Refactorings now read and edit every project in the build (and compile all of them first); run without a path at the root, the refactoring runs once instead of once per project; the Kotlin compiler for the worker is resolved through a project that has repositories.
+- **`cnav-config.json` at the root of a multi-module build was ignored in its modules** (defaults and the `rings` section). A module now uses its own file or the nearest one up to its build's root.
+- **Path options resolve against the project in both tools**: Maven execute-plan, plan-file and dead's baseline used the directory mvn ran from, and Maven DSM's `html` turned an absolute path into one under the project.
+- **Maven find-callers, find-callees, call-paths and why-depends didn't warn about options that belong to another goal.**
+- **The Gradle worker ran Kotlin compiler 2.0.21** while cnav is built and tested against 2.2.0; a test keeps the three versions in step.
 - **Maven output gave Gradle instructions.** Hints in shared output were written in Gradle's spelling (`cnavFindUsages --type=…`, `use cnavListClasses`, `--scope=prod`, follow-up commands after refactorings) or both at once (`--field=x / -Dfield=x`). They are now spelled for the tool in use, and a test keeps Gradle spellings out of shared output.
 - **Maven `annotations` printed `[]` when nothing matched**, without the message and hints Gradle gives; its error for a missing option was stale. Both now run the same orchestrator.
 - **`changed-since` listed untracked build output** (`build/`, `target/`, `.gradle/`) as changes; it now leaves it out, like the history tasks.

@@ -62,7 +62,7 @@ class CallPathsMojo : AbstractMojo() {
         project.checkStaleness(log)
         val taskDef = TaskRegistry.CALL_PATHS
         val config = try {
-            CallPathConfig.parse(taskDef.enhanceProperties(project.applyConfigDefaults(buildPropertyMap())))
+            CallPathConfig.parse(taskDef.enhanceProperties(project.applyConfigDefaults(taskDef, buildPropertyMap())))
         } catch (e: IllegalArgumentException) {
             throw MojoFailureException("${e.message}\n${taskDef.usageHint(BuildTool.MAVEN)}")
         }

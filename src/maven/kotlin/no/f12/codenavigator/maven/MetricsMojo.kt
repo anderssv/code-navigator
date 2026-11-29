@@ -79,7 +79,7 @@ class MetricsMojo : AbstractMojo() {
 
         val taggedDirs = project.taggedClassDirectories()
         val cacheDir = File(project.build.directory, "cnav")
-        val output = MetricsOrchestrator.run(config, deadCodeConfig, taggedDirs, loadPlanSteps(planFile), cacheDir, project.basedir)
+        val output = MetricsOrchestrator.run(config, deadCodeConfig, taggedDirs, project.loadPlanSteps(planFile), cacheDir, project.basedir)
 
         output.skippedFileWarning?.let { log.warn(it) }
         val metrics = output.result

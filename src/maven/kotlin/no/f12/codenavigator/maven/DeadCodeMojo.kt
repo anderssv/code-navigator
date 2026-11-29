@@ -116,7 +116,7 @@ class DeadCodeMojo : AbstractMojo() {
         }
 
         if (config.baseline != null) {
-            val baselineFile = File(config.baseline!!)
+            val baselineFile = no.f12.codenavigator.config.ProjectPaths.resolve(project.basedir, config.baseline!!)
             if (!baselineFile.exists()) {
                 log.warn("Baseline file not found: ${baselineFile.absolutePath}")
                 return

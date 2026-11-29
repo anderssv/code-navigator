@@ -64,7 +64,7 @@ abstract class ChangeSignatureTask @Inject constructor(
     fun changeSignature() {
         val config = try {
             ChangeSignatureConfig.parse(
-                TaskRegistry.CHANGE_SIGNATURE_TASK.enhanceProperties(buildOptionsMap()), project.sourceDirectories(),
+                TaskRegistry.CHANGE_SIGNATURE_TASK.enhanceProperties(buildOptionsMap()), project.buildSourceDirectories(),
             )
         } catch (e: IllegalArgumentException) {
             throw GradleException(
@@ -76,7 +76,7 @@ abstract class ChangeSignatureTask @Inject constructor(
         // Test classes too: calls from tests must be rewritten as well.
         val classDirs = project.compiledClassDirs()
         val classDirectories = classDirs.map { it.absolutePath }
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("change-signature-result.json")
 
         val workQueue = workerExecutor.classLoaderIsolation {

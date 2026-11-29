@@ -80,7 +80,7 @@ class RingsMojo : AbstractMojo() {
         }
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val analysis = RingsOrchestrator.run(taggedDirs, scopeFilter, bootstrap, loadPlanSteps(planFile), project.basedir, reportFile)
+        val analysis = RingsOrchestrator.run(taggedDirs, scopeFilter, bootstrap, project.loadPlanSteps(planFile), project.basedir, reportFile)
 
         val (output, violationCount) = when (analysis) {
             is RingsAnalysis.Bootstrap -> analysis.configJson to 0

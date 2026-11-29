@@ -115,4 +115,31 @@ class GradleTasksEndToEndTest {
         assertTrue("accountId" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.text())
         gradle("compileKotlin", "compileTestKotlin").build()
     }
+
+    private fun multiModule() {
+        val common = """
+            kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+            java { targetCompatibility = JavaVersion.VERSION_17 }
+            repositories { mavenCentral() }
+        """.trimIndent()
+        File(project, "settings.gradle.kts").writeText("rootProject.name = \"mm\"\ninclude(\"lib\", \"app\")\n")
+        File(project, "build.gradle.kts").writeText("plugins {\n    kotlin(\"jvm\") version \"2.2.0\" apply false\n    id(\"no.f12.code-navigator\")\n}\n")
+        File(project, "lib").mkdirs(); File(project, "app").mkdirs()
+        File(project, "lib/build.gradle.kts").writeText("plugins {\n    kotlin(\"jvm\")\n    id(\"no.f12.code-navigator\")\n}\n$common\n")
+        File(project, "app/build.gradle.kts").writeText("plugins {\n    kotlin(\"jvm\")\n    id(\"no.f12.code-navigator\")\n}\n$common\ndependencies { implementation(project(\":lib\")) }\n")
+        File(project, "lib/src/main/kotlin/lib/Greeter.kt").apply { parentFile.mkdirs() }.writeText("package lib\n\nclass Greeter { fun greet() = \"hi\" }\n")
+        File(project, "app/src/main/kotlin/app/Main.kt").apply { parentFile.mkdirs() }.writeText("package app\n\nfun main() = println(lib.Greeter().greet())\n")
+    }
+
+    @Test
+    fun `a rename in one module updates the modules that use it, from the module or the aggregator root`() {
+        multiModule()
+
+        gradle(":lib:cnavRenameMethod", "--pattern=lib.Greeter.greet", "--new-name=hello").build()
+        assertTrue("Greeter().hello()" in File(project, "app/src/main/kotlin/app/Main.kt").readText())
+
+        gradle("cnavRenameMethod", "--pattern=lib.Greeter.hello", "--new-name=salute").build()
+        assertTrue("Greeter().salute()" in File(project, "app/src/main/kotlin/app/Main.kt").readText())
+        gradle("compileKotlin").build()
+    }
 }

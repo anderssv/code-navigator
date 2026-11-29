@@ -95,9 +95,23 @@ private fun Project.resolveArtifactFromClasspath(coordinate: String): File {
     return resolvedFiles.first()
 }
 
-/** Every source set's compiled class dirs that exist. */
+/**
+ * Every project in the build that has source sets. Refactorings edit across all of them: a member renamed in one module
+ * is used in the modules that depend on it, which the analysis workspace (this module and what it uses) leaves out.
+ */
+fun Project.buildProjects(): List<Project> =
+    rootProject.allprojects.filter { it.extensions.findByType(SourceSetContainer::class.java) != null }
+
+private fun Project.buildSourceSets(): List<org.gradle.api.tasks.SourceSet> =
+    buildProjects().flatMap { it.extensions.getByType(SourceSetContainer::class.java) }
+
+/** Every existing source dir of every project in the build: what refactorings edit. */
+fun Project.buildSourceDirectories(): List<File> =
+    buildSourceSets().flatMap { it.allSource.srcDirs }.filter { it.exists() }.distinct()
+
+/** Every existing compiled class dir of every project in the build. */
 fun Project.compiledClassDirs(): List<File> =
-    extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java).flatMap { it.output.classesDirs.files }.filter { it.exists() }
+    buildSourceSets().flatMap { it.output.classesDirs.files }.filter { it.exists() }.distinct()
 
 /**
  * What the resolver behind the edit refactorings needs: [classDirs] and the libraries every source set compiles
@@ -105,6 +119,6 @@ fun Project.compiledClassDirs(): List<File> =
  */
 fun Project.resolverClasspath(classDirs: List<File>): List<String> {
     if (classDirs.isEmpty()) return emptyList()
-    val libraries = extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java).flatMap { it.compileClasspath.files }
+    val libraries = buildSourceSets().flatMap { it.compileClasspath.files }
     return (classDirs + libraries).filter { it.exists() }.map { it.absolutePath }.distinct()
 }

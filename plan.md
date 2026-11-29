@@ -16,24 +16,13 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
 
 ## 2. Next: high value, high complexity
 
-### Gradle and Maven drift: shared orchestrators for every task
-**Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters, cross-cutting) + internal
+### Gradle and Maven: orchestrators for the rest, parity beyond the examples
+**Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (adapters) + parityTest
 
-`parityTest` (`BuildToolParityTest`) now runs every query task through both tools and compares the JSON; it found
-and fixed annotations' empty result, Gradle-spelled hints in Maven output, changed-since build output. It passes. Still
-known, not covered by it (options outside the examples, multi-module, mutations):
-
-About 35 tasks have no orchestrator, so each adapter carries its own copy of the pipeline, and the copies have
-drifted: Maven `report` ignores `-Dno-follow` (stores null, checks "true"); `plan-file`, `baseline`, `html` and
-execute-plan paths resolve against the project in one adapter and the working directory in the other (Maven DSM
-`html` turns an absolute path into a relative one); dead code scans different directories; complexity and
-simulate-move have no orchestrator; changed-since checks a missing classes dir in Maven only.
-Also: change-signature has no Maven mojo and `TaskOptionSyncTest.kt:80` skips goals without one (`?: continue`);
-about 10 Gradle refactoring tasks use only the invoked project's sources (crash at an aggregator, edit one module
-while reading all); the Gradle worker uses Kotlin compiler 2.0.21 while core builds against 2.2.0; Maven find-callers/
-find-callees skip the misplaced-option warning; `cnav-config.json` at a multi-module root is ignored in subprojects
-(needs investigation). Merges old "Reduce Gradle/Maven duplication via orchestrator extraction" and "`cnavConverge`
-(Gradle) reads only the current module's classes".
+`parityTest` keeps query output equal for each task's first example on a single-module project. Not covered: other
+options, multi-module builds, mutations. About 35 tasks still have their pipeline in each adapter (complexity,
+simulate-move, ...): move them into orchestrators when touched, as for annotations. Maven changed-since warns about
+a missing classes dir and Gradle doesn't.
 
 ### Configuration cache: make the tasks compatible
 **Value: medium** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters) + gradleTest

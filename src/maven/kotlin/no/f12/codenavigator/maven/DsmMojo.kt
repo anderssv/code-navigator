@@ -80,7 +80,7 @@ class DsmMojo : AbstractMojo() {
         }
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val output = DsmOrchestrator.run(config, taggedDirs, loadPlanSteps(planFile), reportFile)
+        val output = DsmOrchestrator.run(config, taggedDirs, project.loadPlanSteps(planFile), reportFile)
 
         output.skippedFileWarning?.let { log.warn(it) }
         val matrix = output.matrix
@@ -103,7 +103,7 @@ class DsmMojo : AbstractMojo() {
         project.reportComparison("dsm", props, RunMetrics.dsm(matrix), config.format)
 
         if (config.htmlPath != null) {
-            val htmlFile = File(project.basedir, config.htmlPath)
+            val htmlFile = no.f12.codenavigator.config.ProjectPaths.resolve(project.basedir, config.htmlPath)
             htmlFile.parentFile?.mkdirs()
             htmlFile.writeText(DsmHtmlRenderer.render(matrix))
             println("DSM HTML written to: ${htmlFile.absolutePath}")

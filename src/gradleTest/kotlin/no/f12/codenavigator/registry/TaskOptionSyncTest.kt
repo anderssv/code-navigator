@@ -77,7 +77,11 @@ class TaskOptionSyncTest {
         val failures = mutableListOf<String>()
 
         for (taskDef in TaskRegistry.ALL_TASKS) {
-            val mojoFile = goalToMojoFile[taskDef.goal] ?: continue
+            val mojoFile = goalToMojoFile[taskDef.goal]
+            if (mojoFile == null) {
+                failures.add("No Maven mojo for '${taskDef.goal}': the task exists only in Gradle")
+                continue
+            }
             val declaredProperties = extractMavenParameterProperties(mojoFile)
 
             val expectedParams = taskDef.params

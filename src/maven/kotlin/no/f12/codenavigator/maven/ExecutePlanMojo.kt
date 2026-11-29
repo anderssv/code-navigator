@@ -49,7 +49,7 @@ open class ExecutePlanMojo : AbstractMojo() {
             throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
 
-        val planPath = File(config.planFile)
+        val planPath = no.f12.codenavigator.config.ProjectPaths.resolve(project.basedir, config.planFile)
         val steps = PlanMutator.parseFile(planPath)
 
         if (steps.isEmpty()) {

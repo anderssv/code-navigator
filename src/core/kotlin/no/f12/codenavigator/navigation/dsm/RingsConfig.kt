@@ -59,8 +59,8 @@ data class RingsConfig(
         }
 
         fun loadFromDirectory(directory: File): RingsConfig {
-            val file = File(directory, CONFIG_FILE_NAME)
-            return if (file.isFile) fromJson(file.readText()) else RingsConfig()
+            val file = no.f12.codenavigator.config.CnavConfig.locate(directory)
+            return if (file != null) fromJson(file.readText()) else RingsConfig()
         }
     }
 }

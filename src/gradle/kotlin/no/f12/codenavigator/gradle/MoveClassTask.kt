@@ -59,8 +59,8 @@ abstract class MoveClassTask @Inject constructor(
 
     @TaskAction
     fun moveClass() {
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
-        val classpathDirs = project.taggedClassDirectories().map { (dir, _) -> dir.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
+        val classpathDirs = project.compiledClassDirs().map { it.absolutePath }
 
         if (fromFile != null) {
             handleFileMove(sourceRootPaths, classpathDirs)

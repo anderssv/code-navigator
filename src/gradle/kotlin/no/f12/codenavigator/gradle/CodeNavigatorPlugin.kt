@@ -18,10 +18,15 @@ class CodeNavigatorPlugin : Plugin<Project> {
 
         // The PSI-based refactor rewriters (move, rename, safe-delete, change-signature) run in an
         // isolated worker classloader that needs the Kotlin compiler frontend on its classpath.
-        val psiDeps = listOf(
-            project.dependencies.create("org.jetbrains.kotlin:kotlin-compiler-embeddable:$KOTLIN_COMPILER_VERSION"),
-        )
-        val psiConfig = project.configurations.detachedConfiguration(*psiDeps.toTypedArray())
+        // Resolved when a task runs, through a project that has repositories: an aggregator root usually has none,
+        // and subprojects declare theirs after this plugin is applied to the root.
+        val compiler by lazy {
+            val withRepositories = (listOf(project) + project.rootProject.allprojects).firstOrNull { it.repositories.isNotEmpty() } ?: project
+            withRepositories.configurations.detachedConfiguration(
+                withRepositories.dependencies.create("org.jetbrains.kotlin:kotlin-compiler-embeddable:$KOTLIN_COMPILER_VERSION"),
+            )
+        }
+        val psiConfig = project.files(java.util.concurrent.Callable { compiler })
 
         for (taskDef in TaskRegistry.ALL_TASKS) {
             val taskClass = TASK_CLASSES[taskDef.goal]
@@ -55,18 +60,26 @@ class CodeNavigatorPlugin : Plugin<Project> {
     }
 
     companion object {
-        private const val KOTLIN_COMPILER_VERSION = "2.0.21"
+        private const val KOTLIN_COMPILER_VERSION = "2.2.0"
 
         private fun registerTask(
             project: Project,
             taskName: String,
             taskClass: Class<out DefaultTask>,
             taskDef: TaskDef,
-            psiConfig: Configuration,
+            psiConfig: org.gradle.api.file.FileCollection,
         ) {
             project.tasks.register(taskName, taskClass) {
                 description = taskDef.description
                 group = "code-navigator"
+                if (taskDef.kind == no.f12.codenavigator.registry.TaskKind.MUTATION) {
+                    // `gradle cnavRenameMethod` at a root runs the task in every project, but a refactoring already
+                    // edits the whole build: only the topmost one requested runs.
+                    onlyIf("not also requested for a parent project") { task ->
+                        val ancestors = generateSequence(task.project.parent) { it.parent }.toSet()
+                        task.project.gradle.taskGraph.allTasks.none { it.name == task.name && it.project in ancestors }
+                    }
+                }
                 // The tasks read the project while they run (source sets, git root, other modules). With the
                 // configuration cache on, Gradle then runs them without it instead of failing the build.
                 notCompatibleWithConfigurationCache("code-navigator reads the project at execution time")
@@ -75,11 +88,12 @@ class CodeNavigatorPlugin : Plugin<Project> {
                     val allowStale = project.findProperty("cnav.allowStale")?.toString() == "true"
                     if (compileFirst) {
                         // Test classes too: most bytecode tasks read them when present (scope=all), and
-                        // compiling only main left test callers silently missing from the answer.
+                        // compiling only main left test callers silently missing from the answer. Refactorings
+                        // read and edit the whole build, so every module is compiled for them.
                         dependsOn(project.provider {
-                            MultiModuleResolver.classify(project)
-                                .filterValues { it != ModuleRelationship.HIERARCHY }
-                                .keys.mapNotNull { it.tasks.findByName("testClasses") ?: it.tasks.findByName("classes") }
+                            val modules = if (taskDef.kind == no.f12.codenavigator.registry.TaskKind.MUTATION) project.buildProjects()
+                            else MultiModuleResolver.classify(project).filterValues { it != ModuleRelationship.HIERARCHY }.keys
+                            modules.mapNotNull { it.tasks.findByName("testClasses") ?: it.tasks.findByName("classes") }
                         })
                     }
                     doFirst {

@@ -54,7 +54,7 @@ abstract class ExecutePlanTask @Inject constructor(
             )
         }
 
-        val planPath = java.io.File(config.planFile)
+        val planPath = project.file(config.planFile)
         val steps = PlanMutator.parseFile(planPath)
 
         if (steps.isEmpty()) {
@@ -62,10 +62,10 @@ abstract class ExecutePlanTask @Inject constructor(
             return
         }
 
-        val classesRoots = project.taggedClassDirectories().map { (dir, _) -> dir }
+        val classesRoots = project.compiledClassDirs()
         val resolvedSteps = resolveClassNames(steps, classesRoots)
 
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
         val classpathDirs = classesRoots.map { it.absolutePath }
 
         // One batch, computed in memory and written only if every step succeeds: preview and apply are the same run.

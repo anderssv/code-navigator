@@ -1,5 +1,33 @@
 # Plan — Completed
 
+### ~~Gradle and Maven drift: shared orchestrators for every task~~ — DONE (unreleased after 0.3.0)
+**Value: high** · **Complexity: high** · DONE · Source: review 2026-11 (adapters, cross-cutting) + internal
+
+`parityTest` (`BuildToolParityTest`) now runs every query task through both tools and compares the JSON; it found
+and fixed annotations' empty result, Gradle-spelled hints in Maven output, changed-since build output. It passes. Still
+known, not covered by it (options outside the examples, multi-module, mutations):
+
+About 35 tasks have no orchestrator, so each adapter carries its own copy of the pipeline, and the copies have
+drifted: Maven `report` ignores `-Dno-follow` (stores null, checks "true"); `plan-file`, `baseline`, `html` and
+execute-plan paths resolve against the project in one adapter and the working directory in the other (Maven DSM
+`html` turns an absolute path into a relative one); dead code scans different directories; complexity and
+simulate-move have no orchestrator; changed-since checks a missing classes dir in Maven only.
+Also: change-signature has no Maven mojo and `TaskOptionSyncTest.kt:80` skips goals without one (`?: continue`);
+about 10 Gradle refactoring tasks use only the invoked project's sources (crash at an aggregator, edit one module
+while reading all); the Gradle worker uses Kotlin compiler 2.0.21 while core builds against 2.2.0; Maven find-callers/
+find-callees skip the misplaced-option warning; `cnav-config.json` at a multi-module root is ignored in subprojects
+(needs investigation). Merges old "Reduce Gradle/Maven duplication via orchestrator extraction" and "`cnavConverge`
+(Gradle) reads only the current module's classes".
+
+**Done**: `parityTest` (every query task, both tools, JSON compared; fixed annotations' empty result, Gradle-spelled
+hints in Maven output via `toolText` + `ToolNeutralOutputTest`, changed-since build output); report's `no-follow`
+(fixed by flag parsing); `ProjectPaths` for path options; change-signature mojo and `TaskOptionSyncTest` no longer
+skips missing mojos; Gradle refactorings build-wide (`buildSourceDirectories`, `compiledClassDirs`), run once from a
+root, compiler from a project with repositories; worker compiler 2.2.0 (`CompilerVersionSyncTest`); Maven
+misplaced-option warnings everywhere; `CnavConfig.locate` for multi-module roots. Left in "Gradle and Maven:
+orchestrators for the rest".
+
+
 ### ~~Edit refactorings choose by name, not by type~~ — DONE (unreleased after 0.3.0)
 **Value: high** · **Complexity: high** · DONE · Source: review 2026-11 (renames, rewriter core, both rounds)
 

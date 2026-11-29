@@ -64,7 +64,7 @@ abstract class RenamePropertyTask @Inject constructor(
             )
         }
 
-        val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
+        val sourceRootPaths = project.buildSourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("rename-result.json")
         // Bytecode here (ASM isn't in the worker): the files that call the property's accessors.
         val classDirs = project.compiledClassDirs()

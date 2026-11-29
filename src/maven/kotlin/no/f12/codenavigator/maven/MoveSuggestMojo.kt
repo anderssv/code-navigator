@@ -57,7 +57,7 @@ class MoveSuggestMojo : AbstractMojo() {
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
         val extraction = PackageHealthExtractor.extract(classDirectories, config.packageFilter, reportFile)
-        val plan = loadPlanSteps(planFile)
+        val plan = project.loadPlanSteps(planFile)
         if (plan.isNotEmpty()) {
             log.info("Applying plan: ${plan.size} step(s) from $planFile")
         }

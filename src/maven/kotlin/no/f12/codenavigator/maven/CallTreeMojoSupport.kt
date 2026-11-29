@@ -27,7 +27,7 @@ object CallTreeMojoSupport {
     ) {
         taskDef.deprecations(properties).forEach { log.warn(it) }
         val config = try {
-            CallGraphConfig.parse(taskDef.enhanceProperties(project.applyConfigDefaults(properties)))
+            CallGraphConfig.parse(taskDef.enhanceProperties(project.applyConfigDefaults(taskDef, properties)))
         } catch (e: IllegalArgumentException) {
             throw MojoFailureException(usageHint)
         }
