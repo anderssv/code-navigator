@@ -297,8 +297,8 @@ class ConvergeOrchestratorTest {
         val advisory = ConvergeOrchestrator.advisoryFor(40, config(exclude = null).copy(scope = Scope.ALL))
 
         assertTrue(advisory != null)
-        assertTrue(advisory!!.contains("--scope=prod"))
-        assertTrue(advisory.contains("--exclude="))
+        assertTrue(advisory!!.contains(no.f12.codenavigator.registry.toolText("{p:scope=prod}")))
+        assertTrue(advisory.contains(no.f12.codenavigator.registry.toolText("{p:exclude=}")))
         assertTrue(advisory.contains("cnav-config.json"))
     }
 
@@ -307,8 +307,8 @@ class ConvergeOrchestratorTest {
         val advisory = ConvergeOrchestrator.advisoryFor(40, config().copy(scope = Scope.PROD, exclude = null))
 
         assertTrue(advisory != null)
-        assertTrue(!advisory!!.contains("--scope=prod"))
-        assertTrue(advisory.contains("--exclude="))
+        assertTrue(!advisory!!.contains(no.f12.codenavigator.registry.toolText("{p:scope=prod}")))
+        assertTrue(advisory.contains(no.f12.codenavigator.registry.toolText("{p:exclude=}")))
     }
 
     @Test

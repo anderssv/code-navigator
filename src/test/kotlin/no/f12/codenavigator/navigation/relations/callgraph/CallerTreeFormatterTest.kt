@@ -749,7 +749,7 @@ class CallerTreeFormatterTest {
 
         assertEquals(
             "Hint: Pattern 'Parser' matched all methods in com.example.Parser. " +
-                "If you want type-level references instead, use: cnavFindUsages --type=Parser",
+                no.f12.codenavigator.registry.toolText("If you want type-level references instead, use: {t:find-usages} {p:type=Parser}"),
             hint,
         )
     }

@@ -197,7 +197,7 @@ class AnnotationQueryFormatterTest {
     fun `noResultsHints includes target hint when targets is narrowed`() {
         val hints = AnnotationQueryFormatter.noResultsHints("Test", targets = setOf(AnnotationTarget.CLASS))
 
-        assertTrue(hints.any { it.contains("--target=class,method,field") })
+        assertTrue(hints.any { it.contains(no.f12.codenavigator.registry.toolText("{p:target=class,method,field}")) })
         assertTrue(hints.any { it.contains("SOURCE retention") })
     }
 

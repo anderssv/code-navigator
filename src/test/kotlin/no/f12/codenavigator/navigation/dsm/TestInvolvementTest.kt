@@ -45,7 +45,7 @@ class TestInvolvementTest {
         val notice = TestInvolvement.notice(TestInvolvement.Counts(testInvolved = 23, total = 41), "violations")
 
         assertEquals(
-            "test-involvement: 23 of 41 violations involve test sources. Re-run with --scope=prod for production-only architecture signal.",
+            "test-involvement: 23 of 41 violations involve test sources. Re-run with " + no.f12.codenavigator.registry.toolText("{p:scope=prod}") + " for production-only architecture signal.",
             notice,
         )
     }
@@ -60,7 +60,7 @@ class TestInvolvementTest {
         val notice = TestInvolvement.notice(TestInvolvement.Counts(testInvolved = 0, total = 12), "cycle edges")
 
         assertEquals(
-            "test-involvement: 0 of 12 cycle edges involve test sources. Re-run with --scope=prod for production-only architecture signal.",
+            "test-involvement: 0 of 12 cycle edges involve test sources. Re-run with " + no.f12.codenavigator.registry.toolText("{p:scope=prod}") + " for production-only architecture signal.",
             notice,
         )
     }

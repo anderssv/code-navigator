@@ -255,7 +255,7 @@ class UsageFormatterTest {
     fun `noResultsHints with method suggests trying field`() {
         val hints = UsageFormatter.noResultsHints(ownerClass = "com.example.Target", method = "accountNumber", field = null, type = null)
 
-        assertTrue(hints.any { it.contains("--field=accountNumber") }, "Should suggest trying --field")
+        assertTrue(hints.any { it.contains(no.f12.codenavigator.registry.toolText("{p:field=accountNumber}")) }, "Should suggest trying --field")
     }
 
     @Test
@@ -477,7 +477,7 @@ class UsageFormatterTest {
         assertTrue(result.contains("com.example.Target (interface)"), "Should label interface")
         assertTrue(result.contains("com.example.TargetImpl"), "Should list non-interface type")
         assertTrue(result.contains("[hint]"), "Should contain hint")
-        assertTrue(result.contains("--type=com.example.Target"), "Hint should suggest FQN")
+        assertTrue(result.contains(no.f12.codenavigator.registry.toolText("{p:type=com.example.Target}")), "Hint should suggest FQN")
     }
 
     @Test

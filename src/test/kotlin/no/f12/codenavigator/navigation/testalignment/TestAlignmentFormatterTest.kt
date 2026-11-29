@@ -45,9 +45,9 @@ class TestAlignmentFormatterTest {
 
         assertContains(text, "test-alignment: 3 violation(s) + 1 advisory in 107 test class(es), 2 excluded")
         assertContains(text, "Wrong package (1)")
-        assertContains(text, "cnavMoveClass")
+        assertContains(text, no.f12.codenavigator.registry.toolText("{t:move-class}"))
         assertContains(text, "Wrong name (1)")
-        assertContains(text, "cnavRenameClass")
+        assertContains(text, no.f12.codenavigator.registry.toolText("{t:rename-class}"))
         assertContains(text, "Duplicate test class names (1)")
         assertContains(text, "Named after nothing that exists (1) — advisory, not counted as violations:")
     }

@@ -226,6 +226,7 @@ Gradle gets this for every task from one central hook (`CodeNavigatorTask.buildO
 ## Release Process
 
 1. Run `mise exec -- ./gradlew test mavenTest gradleTest parityTest` — all must pass (none of the last three are part of `test`)
+   and `mise exec -- ./mvnw -q test` — the Maven build runs the unit tests itself, under Maven's classpath (`BuildTool.current` is MAVEN there), and `deploy` stops on any failure
 2. Update `CHANGELOG.md` with changes since last tag (`git log` / `git diff`)
 3. Remove `-SNAPSHOT` from `build.gradle.kts` and `pom.xml`
 4. Update version in `README.md` installation examples
