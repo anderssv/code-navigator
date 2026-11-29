@@ -10,12 +10,16 @@ import no.f12.codenavigator.navigation.refactor.RenamePropertyRewriter
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
+import org.apache.maven.plugins.annotations.Execute
+import org.apache.maven.plugins.annotations.LifecyclePhase
 import org.apache.maven.plugins.annotations.Mojo
+import org.apache.maven.plugins.annotations.ResolutionScope
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.project.MavenProject
 import java.io.File
 
-@Mojo(name = "rename-property")
+@Mojo(name = "rename-property", requiresDependencyResolution = ResolutionScope.TEST)
+@Execute(phase = LifecyclePhase.TEST_COMPILE)
 class RenamePropertyMojo : AbstractMojo() {
 
     @Parameter(defaultValue = "\${project}", readonly = true, required = true)
@@ -38,6 +42,7 @@ class RenamePropertyMojo : AbstractMojo() {
     private var preview: String? = null
 
     override fun execute() {
+        project.checkStaleness(log)
         val config = try {
             RenamePropertyConfig.parse(TaskRegistry.RENAME_PROPERTY_TASK.enhanceProperties(project.applyConfigDefaults(TaskRegistry.RENAME_PROPERTY_TASK, buildPropertyMap())))
         } catch (e: IllegalArgumentException) {
@@ -54,6 +59,8 @@ class RenamePropertyMojo : AbstractMojo() {
             propertyName = config.propertyName,
             newName = config.newName,
             preview = config.preview,
+            classesRoots = listOf(File(project.build.outputDirectory), File(project.build.testOutputDirectory)).filter { it.exists() },
+            dependencyClasspath = project.testClasspathElements.map { File(it.toString()).toPath() },
         )
 
         if (result.changes.isEmpty()) {

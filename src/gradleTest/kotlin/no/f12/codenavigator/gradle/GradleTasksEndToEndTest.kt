@@ -94,4 +94,15 @@ class GradleTasksEndToEndTest {
         assertTrue("fun recordUser" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.text())
         gradle("compileKotlin", "compileTestKotlin").build()
     }
+
+    @Test
+    fun `rename-property renames the property everywhere and the project still compiles`() {
+        setUp()
+
+        val run = gradle("cnavRenameProperty", "--target-class=com.example.domain.User", "--property=email", "--new-name=emailAddress").build()
+
+        assertTrue("WARNING" !in run.text(), run.text())
+        assertTrue("emailAddress" in File(project, "src/main/kotlin/com/example/domain/Domain.kt").readText(), run.text())
+        gradle("compileKotlin", "compileTestKotlin").build()
+    }
 }

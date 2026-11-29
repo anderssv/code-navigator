@@ -5,6 +5,7 @@ import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.navigation.refactor.RenamePropertyConfig
 import no.f12.codenavigator.navigation.refactor.RenamePropertyFormatter
 import no.f12.codenavigator.navigation.refactor.RenamePropertyResult
+import no.f12.codenavigator.navigation.refactor.RenamePropertyRewriter
 import no.f12.codenavigator.formatting.OutputWrapper
 import no.f12.codenavigator.registry.BuildTool
 import no.f12.codenavigator.registry.TaskRegistry
@@ -65,6 +66,10 @@ abstract class RenamePropertyTask @Inject constructor(
 
         val sourceRootPaths = project.sourceDirectories().map { it.absolutePath }
         val resultFileLocation = temporaryDir.resolve("rename-result.json")
+        // Bytecode here (ASM isn't in the worker): the files that call the property's accessors.
+        val classDirs = project.compiledClassDirs()
+        val callSiteFiles = RenamePropertyRewriter.accessorNames(config.propertyName)
+            .flatMap { no.f12.codenavigator.navigation.refactor.RenameLocationFinder.findCallSiteFiles(classDirs, config.className, it) }
 
         val workQueue = workerExecutor.classLoaderIsolation {
             classpath.from(psiClasspath)
@@ -76,6 +81,8 @@ abstract class RenamePropertyTask @Inject constructor(
             this.newName.set(config.newName)
             this.preview.set(config.preview)
             sourceRoots.set(sourceRootPaths)
+            this.callSiteFiles.set(callSiteFiles)
+            this.classpath.set(project.resolverClasspath(classDirs))
             resultFile.set(resultFileLocation)
         }
 

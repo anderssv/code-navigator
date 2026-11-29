@@ -94,3 +94,17 @@ private fun Project.resolveArtifactFromClasspath(coordinate: String): File {
     }
     return resolvedFiles.first()
 }
+
+/** Every source set's compiled class dirs that exist. */
+fun Project.compiledClassDirs(): List<File> =
+    extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java).flatMap { it.output.classesDirs.files }.filter { it.exists() }
+
+/**
+ * What the resolver behind the edit refactorings needs: [classDirs] and the libraries every source set compiles
+ * against (calls through library types only resolve with them). Empty without compiled classes.
+ */
+fun Project.resolverClasspath(classDirs: List<File>): List<String> {
+    if (classDirs.isEmpty()) return emptyList()
+    val libraries = extensions.getByType(org.gradle.api.tasks.SourceSetContainer::class.java).flatMap { it.compileClasspath.files }
+    return (classDirs + libraries).filter { it.exists() }.map { it.absolutePath }.distinct()
+}

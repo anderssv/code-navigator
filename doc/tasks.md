@@ -1731,7 +1731,7 @@ Related: cnavChangeSignature, cnavRenameMethod
 ```
 ## cnavRenameProperty
 
-Rename a property (val/var) and update all access sites, constructor call sites, and copy() calls.
+Rename a property (val/var) and update all access sites, constructor call sites, and copy() calls. Needs compiled classes.
 Renames a val/var property and updates all access sites, constructor named arguments and copy() calls. Applies by default; --preview shows the plan without writing.
 
 Use it when asking:

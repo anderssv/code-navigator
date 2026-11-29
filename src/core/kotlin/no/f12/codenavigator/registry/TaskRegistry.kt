@@ -1085,7 +1085,7 @@ object TaskRegistry {
         goal = "rename-property",
         description = "Rename a property (val/var) and update all access sites, constructor call sites, and copy() calls",
         params = FORMAT_PARAMS + listOf(RENAME_CLASS, RENAME_PROPERTY, RENAME_NEW_NAME, PREVIEW),
-        requiresCompilation = false,
+        requiresCompilation = true,
         category = TaskCategory.SOURCE,
         kind = TaskKind.MUTATION,
         intent = "Rename a property",

@@ -25,7 +25,7 @@ same-named members on other receivers and miss real uses, then report success:
   call sites are still matched by name in bytecode call-site files.
 - rename-param: renames `other.name`, shadowing locals, named arguments on any receiver; on constructors only the
   declaration (init blocks, initializers, `super(...)` break; `val`/`var` params only warn); misses overrides.
-- rename-property: renames `x.prop` on any receiver and every `.copy(prop=)`, but not unqualified uses in the class.
+- rename-property: DONE (resolved edits; `RenamePropertyResolvedTest`, gradleTest).
 - change-signature: rewrites every call with the name (other functions, other overloads) but only the first
   overload's declaration; no overrides or body; `TODO()` for defaulted params; trailing lambdas moved into the
   brackets; positional arguments dropped in mixed calls; `Map<String, Int>` split on the comma; no Maven mojo.

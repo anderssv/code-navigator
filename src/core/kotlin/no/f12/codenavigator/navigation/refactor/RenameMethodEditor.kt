@@ -82,11 +82,7 @@ object RenameMethodEditor {
                 }
             }
 
-            val warnings = if (byNameOnly.isEmpty()) emptyList() else listOf(
-                "Renamed by name only, the type couldn't be resolved: ${byNameOnly.joinToString(", ")}. The compiled code " +
-                    "calls the method there; check those lines.",
-            )
-            return RenameMethodResult(changes, warnings)
+            return RenameMethodResult(changes, ResolvedRename.byNameOnlyWarning(byNameOnly))
         } finally {
             rewriters.forEach { rewriter ->
                 when (rewriter) {

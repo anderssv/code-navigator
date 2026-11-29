@@ -13,6 +13,9 @@ interface RenamePropertyWorkParameters : WorkParameters {
     val newName: Property<String>
     val preview: Property<Boolean>
     val sourceRoots: ListProperty<String>
+    val callSiteFiles: ListProperty<String>
+    /** Class dirs and library jars the sources compile against; empty means no compiled classes (name matching). */
+    val classpath: ListProperty<String>
     val resultFile: RegularFileProperty
 }
 
@@ -22,12 +25,14 @@ abstract class RenamePropertyWorkAction : WorkAction<RenamePropertyWorkParameter
         val params = parameters
         val sourceRootFiles = params.sourceRoots.get().map { java.io.File(it) }
 
-        val result = RenamePropertyRewriter.rename(
+        val result = RenamePropertyRewriter.edit(
             sourceRoots = sourceRootFiles,
             className = params.className.get(),
             propertyName = params.propertyName.get(),
             newName = params.newName.get(),
             preview = params.preview.get(),
+            callSiteFiles = params.callSiteFiles.get().toSet(),
+            classpath = params.classpath.get().map { java.nio.file.Path.of(it) }.ifEmpty { null },
         )
 
         params.resultFile.get().asFile.writeText(result.toJson())

@@ -36,6 +36,7 @@ object RenamePropertyFormatter {
                 }
                 appendLine()
             }
+            result.warnings.forEach { appendLine("WARNING: $it") }
             if (!config.preview) {
                 appendLine(COMPILE_RECOMMENDATION)
             }
@@ -54,7 +55,7 @@ object RenamePropertyFormatter {
             }
         }
         val recommendationJson = if (!config.preview) ""","recommendation":"${escapeJson(COMPILE_RECOMMENDATION)}"""" else ""
-        return """{"preview":${config.preview},"property":"${escapeJson(config.propertyName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson$recommendationJson}"""
+        return """{"preview":${config.preview},"property":"${escapeJson(config.propertyName)}","newName":"${escapeJson(config.newName)}","changes":$changesJson,"warnings":${result.warnings.joinToString(",", "[", "]") { "\"${escapeJson(it)}\"" }}$recommendationJson}"""
     }
 
     private fun formatLlm(result: RenamePropertyResult, config: RenamePropertyConfig): String {
@@ -72,6 +73,7 @@ object RenamePropertyFormatter {
                     appendLine(diff)
                 }
             }
+            result.warnings.forEach { appendLine("WARNING: $it") }
             if (!config.preview) {
                 appendLine(COMPILE_RECOMMENDATION)
                 append(RefactoringHints.renamePropertyFollowUp(config.propertyName))
