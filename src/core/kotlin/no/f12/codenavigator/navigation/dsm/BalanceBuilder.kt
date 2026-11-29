@@ -6,7 +6,6 @@ import no.f12.codenavigator.navigation.types.PackageName
 enum class BalanceVerdict(val severity: Int) {
     BALANCED(0),
     TOLERABLE(1),
-    OVER_ENGINEERED(2),
     DANGER(3),
 }
 
@@ -127,9 +126,6 @@ object BalanceBuilder {
     private fun suggest(verdict: BalanceVerdict): String = when (verdict) {
         BalanceVerdict.DANGER ->
             "Tightly coupled across distant packages in volatile code. Consider co-locating packages or introducing a contract/interface."
-
-        BalanceVerdict.OVER_ENGINEERED ->
-            "Loosely coupled nearby packages — consider simplifying or merging."
 
         BalanceVerdict.TOLERABLE ->
             "Poor modularity but low volatility — monitor for changes."

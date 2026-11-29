@@ -19,7 +19,7 @@ data class StrengthConfig(
             return StrengthConfig(
                 packageFilter = TaskRegistry.PACKAGE_FILTER.parseFrom(properties),
                 includeExternal = TaskRegistry.INCLUDE_EXTERNAL.parseFrom(properties),
-                depth = TaskRegistry.DSM_DEPTH.parseFrom(properties),
+                depth = TaskRegistry.STRENGTH.parse(TaskRegistry.DSM_DEPTH, properties),
                 top = top,
                 scope = Scope.parse(TaskRegistry.SCOPE.parseFrom(properties)),
                 format = ParamDef.parseFormat(properties),

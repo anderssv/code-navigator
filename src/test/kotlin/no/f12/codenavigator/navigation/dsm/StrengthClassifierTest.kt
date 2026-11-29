@@ -137,7 +137,7 @@ class StrengthClassifierTest {
     }
 
     @Test
-    fun `all-unknown pair has aggregate strength CONTRACT`() {
+    fun `all-unknown pair has aggregate strength UNKNOWN`() {
         val deps = listOf(
             PackageDependency(
                 PackageName("com.app.api"), PackageName("com.app.external"),
@@ -153,7 +153,7 @@ class StrengthClassifierTest {
         val result = StrengthClassifier.classify(deps, registry)
 
         val entry = result.entries[0]
-        assertEquals(IntegrationStrength.CONTRACT, entry.strength)
+        assertEquals(IntegrationStrength.UNKNOWN, entry.strength)
         assertEquals(0, entry.contractCount)
         assertEquals(0, entry.modelCount)
         assertEquals(0, entry.functionalCount)

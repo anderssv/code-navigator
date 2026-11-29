@@ -44,7 +44,9 @@ object StrengthOrchestrator {
             }
         }
 
-        val result = StrengthClassifier.classify(extractResult.data, classTypeRegistry, config.top, packageFilter)
+        val root = no.f12.codenavigator.navigation.bytecode.RootPackageDetector.detectFromClassNames(projectClasses.toList())
+        val grouped = PackageGrouping.atDepth(extractResult.data, root, config.depth)
+        val result = StrengthClassifier.classify(grouped, classTypeRegistry, config.top, packageFilter)
 
         if (result.entries.isEmpty()) {
             val packageCount = projectClasses.map { it.packageName() }.distinct().size

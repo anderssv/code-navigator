@@ -23,7 +23,7 @@ data class BalanceConfig(
             return BalanceConfig(
                 packageFilter = TaskRegistry.PACKAGE_FILTER.parseFrom(properties),
                 includeExternal = TaskRegistry.INCLUDE_EXTERNAL.parseFrom(properties),
-                depth = TaskRegistry.DSM_DEPTH.parseFrom(properties),
+                depth = TaskRegistry.BALANCE.parse(TaskRegistry.DSM_DEPTH, properties),
                 top = top,
                 scope = Scope.parse(TaskRegistry.SCOPE.parseFrom(properties)),
                 after = TaskRegistry.AFTER.parseFrom(properties),

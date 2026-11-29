@@ -62,3 +62,24 @@ class FileToPackageMapperTest {
         assertNull(result)
     }
 }
+
+class FileToPackageMapperLayoutTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var dir: java.io.File
+
+    private fun write(path: String, text: String) = java.io.File(dir, path).apply { parentFile.mkdirs(); writeText(text) }
+
+    @kotlin.test.Test
+    fun `a file's own package line decides, whatever the source layout`() {
+        write("src/core/kotlin/a/b/X.kt", "// header\npackage a.b\n\nclass X\n")
+        write("src/main/kotlin/Flat.kt", "package com.flat;\n")
+
+        kotlin.test.assertEquals("a.b", FileToPackageMapper.map("src/core/kotlin/a/b/X.kt", dir))
+        kotlin.test.assertEquals("com.flat", FileToPackageMapper.map("src/main/kotlin/Flat.kt", dir))
+    }
+
+    @kotlin.test.Test
+    fun `a file that no longer exists is mapped from its path, in any module and source set`() {
+        kotlin.test.assertEquals("a.b", FileToPackageMapper.map("app/src/integrationTest/kotlin/a/b/Gone.kt", dir))
+        kotlin.test.assertEquals(null, FileToPackageMapper.map("docs/readme.md", dir))
+    }
+}

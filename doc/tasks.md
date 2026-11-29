@@ -282,7 +282,7 @@ Use it when asking:
 Parameters:
   --package-filter=<pkg>  (optional) Only include packages under this prefix
   --include-external=true  (optional, default: false) Include dependencies on classes outside the project
-  --dsm-depth=<N>  (optional, default: 2) Package grouping depth
+  --dsm-depth=<N>  (optional, default: 0) Package grouping depth
   --top=<N>  (optional, default: all) Max results
   --after=YYYY-MM-DD  (optional, default: 1 year ago) Only consider commits after this date
   --min-revs=<N>  (optional, default: 1) Min revisions to include
@@ -1938,7 +1938,7 @@ Use it when asking:
 Parameters:
   --package-filter=<pkg>  (optional) Only include packages under this prefix
   --include-external=true  (optional, default: false) Include dependencies on classes outside the project
-  --dsm-depth=<N>  (optional, default: 2) Package grouping depth
+  --dsm-depth=<N>  (optional, default: 0) Package grouping depth
   --top=<N>  (optional, default: all) Max results
   --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)

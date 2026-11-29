@@ -18,7 +18,8 @@ object HotspotBuilder {
     fun build(
         commits: List<GitCommit>,
         minRevs: Int = 1,
-        top: Int = 50,
+        /** How many files to keep. No default: per-package numbers need them all, a hotspot list only the top. */
+        top: Int,
         projectDir: File? = null,
     ): List<Hotspot> {
         val canonicalPathOf = buildCanonicalPathMap(commits)

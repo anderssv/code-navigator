@@ -17,11 +17,13 @@ object PackageVolatilityBuilder {
     fun build(
         hotspots: List<Hotspot>,
         top: Int = Int.MAX_VALUE,
+        /** Where the hotspots' paths are relative to, so each file's package is read from the file itself. */
+        projectDir: java.io.File? = null,
     ): PackageVolatilityResult {
         val byPackage = mutableMapOf<String, MutableStats>()
 
         for (hotspot in hotspots) {
-            val pkg = FileToPackageMapper.map(hotspot.file) ?: continue
+            val pkg = FileToPackageMapper.map(hotspot.file, projectDir) ?: continue
             val stats = byPackage.getOrPut(pkg) { MutableStats() }
             stats.revisions += hotspot.revisions
             stats.totalChurn += hotspot.totalChurn

@@ -62,7 +62,7 @@ object RunMetrics {
             counts(
                 "pairs" to entries.size,
                 "danger" to entries.count { it.verdict == BalanceVerdict.DANGER },
-                "overEngineered" to entries.count { it.verdict == BalanceVerdict.OVER_ENGINEERED },
+                "tolerable" to entries.count { it.verdict == BalanceVerdict.TOLERABLE },
             ),
             "imbalance" to entries.filter { it.verdict != BalanceVerdict.BALANCED }.map { "${it.source} -> ${it.target} [${it.verdict}]" },
         )

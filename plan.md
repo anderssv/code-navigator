@@ -50,11 +50,10 @@ reproduced; watch for it.
 **Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (architecture, dsm, both rounds) + field tests
 
 - DONE: `metrics`/`report` packages and fan-in/fan-out (`MetricsNumbersTest`).
-- `balance`: its own `RingDetector` instead of `cnavRings`' inversion rings, ignores the rings config and
-  `dsm-depth` (every edge distance=0 on cnav); `OVER_ENGINEERED` can never happen. `FileToPackageMapper` only maps
-  `src/main|test` at the git root, so submodules get 0 volatility and balance never says DANGER.
-- `strength`: no UNKNOWN category despite CHANGELOG (all-unknown edges become CONTRACT, then BALANCED); ignores
-  `dsm-depth`; with `include-external` it and `balance` disagree.
+- DONE: balance/strength volatility (all files, package from the file), UNKNOWN strength, `dsm-depth`, configured
+  composition roots, unreachable OVER_ENGINEERED removed. Kept on purpose: balance's distance is dependency depth
+  (RingDetector), not the rings task's inversion rings (one ring, distance 0, on projects without ports).
+  `include-external` disagreement between strength and balance not checked.
 - simulate-move: drops intra-package edges (misses cycles a move creates), lists surviving cycles as removed and
   added, ignores `--dsm-depth`/root package; its move logic is a copy of `PlanMutator.applyMove`.
 - type-affinity ring impact only removes edges.

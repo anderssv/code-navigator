@@ -17,6 +17,14 @@ data class BalanceOutput(
 
 object BalanceOrchestrator {
 
+    /** Packages holding a class the `rings` config names as a composition root (and doesn't exclude). */
+    fun configuredCompositionRoots(projectClasses: Collection<no.f12.codenavigator.navigation.types.ClassName>, projectDir: File): Set<PackageName> {
+        val config = RingsConfig.loadFromDirectory(projectDir)
+        return projectClasses.filter { cls ->
+            config.compositionRoots.any { RingsConfig.matchesGlob(cls.value, it) } && config.notCompositionRoots.none { RingsConfig.matchesGlob(cls.value, it) }
+        }.mapTo(mutableSetOf()) { it.packageName() }
+    }
+
     fun run(config: BalanceConfig, classDirectories: List<File>, reportFile: File, projectDir: File): BalanceOutput {
         val projectClasses = scanProjectClasses(classDirectories)
 
@@ -32,23 +40,36 @@ object BalanceOrchestrator {
         )
         val skippedWarning = SkippedFileReporter.report(extractResult.skippedFiles, reportFile)
 
-        // Strength
-        val strengthResult = StrengthClassifier.classify(extractResult.data, classTypeRegistry, Int.MAX_VALUE, packageFilter)
+        val root = no.f12.codenavigator.navigation.bytecode.RootPackageDetector.detectFromClassNames(projectClasses.toList())
+        val grouped = PackageGrouping.atDepth(extractResult.data, root, config.depth)
 
-        // Ring separation (dependency-structure distance, not package-name nesting)
-        val dependencies = extractResult.data.filterByPackage(packageFilter)
+        // Strength
+        val strengthResult = StrengthClassifier.classify(grouped, classTypeRegistry, Int.MAX_VALUE, packageFilter)
+
+        // Distance: how many dependency levels apart two packages are (RingDetector's topological rings). Not the
+        // inversion rings of the rings task, which finds a single ring in projects without ports, so every edge
+        // would be distance 0 there.
+        val dependencies = grouped.filterByPackage(packageFilter)
         val ringAssignment = RingDetector.detect(dependencies)
 
         // Volatility (git history)
         val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames)
-        val hotspots = HotspotBuilder.build(commits, config.minRevs)
-        val volatilityResult = PackageVolatilityBuilder.build(hotspots, Int.MAX_VALUE)
+        val hotspots = HotspotBuilder.build(commits, config.minRevs, top = Int.MAX_VALUE)
+        val volatilityResult = PackageVolatilityBuilder.build(hotspots, Int.MAX_VALUE, projectDir).let { v ->
+            if (config.depth <= 0) v else no.f12.codenavigator.analysis.PackageVolatilityResult(
+                v.entries.groupBy { PackageGrouping.group(PackageName(it.packageName), root, config.depth).value }.map { (pkg, group) ->
+                    no.f12.codenavigator.analysis.PackageVolatility(pkg, group.sumOf { it.revisions }, group.sumOf { it.totalChurn }, group.sumOf { it.fileCount },
+                        group.sumOf { it.revisions }.toDouble() / group.sumOf { it.fileCount })
+                },
+            )
+        }
 
         // Combine
         val result = BalanceBuilder.build(
             strengthResult,
             ringAssignment.rings,
-            ringAssignment.compositionRoots,
+            ringAssignment.compositionRoots + configuredCompositionRoots(projectClasses, projectDir)
+                .map { PackageGrouping.group(it, root, config.depth) },
             volatilityResult,
             config.top,
         )

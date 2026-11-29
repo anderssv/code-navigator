@@ -7,7 +7,7 @@ object VolatilityOrchestrator {
 
     fun run(config: VolatilityConfig, projectDir: File): PackageVolatilityResult {
         val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames)
-        val hotspots = HotspotBuilder.build(commits, config.minRevs)
-        return PackageVolatilityBuilder.build(hotspots, config.top)
+        val hotspots = HotspotBuilder.build(commits, config.minRevs, top = Int.MAX_VALUE)
+        return PackageVolatilityBuilder.build(hotspots, config.top, projectDir)
     }
 }

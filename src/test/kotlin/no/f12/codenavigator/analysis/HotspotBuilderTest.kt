@@ -12,7 +12,7 @@ class HotspotBuilderTest {
 
     @Test
     fun `empty commits returns empty list`() {
-        val result = HotspotBuilder.build(emptyList())
+        val result = HotspotBuilder.build(emptyList(), top = 50)
 
         assertEquals(emptyList(), result)
     }
@@ -23,7 +23,7 @@ class HotspotBuilderTest {
             GitCommit("abc", LocalDate.of(2024, 1, 1), "Author", listOf(FileChange(10, 5, "src/Foo.kt")))
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(1, result.size)
         assertEquals(Hotspot("src/Foo.kt", revisions = 1, totalChurn = 15), result[0])
@@ -37,7 +37,7 @@ class HotspotBuilderTest {
             GitCommit("c", LocalDate.of(2024, 1, 3), "Author", listOf(FileChange(1, 0, "src/Foo.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(1, result.size)
         assertEquals(Hotspot("src/Foo.kt", revisions = 3, totalChurn = 21), result[0])
@@ -54,7 +54,7 @@ class HotspotBuilderTest {
             GitCommit("c", LocalDate.of(2024, 1, 3), "Author", listOf(FileChange(1, 0, "src/Often.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(2, result.size)
         assertEquals("src/Often.kt", result[0].file)
@@ -90,7 +90,7 @@ class HotspotBuilderTest {
             )),
         )
 
-        val result = HotspotBuilder.build(commits, minRevs = 2)
+        val result = HotspotBuilder.build(commits, minRevs = 2, top = 50)
 
         assertEquals(1, result.size)
         assertEquals("src/Common.kt", result[0].file)
@@ -107,7 +107,7 @@ class HotspotBuilderTest {
             GitCommit("d", LocalDate.of(2024, 1, 4), "Author", listOf(FileChange(2, 0, "src/new/Foo.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(1, result.size, "Old and new path must merge into a single entry, got: $result")
         assertEquals(Hotspot("src/new/Foo.kt", revisions = 4, totalChurn = 23), result[0])
@@ -121,7 +121,7 @@ class HotspotBuilderTest {
             GitCommit("c", LocalDate.of(2024, 1, 3), "Author", listOf(FileChange(1, 0, "src/C.kt", renamedFrom = "src/B.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(1, result.size, "A->B->C chain must collapse into one entry, got: $result")
         assertEquals("src/C.kt", result[0].file)
@@ -135,7 +135,7 @@ class HotspotBuilderTest {
             GitCommit("b", LocalDate.of(2024, 1, 2), "Author", listOf(FileChange(1, 0, "src/New.kt", renamedFrom = "src/Old.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(2, result.size)
         assertTrue(result.any { it.file == "src/Other.kt" })
@@ -157,7 +157,7 @@ class HotspotBuilderTest {
             )),
         )
 
-        val result = HotspotBuilder.build(commits, projectDir = projectDir)
+        val result = HotspotBuilder.build(commits, projectDir = projectDir, top = 50)
 
         assertEquals(listOf("src/Existing.kt"), result.map { it.file })
     }
@@ -173,7 +173,7 @@ class HotspotBuilderTest {
             GitCommit("b", LocalDate.of(2024, 1, 2), "Author", listOf(FileChange(1, 0, "src/new/Foo.kt", renamedFrom = "src/old/Foo.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits, projectDir = projectDir)
+        val result = HotspotBuilder.build(commits, projectDir = projectDir, top = 50)
 
         assertEquals(1, result.size)
         assertEquals("src/new/Foo.kt", result[0].file)
@@ -186,7 +186,7 @@ class HotspotBuilderTest {
             GitCommit("a", LocalDate.of(2024, 1, 1), "Author", listOf(FileChange(1, 0, "src/Gone.kt"))),
         )
 
-        val result = HotspotBuilder.build(commits)
+        val result = HotspotBuilder.build(commits, top = 50)
 
         assertEquals(listOf("src/Gone.kt"), result.map { it.file })
     }

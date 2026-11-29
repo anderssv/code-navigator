@@ -51,10 +51,10 @@ class StrengthConfigTest {
     }
 
     @Test
-    fun `defaults depth to 2`() {
+    fun `defaults depth to 0, full package names`() {
         val config = StrengthConfig.parse(emptyMap())
 
-        assertEquals(2, config.depth)
+        assertEquals(0, config.depth)
     }
 
     @Test

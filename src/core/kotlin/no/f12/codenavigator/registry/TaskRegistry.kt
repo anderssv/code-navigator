@@ -169,6 +169,10 @@ data class TaskDef(
     fun effectiveDefault(param: ParamDef<*>): String? =
         paramDefaultOverrides[param.name] ?: param.defaultValue
 
+    /** [param]'s value, with this task's own default when it has one: what its help says the default is. */
+    fun <T> parse(param: ParamDef<T>, properties: Map<String, String?>): T =
+        param.copy(defaultValue = effectiveDefault(param)).parseFrom(properties)
+
     fun taskName(tool: BuildTool): String = tool.taskName(goal)
 
     fun usageHint(tool: BuildTool): String {
@@ -867,7 +871,7 @@ object TaskRegistry {
         params = FORMAT_PARAMS + listOf(PACKAGE_FILTER, INCLUDE_EXTERNAL, DSM_DEPTH, TOP) + SOURCE_SET_PARAMS + COMPARE_PARAMS,
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
-        paramDefaultOverrides = mapOf("top" to "all"),
+        paramDefaultOverrides = mapOf("top" to "all", "dsm-depth" to "0"),
         examples = listOf(
             UsageExample(emptyList()),
             UsageExample(listOf(TOP to "20")),
@@ -938,7 +942,7 @@ object TaskRegistry {
         params = FORMAT_PARAMS + listOf(PACKAGE_FILTER, INCLUDE_EXTERNAL, DSM_DEPTH, TOP, AFTER, MIN_REVS, NO_FOLLOW) + SOURCE_SET_PARAMS + PLAN_PARAMS + COMPARE_PARAMS,
         requiresCompilation = true,
         category = TaskCategory.COMPOSITE,
-        paramDefaultOverrides = mapOf("top" to "all"),
+        paramDefaultOverrides = mapOf("top" to "all", "dsm-depth" to "0"),
         examples = listOf(
             UsageExample(emptyList()),
             UsageExample(listOf(PACKAGE_FILTER to "com.example")),

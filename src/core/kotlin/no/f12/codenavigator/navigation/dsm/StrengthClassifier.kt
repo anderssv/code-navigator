@@ -4,6 +4,8 @@ import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.navigation.types.PackageName
 
 enum class IntegrationStrength(val level: Int) {
+    /** No target class could be classified (e.g. library types not scanned): strength can't be judged. */
+    UNKNOWN(0),
     CONTRACT(1),
     MODEL(2),
     FUNCTIONAL(3),
@@ -48,14 +50,15 @@ object StrengthClassifier {
                     IntegrationStrength.CONTRACT -> contract++
                     IntegrationStrength.MODEL -> model++
                     IntegrationStrength.FUNCTIONAL -> functional++
-                    null -> unknown++
+                    IntegrationStrength.UNKNOWN, null -> unknown++
                 }
             }
 
             val strongest = when {
                 functional > 0 -> IntegrationStrength.FUNCTIONAL
                 model > 0 -> IntegrationStrength.MODEL
-                else -> IntegrationStrength.CONTRACT
+                contract > 0 -> IntegrationStrength.CONTRACT
+                else -> IntegrationStrength.UNKNOWN
             }
 
             PackageStrengthEntry(
