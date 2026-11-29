@@ -74,4 +74,11 @@ class SafeDeleteUnsureTest {
         assertTrue(result.usages.isNotEmpty())
         assertEquals(sites(result), sites(SafeDeleteResult.fromJson(result.toJson())))
     }
+
+    @Test
+    fun `a method nobody uses in an object is found and deleted`() {
+        val result = delete("Registry", "unusedLookup")
+
+        assertTrue(result.deleted, result.reason)
+    }
 }

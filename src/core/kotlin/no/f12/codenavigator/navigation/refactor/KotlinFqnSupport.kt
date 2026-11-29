@@ -1,15 +1,16 @@
 package no.f12.codenavigator.navigation.refactor
 
-import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtFile
 
 /** Builds the dotted FQN of [clazz] (walking enclosing classes for nested types), e.g. "pkg.Outer.Inner". */
-internal fun buildClassFqn(filePackage: String, clazz: KtClass): String {
-    val names = mutableListOf(clazz.name ?: "")
+internal fun buildClassFqn(filePackage: String, clazz: KtClassOrObject): String {
+    val names = mutableListOf(clazz.nameInFqn())
     var parent = clazz.parent
     while (parent != null) {
-        if (parent is KtClass) {
-            names.add(0, parent.name ?: "")
+        if (parent is KtClassOrObject) {
+            names.add(0, parent.nameInFqn())
         }
         parent = parent.parent
     }
@@ -38,3 +39,7 @@ internal fun fileReferencesClass(ktFile: KtFile, targetFqn: String): Boolean {
     }
     return false
 }
+
+/** The class's name as it appears in its FQN: an unnamed companion object is `Companion`. */
+private fun KtClassOrObject.nameInFqn(): String =
+    name ?: if (this is KtObjectDeclaration && isCompanion()) "Companion" else ""

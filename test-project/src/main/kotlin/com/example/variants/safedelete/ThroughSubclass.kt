@@ -9,3 +9,7 @@ class SharedSub : SharedBase()
 class SharedUser {
     fun use(): Int = SharedSub().shared()
 }
+
+object Registry {
+    fun unusedLookup(): Int = 0
+}

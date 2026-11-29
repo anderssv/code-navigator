@@ -58,7 +58,7 @@ object DeclarationFinder {
                 val ktFile = psiFactory.createFile(file.name, content)
                 val filePackage = ktFile.packageFqName.asString()
 
-                val hasDeclaration = ktFile.collectDescendantsOfType<KtClass>()
+                val hasDeclaration = ktFile.collectDescendantsOfType<org.jetbrains.kotlin.psi.KtClassOrObject>()
                     .any { matchesFqn(buildClassFqn(filePackage, it), className) }
 
                 if (hasDeclaration) {

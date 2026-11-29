@@ -16,26 +16,6 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
 
 ## 2. Next: high value, high complexity
 
-### Edit refactorings choose by name, not by type
-**Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (renames, rewriter core, both rounds)
-
-rename-method, rename-param, rename-property and change-signature decide what to edit by identifier, so they edit
-same-named members on other receivers and miss real uses, then report success:
-- rename-method: DONE for Kotlin (resolved edits, `ResolvedRename`, `RenameMethodResolvedTest`, gradleTest). Java
-  call sites are still matched by name in bytecode call-site files.
-- rename-param: DONE (resolved edits, overrides included; `RenameParamResolvedTest`, gradleTest). Left: a
-  constructor `val`/`var` still takes the old path (warns); could hand over to rename-property.
-- rename-property: DONE (resolved edits; `RenamePropertyResolvedTest`, gradleTest).
-- change-signature: DONE (`ResolvedChangeSignature`, `ChangeSignatureResolvedTest`, Maven goal added and tested).
-  Left: choosing an overload (refused today), function references (refused).
-- Kotlin `object` declarations unsupported in the declaration finder, despite CHANGELOG; two finders disagree.
-- Without the resolver (the batch path), renaming a class also renames same-named enum entries, nested classes,
-  functions and named arguments.
-
-Needs type resolution in the edit pass (the K1 resolver the move path already uses with a classpath). Merges the old
-"Refactoring 'compile to verify' warning is unconditional": once edits are resolved, report "all N sites updated"
-and warn only on unresolved ones.
-
 ### Gradle and Maven drift: shared orchestrators for every task
 **Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters, cross-cutting) + internal
 
@@ -60,6 +40,16 @@ configuration time into inputs. `GradleTasksEndToEndTest` has the cache-on test 
 
 Note: one unit-test run took 33 min, all in `RunHistoryTest` "only the last 50 runs…" (954 s; 0.16 s alone). Not
 reproduced; watch for it.
+
+### Edit refactorings: what's left after resolution
+**Value: medium** · **Complexity: medium** · FUTURE · Source: review 2026-11 (renames) + resolution work
+
+- change-signature on an overloaded name is refused: needs a way to say which overload (e.g. the current parameter
+  list). Function references to it are refused too.
+- rename-param on a constructor `val`/`var` takes the old path and warns; could hand over to rename-property.
+- Java call sites of renamed Kotlin members are matched by name in bytecode call-site files.
+- The "compile to verify" note is printed after every applied refactoring; with resolved edits and no warnings it
+  could say that every reference was resolved instead.
 
 ## 3. Wrong numbers and results in analysis tasks
 

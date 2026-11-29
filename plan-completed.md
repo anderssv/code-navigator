@@ -1,5 +1,32 @@
 # Plan — Completed
 
+### ~~Edit refactorings choose by name, not by type~~ — DONE (unreleased after 0.3.0)
+**Value: high** · **Complexity: high** · DONE · Source: review 2026-11 (renames, rewriter core, both rounds)
+
+rename-method, rename-param, rename-property and change-signature decide what to edit by identifier, so they edit
+same-named members on other receivers and miss real uses, then report success:
+- rename-method: DONE for Kotlin (resolved edits, `ResolvedRename`, `RenameMethodResolvedTest`, gradleTest). Java
+  call sites are still matched by name in bytecode call-site files.
+- rename-param: DONE (resolved edits, overrides included; `RenameParamResolvedTest`, gradleTest). Left: a
+  constructor `val`/`var` still takes the old path (warns); could hand over to rename-property.
+- rename-property: DONE (resolved edits; `RenamePropertyResolvedTest`, gradleTest).
+- change-signature: DONE (`ResolvedChangeSignature`, `ChangeSignatureResolvedTest`, Maven goal added and tested).
+  Left: choosing an overload (refused today), function references (refused).
+- Kotlin `object` declarations unsupported in the declaration finder, despite CHANGELOG; two finders disagree.
+- Without the resolver (the batch path), renaming a class also renames same-named enum entries, nested classes,
+  functions and named arguments.
+
+Needs type resolution in the edit pass (the K1 resolver the move path already uses with a classpath). Merges the old
+"Refactoring 'compile to verify' warning is unconditional": once edits are resolved, report "all N sites updated"
+and warn only on unresolved ones.
+
+**Done**: `ResolvedRename` (members and parameters, override families, constructor/`copy` parameters follow their
+property) and `ResolvedChangeSignature` (resolved argument mapping), on `KotlinReferenceResolver` with the compile
+classpath; one core entry per refactoring for both build tools; unresolved same-named references only renamed where
+the bytecode confirms a use, with a warning. Declaration finder handles `object`. The batch-path point doesn't apply:
+batches never change simple names. Left items are in "Edit refactorings: what's left after resolution".
+
+
 ### ~~Gradle tasks tested end to end~~ — DONE (unreleased after 0.3.0)
 
 `gradleTest` (TestKit, tag `gradle`, `src/gradleTest`): a query, move-class and move-package followed by a compile, a

@@ -156,7 +156,7 @@ object SafeDeleteRewriter {
         className: String,
         preview: Boolean,
     ): SafeDeleteResult? {
-        val classDecl = ktFile.collectDescendantsOfType<KtClass>()
+        val classDecl = ktFile.collectDescendantsOfType<KtClassOrObject>()
             .firstOrNull { matchesFqn(buildClassFqn(filePackage, it), className) } ?: return null
 
         val startOffset = classDecl.textRange.startOffset
@@ -186,7 +186,7 @@ object SafeDeleteRewriter {
         methodName: String,
         preview: Boolean,
     ): SafeDeleteResult? {
-        val classDecl = ktFile.collectDescendantsOfType<KtClass>()
+        val classDecl = ktFile.collectDescendantsOfType<KtClassOrObject>()
             .firstOrNull { matchesFqn(buildClassFqn(filePackage, it), className) } ?: return null
 
         val named = classDecl.declarations.filterIsInstance<KtNamedFunction>().filter { it.name == methodName }
