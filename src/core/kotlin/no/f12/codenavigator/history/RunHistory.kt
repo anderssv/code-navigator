@@ -64,12 +64,12 @@ data class HistoryOptions(
                 compareText.isNullOrBlank() -> CompareWith.Previous
                 compareText.all { it.isDigit() } && (compareText.toIntOrNull() ?: 0) >= 1 -> CompareWith.RunsBack(compareText.toInt())
                 else -> parseDuration(compareText)?.let { CompareWith.AtLeastOld(it, compareText) }
-                    ?: CompareWith.Previous.also { warnings += "Ignoring --compare-with=$compareText: expected a run count (3) or an age (12h, 7d, 2w)." }
+                    ?: CompareWith.Previous.also { warnings += no.f12.codenavigator.registry.toolText("Ignoring {p:compare-with=$compareText}: expected a run count (3) or an age (12h, 7d, 2w).") }
             }
 
             val trendText = properties["trend"]
             val trendMillis = trendText?.takeIf { it.isNotBlank() }?.let { text ->
-                parseDuration(text) ?: null.also { warnings += "Ignoring --trend=$text: expected an age window like 7d, 12h or 2w." }
+                parseDuration(text) ?: null.also { warnings += no.f12.codenavigator.registry.toolText("Ignoring {p:trend=$text}: expected an age window like 7d, 12h or 2w.") }
             }
             return HistoryOptions(enabled, compareWith, trendMillis, trendText.takeIf { trendMillis != null }, warnings)
         }

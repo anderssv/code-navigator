@@ -49,9 +49,7 @@ class AnnotationsMojo : AbstractMojo() {
         val config = try {
             AnnotationQueryConfig.parse(TaskRegistry.ANNOTATIONS.enhanceProperties(project.applyConfigDefaults(TaskRegistry.ANNOTATIONS, buildPropertyMap())))
         } catch (e: IllegalArgumentException) {
-            throw MojoFailureException(
-                "Missing required property. Usage: mvn cnav:annotations -Dpattern=<regex> [-Dmethods=true]",
-            )
+            throw MojoFailureException("${e.message}\n" + TaskRegistry.ANNOTATIONS.renderExamples(no.f12.codenavigator.registry.BuildTool.MAVEN).joinToString("\n"))
         }
 
         val taggedDirs = project.taggedClassDirectories()
@@ -62,16 +60,7 @@ class AnnotationsMojo : AbstractMojo() {
             return
         }
 
-        val allMatches = AnnotationQueryBuilder.query(resolver.classDirectories, config.pattern, config.targets)
-        val matches = allMatches.filter { resolver.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
-
-        println(OutputWrapper.formatAndWrap(config.format) { format ->
-    when (format) {
-        OutputFormat.TEXT, OutputFormat.DIFF -> AnnotationQueryFormatter.format(matches)
-        OutputFormat.JSON -> AnnotationQueryFormatter.formatJson(matches)
-        OutputFormat.LLM -> AnnotationQueryFormatter.formatLlm(matches)
-    }
-})
+        println(no.f12.codenavigator.navigation.annotation.AnnotationQueryOrchestrator.output(resolver, config))
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {

@@ -63,4 +63,11 @@ class GitRealRepoTest {
         val out = p.inputStream.bufferedReader().readText()
         check(p.waitFor() == 0) { "git ${args.toList()}: $out" }
     }
+
+    @Test
+    fun `untracked build output is not a change`() {
+        write("app/build/classes/X.class", "x"); write("app/target/Y.class", "y"); write("app/.gradle/z.bin", "z")
+
+        assertEquals(changed, GitDiffRunner.run(app, "base").toSet())
+    }
 }

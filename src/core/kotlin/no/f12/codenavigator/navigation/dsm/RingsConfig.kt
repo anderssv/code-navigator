@@ -21,7 +21,7 @@ data class RingsConfig(
         fun fromJson(json: String): RingsConfig {
             val root = parseJsonObject(json)
             require(root["ringNames"] == null) {
-                "cnav-config.json 'ringNames' is no longer supported: cnavRings detects rings from " +
+                "cnav-config.json 'ringNames' is no longer supported: the rings task detects rings from " +
                     "dependency inversions, so the ring count is not declared. Use the 'rings' section " +
                     "with 'expected', 'compositionRoots', 'adapters' and 'notAdapters' instead."
             }

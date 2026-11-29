@@ -9,7 +9,7 @@ import no.f12.codenavigator.navigation.types.PackageName
 
 object CyclesFormatter {
 
-    internal const val CYCLES_INTERPRETATION = "Interpretation: Package cycles prevent independent compilation and deployment. To break a cycle, identify the weakest edge (fewest class references) and extract an interface or move the referenced class. Use cnavWhyDepends for edge details."
+    internal val CYCLES_INTERPRETATION get() = no.f12.codenavigator.registry.toolText("Interpretation: Package cycles prevent independent compilation and deployment. To break a cycle, identify the weakest edge (fewest class references) and extract an interface or move the referenced class. Use {t:why-depends} for edge details.")
 
     fun format(
         details: List<CycleDetail>,

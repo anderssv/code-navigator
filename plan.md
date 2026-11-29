@@ -19,6 +19,10 @@ Fix these first: each one gives wrong answers, damages code, or misleads an agen
 ### Gradle and Maven drift: shared orchestrators for every task
 **Value: high** · **Complexity: high** · FUTURE · Source: review 2026-11 (adapters, cross-cutting) + internal
 
+`parityTest` (`BuildToolParityTest`) now runs every query task through both tools and compares the JSON; it found
+and fixed annotations' empty result, Gradle-spelled hints in Maven output, changed-since build output. It passes. Still
+known, not covered by it (options outside the examples, multi-module, mutations):
+
 About 35 tasks have no orchestrator, so each adapter carries its own copy of the pipeline, and the copies have
 drifted: Maven `report` ignores `-Dno-follow` (stores null, checks "true"); `plan-file`, `baseline`, `html` and
 execute-plan paths resolve against the project in one adapter and the working directory in the other (Maven DSM

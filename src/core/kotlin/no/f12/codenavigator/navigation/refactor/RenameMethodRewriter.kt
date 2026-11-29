@@ -54,14 +54,14 @@ object RenameMethodRewriter {
                 "Class '$className' was not found in compiled bytecode — nothing was renamed.",
                 listOf(
                     "Ensure the class name is fully qualified and the project has been built.",
-                    "Use cnavClassDetail --pattern=$simple to find the correct FQN.",
+                    no.f12.codenavigator.registry.toolText("Use {t:class-detail} {p:pattern=$simple} to find the correct FQN."),
                 ),
             )
             presence.methodDeclared -> NoChangeDiagnosis(
                 "Method '$methodName' exists on '$className' but has no Kotlin declaration to rename — " +
                     "it is likely generated (e.g. JAXB/protobuf/data-class accessor) or declared in a non-Kotlin (.java) source. Skipped.",
                 listOf(
-                    "Rename it at its origin: the generator template/schema, or the .java file. cnavRenameMethod only edits .kt declarations.",
+                    no.f12.codenavigator.registry.toolText("Rename it at its origin: the generator template/schema, or the .java file. {t:rename-method} only edits .kt declarations."),
                 ),
             )
             else -> {

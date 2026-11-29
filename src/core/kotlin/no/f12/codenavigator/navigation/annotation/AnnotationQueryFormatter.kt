@@ -37,7 +37,7 @@ object AnnotationQueryFormatter {
     fun noResultsHints(pattern: String, targets: Set<AnnotationTarget> = AnnotationTarget.ALL): List<String> = buildList {
         if (targets != AnnotationTarget.ALL) {
             val searched = targets.sorted().joinToString(",") { it.name.lowercase() }
-            add("Only searching target(s): $searched. Use --target=class,method,field to search everything.")
+            add(no.f12.codenavigator.registry.toolText("Only searching target(s): $searched. Use {p:target=class,method,field} to search everything."))
         }
         add("Only RUNTIME and CLASS retention annotations are visible in bytecode. SOURCE retention annotations (e.g. @Suppress) cannot be found.")
     }

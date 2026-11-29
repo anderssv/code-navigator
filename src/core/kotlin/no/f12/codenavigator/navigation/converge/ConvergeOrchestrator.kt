@@ -61,8 +61,8 @@ object ConvergeOrchestrator {
     internal fun advisoryFor(edgeCount: Int, config: ConvergeConfig): String? {
         if (edgeCount < NOISE_ADVISORY_THRESHOLD) return null
         val suggestions = buildList {
-            if (config.scope == Scope.ALL) add("--scope=prod (drops test sources)")
-            if (config.exclude == null) add("--exclude=<regex> (drops packages/classes matching a substring — e.g. a DI composition root or shared test context)")
+            if (config.scope == Scope.ALL) add(no.f12.codenavigator.registry.toolText("{p:scope=prod} (drops test sources)"))
+            if (config.exclude == null) add(no.f12.codenavigator.registry.toolText("{p:exclude=<regex>}") + " (drops packages/classes matching a substring — e.g. a DI composition root or shared test context)")
         }
         if (suggestions.isEmpty()) return null
         // Persistence example uses whichever lever is the primary suggestion so it never contradicts the current run.

@@ -126,8 +126,10 @@ object CallTreeFormatter {
         val anyMethodMatchesDirectly = methods.any { regex.containsMatchIn(it.methodName) }
         if (anyMethodMatchesDirectly) return null
 
-        return "Hint: Pattern '$pattern' matched all methods in $className. " +
-            "If you want type-level references instead, use: cnavFindUsages --type=$classSimpleName"
+        return no.f12.codenavigator.registry.toolText(
+            "Hint: Pattern '$pattern' matched all methods in $className. " +
+                "If you want type-level references instead, use: {t:find-usages} {p:type=$classSimpleName}",
+        )
     }
 
     fun formatJson(trees: List<CallTreeNode>, direction: CallDirection? = null): String =

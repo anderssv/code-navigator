@@ -33,7 +33,12 @@ object Git {
     /** The commit where [ref] and HEAD meet: "changed since a ref" means changed on this branch, not on the ref's. */
     fun mergeBase(dir: File, ref: String): String = run(dir, "merge-base", ref, "HEAD").trim()
 
-    /** Untracked files that aren't ignored, relative to [dir] and limited to it. */
+    /** Untracked files that aren't ignored or build output, relative to [dir] and limited to it. */
     fun untracked(dir: File): List<String> =
-        run(dir, "ls-files", "--others", "--exclude-standard", "-z").split('\u0000').filter { it.isNotEmpty() }
+        run(dir, "ls-files", "--others", "--exclude-standard", "-z").split('\u0000').filter { it.isNotEmpty() && !isBuildOutput(it) }
+
+    private val BUILD_OUTPUT_DIRS = listOf("build/", "target/", "bin/", ".gradle/", "out/", "node_modules/")
+
+    /** A path (relative to the module) inside a build tool's output: not something anyone changed by hand. */
+    fun isBuildOutput(path: String): Boolean = BUILD_OUTPUT_DIRS.any { path.startsWith(it) }
 }

@@ -16,7 +16,7 @@ object TestAlignmentFormatter {
 
             if (result.packageMismatches.isNotEmpty()) {
                 appendLine()
-                appendLine("Wrong package (${result.packageMismatches.size}) — name and call graph agree on the subject; fix with cnavMoveClass:")
+                appendLine(no.f12.codenavigator.registry.toolText("Wrong package (${result.packageMismatches.size}) — name and call graph agree on the subject; fix with {t:move-class}:"))
                 result.packageMismatches.forEach {
                     appendLine(
                         "  ${it.testClass.simpleName()}  ${it.testPackage} -> ${it.subjectPackage}" +
@@ -27,7 +27,7 @@ object TestAlignmentFormatter {
 
             if (result.nameMismatches.isNotEmpty()) {
                 appendLine()
-                appendLine("Wrong name (${result.nameMismatches.size}) — named after a class in another package but driving something else; fix with cnavRenameClass, or move it to where its name points:")
+                appendLine(no.f12.codenavigator.registry.toolText("Wrong name (${result.nameMismatches.size}) — named after a class in another package but driving something else; fix with {t:rename-class}, or move it to where its name points:"))
                 result.nameMismatches.forEach {
                     appendLine(
                         "  ${it.testClass.simpleName()}  names ${it.nameSubject.value}" +

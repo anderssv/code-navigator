@@ -249,7 +249,7 @@ object HexRingFormatter {
 
         output.testInvolvement?.let {
             appendLine()
-            appendLine("${it.testInvolved} of ${it.total} violation edge(s) touch test sources — try --scope=prod.")
+            appendLine("${it.testInvolved} of ${it.total} violation edge(s) touch test sources — try " + no.f12.codenavigator.registry.toolText("{p:scope=prod}") + ".")
         }
     }
 

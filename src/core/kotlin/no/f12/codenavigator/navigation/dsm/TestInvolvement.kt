@@ -30,6 +30,6 @@ object TestInvolvement {
     fun notice(counts: Counts, noun: String): String? {
         if (counts.total == 0) return null
         return "test-involvement: ${counts.testInvolved} of ${counts.total} $noun involve test sources. " +
-            "Re-run with --scope=prod for production-only architecture signal."
+            no.f12.codenavigator.registry.toolText("Re-run with {p:scope=prod} for production-only architecture signal.")
     }
 }

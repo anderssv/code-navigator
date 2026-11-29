@@ -63,20 +63,6 @@ abstract class AnnotationsTask : CodeNavigatorTask() {
         val taggedDirs = project.taggedClassDirectories()
         val resolver = SourceSetResolver.from(taggedDirs)
 
-        val allMatches = AnnotationQueryBuilder.query(resolver.classDirectories, config.pattern, config.targets)
-        val matches = allMatches.filter { resolver.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
-
-        if (matches.isEmpty()) {
-            logger.quiet(OutputWrapper.emptyResult(config.format, "No annotations matching '${config.pattern}' found.", AnnotationQueryFormatter.noResultsHints(config.pattern, config.targets)))
-            return
-        }
-
-        logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->
-    when (format) {
-        OutputFormat.TEXT, OutputFormat.DIFF -> AnnotationQueryFormatter.format(matches)
-        OutputFormat.JSON -> AnnotationQueryFormatter.formatJson(matches)
-        OutputFormat.LLM -> AnnotationQueryFormatter.formatLlm(matches)
-    }
-})
+        logger.quiet(no.f12.codenavigator.navigation.annotation.AnnotationQueryOrchestrator.output(resolver, config))
     }
 }

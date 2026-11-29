@@ -13,9 +13,9 @@ object WhyDependsFormatter {
     }
 
     fun noResultsHints(fromPackage: PackageName, toPackage: PackageName): List<String> = listOf(
-        "No class-level dependencies found from '$fromPackage' → '$toPackage'. Check that both package names are correct (use cnavListClasses to verify).",
+        "No class-level dependencies found from '$fromPackage' → '$toPackage'. Check that both package names are correct (use {t:list-classes} to verify).",
         "Dependencies only flow in the direction specified. Try swapping from-package and to-package to check the reverse direction.",
-    )
+    ).map { no.f12.codenavigator.registry.toolText(it) }
 
     fun format(result: WhyDependsResult): String = buildString {
         appendLine("Dependencies: ${result.fromPackage} → ${result.toPackage}")

@@ -59,7 +59,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     // Tests tagged "maven" run real mvn against test-project-maven and need network and a few minutes: see mavenTest.
-    useJUnitPlatform { excludeTags("maven", "gradle") }
+    useJUnitPlatform { excludeTags("maven", "gradle", "parity") }
     dependsOn(gradle.includedBuild("test-project").task(":compileKotlin"))
     dependsOn(gradle.includedBuild("test-project").task(":compileTestKotlin"))
     finalizedBy(tasks.jacocoTestReport)
@@ -100,6 +100,21 @@ val gradleTest by tasks.registering(Test::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("gradle") }
     systemProperty("cnav.repoRoot", projectDir.absolutePath)
+    outputs.upToDateWhen { false }
+    testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
+}
+
+// Runs every query task through Gradle (TestKit) and Maven on the same sources and compares the JSON: drift between the
+// adapters. Slow (one mvn run per goal). Run with `./gradlew parityTest`.
+val parityTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Compares every query task's output between Gradle and Maven"
+    dependsOn(installMavenPlugin, tasks.named("pluginUnderTestMetadata"))
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("parity") }
+    systemProperty("cnav.repoRoot", projectDir.absolutePath)
+    systemProperty("cnav.version", project.version.toString())
     outputs.upToDateWhen { false }
     testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
 }
