@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 ### Fixed
 - **find-callers ran out of memory on a setup function called from many places** (`--pattern=installPlugins` in a large service). The pattern also matched every lambda class the compiler made inside the function, each becoming a root with its own tree, and the same callers were repeated under each. A pattern naming a function now finds the function (lambdas only when nothing else matches), and each method's callers are expanded once per answer; later occurrences say "(shown above)" (`shownAbove` in JSON).
@@ -180,7 +180,7 @@
   - When compiling is turned off with `-Pcnav.compile=false` (e.g. while the code doesn't compile mid-refactoring), stale classes fail the task with a non-zero exit. `-Pcnav.allowStale=true` analyses the last successful build anyway, and the warning is then printed even with `-q`.
   - When the build compiled first, the mtime comparison is no longer reported: the compiler's up-to-date check is authoritative, and the comparison only gave false alarms (e.g. a checkout touching sources the compiler rightly skipped). Maven goals already compiled first (`@Execute`) and now follow the same rule.
 
-## Unreleased
+## 0.4.1
 
 ### Added
 - **`branches` for `find-callees` and `call-paths`:** shows the branches each call sits in (`if`/`else`, `when`, `try`/`catch`/`finally`, `?:`, safe calls, loops) with the condition text and the `return`/`throw` exits, read from the Kotlin source. `find-callees` prints each method's callees inside their branches; `call-paths` shows the conditions of each step, e.g. `[when (hard) › false ->]`. Calls are matched to the source by name; Java methods print without branches.
