@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.4.1
 
 ### Fixed
@@ -179,6 +181,8 @@
   - Gradle: tasks that read bytecode now compile first, test classes included (`testClasses`, in every module they analyse): most tasks read test classes when present, and compiling only main left test callers silently missing. Maven goals that read test classes now run `test-compile` instead of `compile` for the same reason. This undoes the earlier "drop forced compilation" decision; an up-to-date compile costs little.
   - When compiling is turned off with `-Pcnav.compile=false` (e.g. while the code doesn't compile mid-refactoring), stale classes fail the task with a non-zero exit. `-Pcnav.allowStale=true` analyses the last successful build anyway, and the warning is then printed even with `-q`.
   - When the build compiled first, the mtime comparison is no longer reported: the compiler's up-to-date check is authoritative, and the comparison only gave false alarms (e.g. a checkout touching sources the compiler rightly skipped). Maven goals already compiled first (`@Execute`) and now follow the same rule.
+
+## Unreleased
 
 ## 0.4.1
 
