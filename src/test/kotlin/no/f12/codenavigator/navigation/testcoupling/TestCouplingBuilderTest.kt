@@ -172,19 +172,19 @@ class TestCouplingBuilderTest {
     // Detection: the test's primary callee (most-called class) is a port implementor
     @Test
     fun testClassTestingPortImplementorGetsAdapterTestVerdict() {
-        // SomeAdapterTest calls RAClient.search() — RAClient implements RARepository
+        // SomeAdapterTest calls ShopClient.search() — ShopClient implements ShopRepository
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.infra.SomeAdapterTest", "testSearch") to method("com.example.infra.RAClient", "search"),
-                method("com.example.infra.SomeAdapterTest", "testFindById") to method("com.example.infra.RAClient", "findById"),
+                method("com.example.infra.SomeAdapterTest", "testSearch") to method("com.example.infra.ShopClient", "search"),
+                method("com.example.infra.SomeAdapterTest", "testFindById") to method("com.example.infra.ShopClient", "findById"),
             ),
             testClasses = setOf("com.example.infra.SomeAdapterTest"),
             declaredMethods = mapOf(
-                ClassName("com.example.RARepository") to setOf("search", "findById"),
+                ClassName("com.example.ShopRepository") to setOf("search", "findById"),
             ),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RARepository" to listOf("com.example.infra.RAClient"),
+            "com.example.ShopRepository" to listOf("com.example.infra.ShopClient"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Repository"))
 
@@ -202,19 +202,19 @@ class TestCouplingBuilderTest {
         // calls (2) wouldn't clear the majority-of-totalCalls threshold once diluted by the noise.
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.infra.SomeAdapterTest", "testSearch") to method("com.example.infra.RAClient", "search"),
-                method("com.example.infra.SomeAdapterTest", "testFindById") to method("com.example.infra.RAClient", "findById"),
+                method("com.example.infra.SomeAdapterTest", "testSearch") to method("com.example.infra.ShopClient", "search"),
+                method("com.example.infra.SomeAdapterTest", "testFindById") to method("com.example.infra.ShopClient", "findById"),
                 method("com.example.infra.SomeAdapterTest", "testSearch") to method("kotlin.test.AssertionsKt", "assertEquals"),
                 method("com.example.infra.SomeAdapterTest", "testSearch") to method("kotlin.test.AssertionsKt", "assertTrue"),
                 method("com.example.infra.SomeAdapterTest", "testFindById") to method("org.assertj.core.api.Assertions", "assertThat"),
             ),
             testClasses = setOf("com.example.infra.SomeAdapterTest"),
             declaredMethods = mapOf(
-                ClassName("com.example.RARepository") to setOf("search", "findById"),
+                ClassName("com.example.ShopRepository") to setOf("search", "findById"),
             ),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RARepository" to listOf("com.example.infra.RAClient"),
+            "com.example.ShopRepository" to listOf("com.example.infra.ShopClient"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Repository"))
 
@@ -227,19 +227,19 @@ class TestCouplingBuilderTest {
     // [TEST] Test class in service package calling port methods is NOT an adapter test
     @Test
     fun serviceTestCallingPortIsNotAdapterTest() {
-        // SearchServiceTest calls RAClient.search() but also calls SearchService — it's MIXED
+        // SearchServiceTest calls ShopClient.search() but also calls SearchService — it's MIXED
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.services.SearchServiceTest", "testSearch") to method("com.example.infra.RAClient", "search"),
+                method("com.example.services.SearchServiceTest", "testSearch") to method("com.example.infra.ShopClient", "search"),
                 method("com.example.services.SearchServiceTest", "testFind") to method("com.example.services.SearchService", "find"),
             ),
             testClasses = setOf("com.example.services.SearchServiceTest"),
             declaredMethods = mapOf(
-                ClassName("com.example.RARepository") to setOf("search", "findById"),
+                ClassName("com.example.ShopRepository") to setOf("search", "findById"),
             ),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RARepository" to listOf("com.example.infra.RAClient"),
+            "com.example.ShopRepository" to listOf("com.example.infra.ShopClient"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Repository"))
 
@@ -313,19 +313,19 @@ class TestCouplingBuilderTest {
     // [TEST] Constructor calls (<init>) on port classes are not flagged as violations
     @Test
     fun constructorCallsOnPortClassesAreNotFlagged() {
-        // RAClientResult implements RAClient (or is found via interfacesOf) and <init> is in declaredMethods
+        // ShopClientResult implements ShopClient (or is found via interfacesOf) and <init> is in declaredMethods
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.ServiceTest", "testOrder") to method("com.example.RAClientResult", "<init>"),
+                method("com.example.ServiceTest", "testOrder") to method("com.example.ShopClientResult", "<init>"),
                 method("com.example.ServiceTest", "testOrder") to method("com.example.OrderService", "placeOrder"),
             ),
             testClasses = setOf("com.example.ServiceTest"),
             declaredMethods = mapOf(
-                ClassName("com.example.RAClient") to setOf("reissue", "getInfo", "<init>"),
+                ClassName("com.example.ShopClient") to setOf("reissue", "getInfo", "<init>"),
             ),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RAClient" to listOf("com.example.RAClientResult"),
+            "com.example.ShopClient" to listOf("com.example.ShopClientResult"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Client"))
 
@@ -364,33 +364,33 @@ class TestCouplingBuilderTest {
     // [TEST] Inner class lambdas are aggregated with outer class for verdict
     @Test
     fun innerClassLambdasAggregatedWithOuterClassForVerdict() {
-        // RAClientTest$testReissue$1 calls RAClient.reissue — should be seen as part of RAClientTest
+        // ShopClientTest$testReissue$1 calls ShopClient.reissue — should be seen as part of ShopClientTest
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.RAClientTest\$testReissue\$1", "invokeSuspend") to method("com.example.RAClient", "reissue"),
-                method("com.example.RAClientTest\$testGetInfo\$1", "invokeSuspend") to method("com.example.RAClient", "getInfo"),
-                method("com.example.RAClientTest\$testUnblock\$1", "invokeSuspend") to method("com.example.RAClient", "unblock"),
-                method("com.example.RAClientTest", "setup") to method("com.example.TestUtils", "createConfig"),
+                method("com.example.ShopClientTest\$testReissue\$1", "invokeSuspend") to method("com.example.ShopClient", "reissue"),
+                method("com.example.ShopClientTest\$testGetInfo\$1", "invokeSuspend") to method("com.example.ShopClient", "getInfo"),
+                method("com.example.ShopClientTest\$testUnblock\$1", "invokeSuspend") to method("com.example.ShopClient", "unblock"),
+                method("com.example.ShopClientTest", "setup") to method("com.example.TestUtils", "createConfig"),
             ),
             testClasses = setOf(
-                "com.example.RAClientTest\$testReissue\$1",
-                "com.example.RAClientTest\$testGetInfo\$1",
-                "com.example.RAClientTest\$testUnblock\$1",
-                "com.example.RAClientTest",
+                "com.example.ShopClientTest\$testReissue\$1",
+                "com.example.ShopClientTest\$testGetInfo\$1",
+                "com.example.ShopClientTest\$testUnblock\$1",
+                "com.example.ShopClientTest",
             ),
             declaredMethods = mapOf(
-                ClassName("com.example.RAClient") to setOf("reissue", "getInfo", "unblock"),
+                ClassName("com.example.ShopClient") to setOf("reissue", "getInfo", "unblock"),
             ),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RAClient" to listOf("com.example.RAClientImpl"),
+            "com.example.ShopClient" to listOf("com.example.ShopClientImpl"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Client"))
 
         val result = TestCouplingBuilder.analyze(graph, interfaceRegistry, config)
 
         // Inner class violations should be aggregated to outer class
-        val outerVerdict = result.verdictFor(ClassName("com.example.RAClientTest"))
+        val outerVerdict = result.verdictFor(ClassName("com.example.ShopClientTest"))
         assertEquals(TestCouplingVerdict.ADAPTER_TEST, outerVerdict)
         // Inner classes should not appear separately in violations
         val innerViolations = result.violations.filter { it.testClass.value.contains("\$") }
@@ -402,19 +402,19 @@ class TestCouplingBuilderTest {
     fun nonTestClassesAreExcludedFromResults() {
         val graph = callGraphWithSourceSets(
             edges = listOf(
-                method("com.example.RAClientFake", "addResult") to method("com.example.RAClient", "reissue"),
-                method("com.example.TestExtensionsKt", "asErrResult") to method("com.example.RAClient", "getInfo"),
-                method("com.example.TestUtils", "setup") to method("com.example.RAClient", "unblock"),
-                method("com.example.SearchServiceTest", "testSearch") to method("com.example.RAClient", "getInfo"),
+                method("com.example.ShopClientFake", "addResult") to method("com.example.ShopClient", "reissue"),
+                method("com.example.TestExtensionsKt", "asErrResult") to method("com.example.ShopClient", "getInfo"),
+                method("com.example.TestUtils", "setup") to method("com.example.ShopClient", "unblock"),
+                method("com.example.SearchServiceTest", "testSearch") to method("com.example.ShopClient", "getInfo"),
             ),
-            testClasses = setOf("com.example.RAClientFake", "com.example.TestExtensionsKt", "com.example.TestUtils", "com.example.SearchServiceTest"),
+            testClasses = setOf("com.example.ShopClientFake", "com.example.TestExtensionsKt", "com.example.TestUtils", "com.example.SearchServiceTest"),
             declaredMethods = mapOf(
-                ClassName("com.example.RAClient") to setOf("reissue", "getInfo", "unblock"),
+                ClassName("com.example.ShopClient") to setOf("reissue", "getInfo", "unblock"),
             ),
             testAnnotatedClasses = setOf("com.example.SearchServiceTest"),
         )
         val interfaceRegistry = interfaceRegistryWith(
-            "com.example.RAClient" to listOf("com.example.RAClientImpl"),
+            "com.example.ShopClient" to listOf("com.example.ShopClientImpl"),
         )
         val config = TestCouplingConfig(ports = Regex(".*Client"))
 

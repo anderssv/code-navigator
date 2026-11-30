@@ -83,7 +83,7 @@ class InversionRingsIntegrationTest {
         assertTrue(adapterRing > portRing, "adapter ring $adapterRing should be outside port ring $portRing")
     }
 
-    // Reversed deliberately (v0.1.118-SNAPSHOT, field report from greitt): this used to assert the
+    // Reversed deliberately (v0.1.118-SNAPSHOT, field report from project-a): this used to assert the
     // opposite. Every other adapter rule keys on evidence of touching the outside, and an in-memory
     // implementation trips none of them — so it landed in the service tier while the implementation it
     // stands in for sat in the adapter ring. Both implement the same port; a port implementation's

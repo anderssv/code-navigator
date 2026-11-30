@@ -1,8 +1,8 @@
 package com.example.variants.lambdacallers
 
-// As in bass-self-service: the path literal is written inside a suspend lambda, passed to a private inline helper.
-class RegistryClient {
-    suspend fun submitIdProof(): String = call { post("/api/v1/id-proof/submit") }
+// As in project-c: the path literal is written inside a suspend lambda, passed to a private inline helper.
+class BookingClient {
+    suspend fun submitBooking(): String = call { post("/api/v1/orders/submit") }
 
     fun plainLambda(): String = listOf(1).joinToString { "/api/v1/in-a-lambda" }
 

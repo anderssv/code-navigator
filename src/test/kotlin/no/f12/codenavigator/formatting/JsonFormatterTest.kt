@@ -385,7 +385,7 @@ class JsonFormatterTest {
         assertEquals(
             """[{"method":"com.example.A.callB","sourceFile":"A.kt","children":[""" +
                 """{"method":"com.example.B.callA","sourceFile":"B.kt","children":[""" +
-                """{"method":"com.example.A.callB","sourceFile":"A.kt","children":[]}]}]}]""",
+                """{"method":"com.example.A.callB","sourceFile":"A.kt","children":[],"shownAbove":true}]}]}]""",
             result,
         )
     }

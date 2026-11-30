@@ -4,8 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Field report (greitt, v0.1.116): after `cnavMoveClass` moved a test into `polls.model`, the file
- * kept its now-same-package `import no.mikill.greitt.polls.model.*` lines.
+ * Field report (project-a, v0.1.116): after `cnavMoveClass` moved a test into `polls.model`, the file
+ * kept its now-same-package `import com.example.fieldtest.polls.model.*` lines.
  */
 class MoveClassImportCleanupTest {
 

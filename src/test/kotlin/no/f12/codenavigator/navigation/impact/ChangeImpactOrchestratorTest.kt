@@ -97,18 +97,18 @@ class ChangeImpactOrchestratorTest {
 
     @Test
     fun `the change impact names the Ktor endpoints it reaches, their guards, and the tests that call them over HTTP`() {
-        val output = run("pattern" to "IdProofService.submit", "format" to "llm")
+        val output = run("pattern" to "OrderService.submit", "format" to "llm")
         val impact = output.impact!!
 
         assertEquals(
-            listOf("POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)"),
+            listOf("POST /api/v1/orders/submit, inside withOrderSubmitRole → authenticate(orders)"),
             impact.endpoints.map { it.toString() },
         )
-        assertEquals(setOf("com.example.variants.ktorroutes.IdProofRoutesTest"), impact.testClasses.map { it.toString() }.toSet())
+        assertEquals(setOf("com.example.variants.ktorroutes.OrderHarness", "com.example.variants.ktorroutes.OrderHarnessUse", "com.example.variants.ktorroutes.OrderRoutesTest"), impact.testClasses.map { it.toString() }.toSet())
         assertTrue(impact.impacted.none { it.method.className.toString().contains('$') }, "compiler-made bodies collapse: ${impact.impacted}")
-        assertEquals(listOf("com.example.variants.ktorroutes.IdProofRoutesKt.module"), impact.entryPoints.map { it.method.qualifiedName }, "a test calling it doesn't stop it being an entry point")
+        assertEquals(listOf("com.example.variants.ktorroutes.OrderRoutesKt.module"), impact.entryPoints.map { it.method.qualifiedName }, "a test calling it doesn't stop it being an entry point")
         val text = ChangeImpactFormatter.format(impact, OutputFormat.LLM)
-        assertTrue(text.contains("Endpoints:\n  POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)"), text)
+        assertTrue(text.contains("Endpoints:\n  POST /api/v1/orders/submit, inside withOrderSubmitRole → authenticate(orders)"), text)
         assertTrue(text.lines().first().contains("1 endpoint"), text.lines().first())
     }
 
@@ -131,14 +131,17 @@ class ChangeImpactOrchestratorTest {
 
     @Test
     fun `only prints one section, one per line, for scripts`() {
-        val impact = run("pattern" to "IdProofService.submit").impact!!
+        val impact = run("pattern" to "OrderService.submit").impact!!
 
         assertEquals(
-            "POST /api/v1/id-proof/submit, inside withRegistrySubmitRole → authenticate(registry)",
+            "POST /api/v1/orders/submit, inside withOrderSubmitRole → authenticate(orders)",
             ChangeImpactFormatter.format(impact, OutputFormat.LLM, only = "endpoints"),
         )
-        assertEquals("com.example.variants.ktorroutes.IdProofRoutesTest", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "tests"))
-        assertEquals("""[{"verb":"POST","path":"/api/v1/id-proof/submit","guards":["withRegistrySubmitRole","authenticate(registry)"]}]""", ChangeImpactFormatter.format(impact, OutputFormat.JSON, only = "endpoints"))
+        assertEquals(
+            listOf("OrderHarness", "OrderHarnessUse", "OrderRoutesTest").joinToString("\n") { "com.example.variants.ktorroutes.$it" },
+            ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "tests"),
+        )
+        assertEquals("""[{"verb":"POST","path":"/api/v1/orders/submit","guards":["withOrderSubmitRole","authenticate(orders)"]}]""", ChangeImpactFormatter.format(impact, OutputFormat.JSON, only = "endpoints"))
     }
 
     @Test

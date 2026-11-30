@@ -66,7 +66,10 @@ object KotlinMethodFilter {
             methodName.startsWith("is") -> "is"
             else -> return false
         }
-        val propertyName = methodName.removePrefix(prefix).replaceFirstChar { it.lowercase() }
-        return propertyName in fieldNames
+        return propertyName(methodName.removePrefix(prefix)) in fieldNames
     }
+
+    /** The JavaBeans rule an accessor's name came from: AppId -> appId, but URL -> URL, BUSINESS_ZONE -> BUSINESS_ZONE. */
+    fun propertyName(afterPrefix: String): String =
+        if (afterPrefix.length > 1 && !afterPrefix[1].isLowerCase()) afterPrefix else afterPrefix.replaceFirstChar { it.lowercase() }
 }

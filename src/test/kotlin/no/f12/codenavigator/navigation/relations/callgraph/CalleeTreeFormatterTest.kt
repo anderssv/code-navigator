@@ -153,7 +153,7 @@ class CalleeTreeFormatterTest {
             """
             com.example.A.callB
               → com.example.B.callA (B.kt)
-                → com.example.A.callB (A.kt)
+                → com.example.A.callB (A.kt) (shown above)
             """.trimIndent(),
             result,
         )
@@ -325,7 +325,7 @@ class CalleeTreeFormatterTest {
         assertEquals(
             """
             com.example.Controller.handle
-              → com.example.Repository.save (Repository.kt) (+5 more implementors, use --max-implementors to see all)
+              → com.example.Repository.save (Repository.kt) (+5 more implementors, use ${no.f12.codenavigator.registry.toolText("{pf:max-implementors}")} to see all)
             """.trimIndent(),
             result,
         )
@@ -352,7 +352,7 @@ class CalleeTreeFormatterTest {
         assertEquals(
             """
             com.example.Controller.handle
-              → com.example.Repository.save (Repository.kt) (+1 more implementor, use --max-implementors to see all)
+              → com.example.Repository.save (Repository.kt) (+1 more implementor, use ${no.f12.codenavigator.registry.toolText("{pf:max-implementors}")} to see all)
             """.trimIndent(),
             result,
         )

@@ -19,22 +19,22 @@ class KtorRoutesTest {
     private val graph = CallGraphBuilder.buildTagged(dirs).data
     private val routes = KtorRoutes.scan(dirs.map { it.first }, graph)
     private val pkg = "com.example.variants.ktorroutes"
-    private val submitHandler = MethodRef(ClassName("$pkg.IdProofRoutesKt\$registerIdProofRoutes\$1\$1\$1"), "invokeSuspend")
+    private val submitHandler = MethodRef(ClassName("$pkg.OrderRoutesKt\$registerOrderRoutes\$1\$1\$1"), "invokeSuspend")
 
     @Test
     fun `a handler body is the endpoint with its full path, verb and the guards around it`() {
         val endpoint = routes.endpointsOf(submitHandler).single()
 
         assertEquals("POST", endpoint.verb)
-        assertEquals("/api/v1/id-proof/submit", endpoint.path)
-        assertEquals(listOf("withRegistrySubmitRole", "authenticate(registry)"), endpoint.guards)
+        assertEquals("/api/v1/orders/submit", endpoint.path)
+        assertEquals(listOf("withOrderSubmitRole", "authenticate(orders)"), endpoint.guards)
     }
 
     @Test
     fun `a route without guards has none`() {
         val status = routes.all().single { it.verb == "GET" }
 
-        assertEquals("/api/v1/id-proof/status/{id}", status.path)
+        assertEquals("/api/v1/orders/status/{id}", status.path)
         assertEquals(emptyList(), status.guards)
     }
 
@@ -42,11 +42,19 @@ class KtorRoutesTest {
     fun `tests that call an endpoint over HTTP are found from the path they use`() {
         val endpoint = routes.endpointsOf(submitHandler).single()
 
-        assertEquals(setOf(ClassName("$pkg.IdProofRoutesTest")), routes.testsCalling(endpoint))
+        assertEquals(setOf(ClassName("$pkg.OrderRoutesTest")), routes.testsCalling(endpoint))
     }
 
     @Test
     fun `a method that is not in a route has no endpoint`() {
-        assertTrue(routes.endpointsOf(MethodRef(ClassName("$pkg.IdProofService"), "submit")).isEmpty())
+        assertTrue(routes.endpointsOf(MethodRef(ClassName("$pkg.OrderService"), "submit")).isEmpty())
+    }
+
+    @Test
+    fun `routes a test harness installs again are not extra endpoints`() {
+        val all = routes.all()
+
+        assertEquals(listOf("GET /api/v1/orders/status/{id}", "POST /api/v1/orders/submit, inside withOrderSubmitRole → authenticate(orders)"), all.map { it.toString() }.sorted())
+        assertEquals(1, routes.endpointsOf(submitHandler).size)
     }
 }

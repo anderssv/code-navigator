@@ -139,3 +139,13 @@ class MangledCopyTest {
         }
     }
 }
+
+class CapitalisedPropertyAccessorTest {
+    @org.junit.jupiter.api.Test
+    fun `accessors of capitalised properties are recognised`() {
+        kotlin.test.assertTrue(KotlinMethodFilter.isAccessorForField("getBUSINESS_ZONE", setOf("BUSINESS_ZONE")))
+        kotlin.test.assertTrue(KotlinMethodFilter.isAccessorForField("getURL", setOf("URL")))
+        kotlin.test.assertTrue(KotlinMethodFilter.isAccessorForField("getAppId", setOf("appId")))
+        kotlin.test.assertEquals("BUSINESS_ZONE", KotlinMethodFilter.propertyName("BUSINESS_ZONE"))
+    }
+}

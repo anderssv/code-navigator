@@ -162,7 +162,7 @@ class CallerTreeFormatterTest {
             """
             com.example.B.callA
               ← com.example.A.callB (A.kt)
-                ← com.example.B.callA (B.kt)
+                ← com.example.B.callA (B.kt) (shown above)
             """.trimIndent(),
             result,
         )

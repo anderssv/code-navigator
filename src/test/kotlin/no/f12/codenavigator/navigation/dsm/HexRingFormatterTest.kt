@@ -232,7 +232,7 @@ class HexRingFormatterTest {
         assertFalse(text.contains("structural"))
     }
 
-    // Field report (greitt, v0.1.116): 35 of 43 adapters shared one reason and 13 of those one
+    // Field report (project-a, v0.1.116): 35 of 43 adapters shared one reason and 13 of those one
     // parameter type — invisible in the flat listing without a shell pipeline.
     @Test
     fun `summarises why classes were classified as adapters, with the dominant evidence types`() {

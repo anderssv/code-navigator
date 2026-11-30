@@ -77,7 +77,7 @@ Add `kotlin-compiler-embeddable` as a dependency for refactoring tasks. Use the 
 | Precision | Type-resolved | Name-based | Bytecode-verified |
 | Edits found | 10 | 6 | 6 |
 
-Tested on Greitt project (140 Kotlin files, Kotlin 2.3.21) renaming `DateToggleService.toggleAdminDate` → `toggleAdminDateSelection`.
+Tested on Project-A project (140 Kotlin files, Kotlin 2.3.21) renaming `DateToggleService.toggleAdminDate` → `toggleAdminDateSelection`.
 
 ## References
 

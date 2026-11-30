@@ -38,6 +38,8 @@ data class CallTreeNode(
     val branches: PlacedBody? = null,
     /** The depth limit stopped the walk here although this method has further callers/callees. */
     val cutAtDepth: Boolean = false,
+    /** Already expanded elsewhere in this answer: its callers/callees are listed there, not repeated here. */
+    val shownAbove: Boolean = false,
 )
 
 object CallTreeBuilder {
@@ -59,8 +61,12 @@ object CallTreeBuilder {
         maxImplementors: Int = DEFAULT_MAX_IMPLEMENTORS,
         inlineMethods: Set<MethodRef> = emptySet(),
     ): List<CallTreeNode> {
+        // One set across all roots: a method's callers/callees are expanded once in the whole answer. Per root, a
+        // setup function called from many harnesses and tests repeated the same subtrees until the output ran out of
+        // memory.
+        val visited = mutableSetOf<MethodRef>()
         return roots.map { method ->
-            buildNode(graph, method, maxDepth, direction, depth = 0, visited = mutableSetOf(), filter = filter, interfaceImplementors = interfaceImplementors, classToInterfaces = classToInterfaces, classAnnotations = classAnnotations, methodAnnotations = methodAnnotations, classAnnotationParameters = classAnnotationParameters, methodAnnotationParameters = methodAnnotationParameters, maxImplementors = maxImplementors, inlineMethods = inlineMethods)
+            buildNode(graph, method, maxDepth, direction, depth = 0, visited = visited, filter = filter, interfaceImplementors = interfaceImplementors, classToInterfaces = classToInterfaces, classAnnotations = classAnnotations, methodAnnotations = methodAnnotations, classAnnotationParameters = classAnnotationParameters, methodAnnotationParameters = methodAnnotationParameters, maxImplementors = maxImplementors, inlineMethods = inlineMethods)
         }
     }
 
@@ -139,6 +145,7 @@ object CallTreeBuilder {
             graph.sourceSetOf(method.className),
             isInline = isInlineMethod(method, inlineMethods),
             cutAtDepth = cutAtDepth,
+            shownAbove = !visitedCheck && direction.resolve(graph, method.className, method.methodName).any { filter == null || filter(it) },
         )
     }
 

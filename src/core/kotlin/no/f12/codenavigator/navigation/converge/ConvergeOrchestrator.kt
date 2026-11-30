@@ -42,8 +42,8 @@ object ConvergeOrchestrator {
 
     /**
      * Result count above which intersect output is likely inflated by DI/test-wiring noise rather than
-     * real production coupling. Chosen so a clean production run (e.g. this repo, ra-backend `--scope=prod`
-     * ~12 findings) stays quiet while a test-included run (ra-backend `--scope=all` ~55) trips the advisory.
+     * real production coupling. Chosen so a clean production run (e.g. this repo, project-b `--scope=prod`
+     * ~12 findings) stays quiet while a test-included run (project-b `--scope=all` ~55) trips the advisory.
      * A hint threshold, not a hard limit — the full result is always returned.
      */
     private const val NOISE_ADVISORY_THRESHOLD = 20

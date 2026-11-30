@@ -347,15 +347,15 @@ class RenameMethodRewriterTest {
     fun `renaming a method on an Impl also renames the interface and sibling implementors`() {
         val result = RenameMethodRewriter.rename(
             sourceRoots = listOf(testProjectSrc),
-            className = "com.example.variants.overridefamily.RaClientImpl",
+            className = "com.example.variants.overridefamily.ShopClientImpl",
             methodName = "getInfo",
             newName = "fetchInfo",
             preview = true,
             classesRoots = listOf(testProjectClasses),
         )
 
-        val change = result.changes.firstOrNull { it.filePath.endsWith("overridefamily/RaClient.kt") }
-        assertTrue(change != null, "Should change RaClient.kt. Changes: ${result.changes.map { it.filePath }}")
+        val change = result.changes.firstOrNull { it.filePath.endsWith("overridefamily/ShopClient.kt") }
+        assertTrue(change != null, "Should change ShopClient.kt. Changes: ${result.changes.map { it.filePath }}")
         // Impl, interface, AND sibling fake declarations must all be renamed so the override still resolves.
         assertTrue(!change.after.contains("fun getInfo("), "No old name should remain. Content:\n${change.after}")
         assertEquals(3, Regex("fun fetchInfo\\(").findAll(change.after).count(),
@@ -374,11 +374,11 @@ class RenameMethodRewriterTest {
 
     @Test
     fun `diagnoseNoChanges flags a declared method as generated or non-Kotlin`() {
-        // getInfo IS declared on RaClientImpl in bytecode; diagnoseNoChanges is only reached when the
+        // getInfo IS declared on ShopClientImpl in bytecode; diagnoseNoChanges is only reached when the
         // rename produced no .kt edits, which for a real declared method means it's generated/non-Kotlin.
         val d = RenameMethodRewriter.diagnoseNoChanges(
             listOf(testProjectClasses),
-            "com.example.variants.overridefamily.RaClientImpl",
+            "com.example.variants.overridefamily.ShopClientImpl",
             "getInfo",
         )
         assertTrue(d.message.contains("has no Kotlin declaration"), "Should flag as generated/non-Kotlin. Got: ${d.message}")
@@ -388,7 +388,7 @@ class RenameMethodRewriterTest {
     fun `diagnoseNoChanges offers a did-you-mean for a misspelled method`() {
         val d = RenameMethodRewriter.diagnoseNoChanges(
             listOf(testProjectClasses),
-            "com.example.variants.overridefamily.RaClientImpl",
+            "com.example.variants.overridefamily.ShopClientImpl",
             "getInfx",
         )
         assertTrue(d.message.contains("No method 'getInfx' found"), "Should say method not found. Got: ${d.message}")

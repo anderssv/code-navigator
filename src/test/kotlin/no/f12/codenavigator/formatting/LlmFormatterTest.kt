@@ -238,7 +238,7 @@ class LlmFormatterTest {
         val result = CallTreeFormatter.formatLlm(trees, CallDirection.CALLEES)
 
         assertEquals(
-            "com.example.Controller.handle Controller.kt\n  → com.example.Repository.save Repository.kt (+5 more implementors, use --max-implementors to see all)",
+            "com.example.Controller.handle Controller.kt\n  → com.example.Repository.save Repository.kt (+5 more implementors, use ${no.f12.codenavigator.registry.toolText("{pf:max-implementors}")} to see all)",
             result,
         )
     }

@@ -18,9 +18,7 @@ object ChangeImpactFormatter {
     /** A changed property shows up as its getter/setter (and a data class's componentN/copy): one line per class. */
     private data class ChangedList(val methods: List<String>, val properties: Map<String, Set<String>>)
 
-    /** The JavaBeans rule the getter name came from: getGaiaId -> gaiaId, but getURL -> URL, getBUSINESS_ZONE -> BUSINESS_ZONE. */
-    private fun propertyName(afterPrefix: String): String =
-        if (afterPrefix.length > 1 && !afterPrefix[1].isLowerCase()) afterPrefix else afterPrefix.replaceFirstChar { it.lowercase() }
+    private fun propertyName(afterPrefix: String): String = no.f12.codenavigator.navigation.bytecode.KotlinMethodFilter.propertyName(afterPrefix)
 
     private fun ChangeImpact.changedList(): ChangedList {
         val methods = mutableListOf<String>()
@@ -139,7 +137,7 @@ object ChangeImpactFormatter {
         if (impact.endpoints.isNotEmpty()) {
             appendLine()
             appendLine("Endpoints:")
-            impact.endpoints.forEach { appendLine("  $it") }
+            appendLine(EndpointGrouping.render(impact.endpoints, indent = "  "))
         }
         if (impact.entryPoints.isNotEmpty()) {
             appendLine()

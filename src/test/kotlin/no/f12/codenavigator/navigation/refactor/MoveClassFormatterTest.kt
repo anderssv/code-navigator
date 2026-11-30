@@ -177,7 +177,7 @@ class MoveClassFormatterTest {
         assertTrue(output.contains("com.example.domain.AccountService"), "Should mention full target. Output:\n$output")
     }
 
-    // Field report (greitt, v0.1.116): nothing in the output said the file had been relocated, so a
+    // Field report (project-a, v0.1.116): nothing in the output said the file had been relocated, so a
     // follow-up `git mv` was attempted on an already-moved file.
     @Test
     fun `applied output states the destination path of the moved file`() {

@@ -227,10 +227,10 @@ class CycleDetectorTest {
 
     @Test
     fun `root-package classes truncated to wrong name still detected as cycles`() {
-        val rootPkg = PackageName("no.mikill.greitt")
+        val rootPkg = PackageName("com.example.fieldtest")
         val deps = listOf(
-            PackageDependency(PackageName("no.mikill.greitt.admin"), PackageName("no.mikill.greitt"), ClassName("no.mikill.greitt.admin.AdminRoutesKt"), ClassName("no.mikill.greitt.AppDependencies")),
-            PackageDependency(PackageName("no.mikill.greitt"), PackageName("no.mikill.greitt.admin"), ClassName("no.mikill.greitt.RoutesKt"), ClassName("no.mikill.greitt.admin.AdminRoutesKt")),
+            PackageDependency(PackageName("com.example.fieldtest.admin"), PackageName("com.example.fieldtest"), ClassName("com.example.fieldtest.admin.AdminRoutesKt"), ClassName("com.example.fieldtest.AppDependencies")),
+            PackageDependency(PackageName("com.example.fieldtest"), PackageName("com.example.fieldtest.admin"), ClassName("com.example.fieldtest.RoutesKt"), ClassName("com.example.fieldtest.admin.AdminRoutesKt")),
         )
         val matrix = DsmMatrixBuilder.build(deps, rootPkg, 2)
 

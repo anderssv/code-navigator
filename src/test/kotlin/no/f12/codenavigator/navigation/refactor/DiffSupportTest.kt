@@ -129,7 +129,7 @@ class DiffSupportTest {
         assertContains(combined, "--- a/B.kt")
     }
 
-    // Field report (greitt, v0.1.116): `--- a//Users/...` — the path was already absolute.
+    // Field report (project-a, v0.1.116): `--- a//Users/...` — the path was already absolute.
     @Test
     fun `an absolute file path does not double the separator after the a and b prefixes`() {
         val diff = computeUnifiedDiff("/Users/me/src/Foo.kt", "one\n", "two\n")

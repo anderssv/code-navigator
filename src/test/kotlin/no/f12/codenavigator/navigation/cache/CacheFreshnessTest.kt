@@ -85,7 +85,7 @@ class CacheFreshnessTest {
         assertFalse(CacheFreshness.isFresh(cacheFile, listOf(classesDir, secondDir)))
     }
 
-    // Field-verified (greitt, 0.1.118-SNAPSHOT): deleting a class left every surviving file older
+    // Field-verified (project-a, 0.1.118-SNAPSHOT): deleting a class left every surviving file older
     // than the cache, so the cache stayed "fresh" and kept serving the deleted class. A gate that
     // fired could not be turned green again without wiping build/cnav by hand.
     @Test

@@ -60,7 +60,7 @@ class LambdaAndCoroutineCallersTest {
     fun `a function called without its default arguments has the real caller, not the default bridge`() {
         val facade = ClassName("com.example.variants.defaultargs.NormalizationKt")
 
-        assertTrue(MethodRef(facade, "normalize") in graph.callersOf(facade, "biometric"), "${graph.callersOf(facade, "biometric")}")
+        assertTrue(MethodRef(facade, "normalize") in graph.callersOf(facade, "signature"), "${graph.callersOf(facade, "signature")}")
     }
 
     @Test

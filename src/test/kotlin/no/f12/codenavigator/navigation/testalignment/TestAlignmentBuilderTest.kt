@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The three cases come from the field report that asked for this check (greitt, v0.1.116): a test in
+ * The three cases come from the field report that asked for this check (project-a, v0.1.116): a test in
  * the wrong package, two test classes sharing a simple name, and a test named after nothing that
  * exists. All three were real defects that no dependency metric registered, before or after the fix.
  */
@@ -123,7 +123,7 @@ class TestAlignmentBuilderTest {
         assertEquals(1, result.violationCount)
     }
 
-    // Field verification (greitt, 0.1.118-SNAPSHOT): 11 of 15 name findings were this exact shape —
+    // Field verification (project-a, 0.1.118-SNAPSHOT): 11 of 15 name findings were this exact shape —
     // a test sitting next to a production file of the matching name, driving the domain type its
     // subject is an extension of. Asserting is calling; that is not a defect.
     @Test

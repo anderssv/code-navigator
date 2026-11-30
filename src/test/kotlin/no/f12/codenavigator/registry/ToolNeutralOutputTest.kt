@@ -14,7 +14,7 @@ class ToolNeutralOutputTest {
     private val exempt = setOf("TaskRegistry.kt", "TaskDocs.kt", "TaskDoc.kt", "BuildTool.kt", "AgentHelpText.kt", "HelpText.kt", "ConfigHelpText.kt",
         "Git.kt", "GitLogRunner.kt", "GitChangedLines.kt", "GitDiffRunner.kt")
     private fun isComment(line: String) = line.trimStart().let { it.startsWith("*") || it.startsWith("//") || it.startsWith("/**") }
-    private val gradleSpelling = Regex(""""[^"\n]*(\bcnav[A-Z][A-Za-z]+|(?<![\w-])--[a-z][a-z-]+=)[^"\n]*"""")
+    private val gradleSpelling = Regex(""""[^"\n]*(\bcnav[A-Z][A-Za-z]+|(?<![\w-])--[a-z][a-z-]+(?:=|\s+to\b))[^"\n]*"""")
 
     @Test
     fun `core output doesn't spell tasks or options the gradle way`() {

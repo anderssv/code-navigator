@@ -166,22 +166,22 @@ class ChangeImpactAnalyzerTest {
 
     @Test
     fun `changed property accessors fold into one line per class`() {
-        val changed = setOf(m("Proof", "getGaiaId"), m("Proof", "getArchiveId"), m("Proof", "isActive"), m("Proof", "component1"), m("Proof", "copy"), m("Svc", "run"))
+        val changed = setOf(m("Proof", "getAppId"), m("Proof", "getArchiveId"), m("Proof", "isActive"), m("Proof", "component1"), m("Proof", "copy"), m("Svc", "run"))
         val impact = ChangeImpactAnalyzer.analyze(CallGraph(emptyMap()), seeds = changed, maxDepth = 5)
 
         val text = no.f12.codenavigator.navigation.impact.ChangeImpactFormatter.format(impact, no.f12.codenavigator.config.OutputFormat.LLM)
 
-        assertTrue(text.contains("Changed:\n  a.Proof: properties archiveId, gaiaId, isActive\n  a.Svc.run\n"), text)
+        assertTrue(text.contains("Changed:\n  a.Proof: properties appId, archiveId, isActive\n  a.Svc.run\n"), text)
         assertTrue(text.lines().first().startsWith("Change impact of 1 method and 3 properties in 2 classes:"), text.lines().first())
     }
 
     @Test
     fun `property names that start with capitals keep them`() {
-        val changed = setOf(m("ConstantsKt", "getBUSINESS_ZONE"), m("ConstantsKt", "getSUPPORTED_LANGUAGES"), m("ConstantsKt", "getURL"), m("ConstantsKt", "getGaiaId"), m("Svc", "run"))
+        val changed = setOf(m("ConstantsKt", "getBUSINESS_ZONE"), m("ConstantsKt", "getSUPPORTED_LANGUAGES"), m("ConstantsKt", "getURL"), m("ConstantsKt", "getAppId"), m("Svc", "run"))
         val impact = ChangeImpactAnalyzer.analyze(CallGraph(emptyMap()), seeds = changed, maxDepth = 5)
 
         val text = no.f12.codenavigator.navigation.impact.ChangeImpactFormatter.format(impact, no.f12.codenavigator.config.OutputFormat.LLM)
 
-        assertTrue(text.contains("a.ConstantsKt: properties BUSINESS_ZONE, SUPPORTED_LANGUAGES, URL, gaiaId"), text)
+        assertTrue(text.contains("a.ConstantsKt: properties BUSINESS_ZONE, SUPPORTED_LANGUAGES, URL, appId"), text)
     }
 }

@@ -188,7 +188,7 @@ class AdapterDetectorTest {
     @Test
     fun `a class whose only external reference is javax-xml-datatype is not a sink adapter`() {
         val service = ClassName("com.app.polls.PollService")
-        val errorResponse = ClassName("no.bankid.ra.ErrorResponse")
+        val errorResponse = ClassName("com.example.shop.ErrorResponse")
 
         val findings = AdapterDetector.detect(
             projectClasses = setOf(service, errorResponse),
@@ -644,7 +644,7 @@ class AdapterDetectorTest {
 
     @Test
     fun `extraValuePackages also suppresses a FRAMEWORK_SIGNATURE finding, not just SINK_WITH_EXTERNAL_CALLS`() {
-        // A real, reproducible case from a field-tested project (greitt): declaring
+        // A real, reproducible case from a field-tested project (project-a): declaring
         // "jakarta.validation." a value package via cnav-config.json fixed classes that only *called*
         // it, but not a class naming a jakarta.validation type in its own signature -- extraValuePackages
         // was only threaded into isLibraryType (the SINK_WITH_EXTERNAL_CALLS check), never into

@@ -59,10 +59,10 @@ class BalanceBuilderTest {
 
     @Test
     fun `deeply nested packages at the same ring are not danger`() {
-        // Regression: lexical distance flagged ktor.routes.v1.bankid → services as DANGER
+        // Regression: lexical distance flagged ktor.routes.v1.payments → services as DANGER
         // purely because of nesting depth. With ring-separation distance, co-located
         // features at the same ring score distance 0 — not danger.
-        val pkgA = PackageName("com.example.ktor.routes.v1.bankid")
+        val pkgA = PackageName("com.example.ktor.routes.v1.payments")
         val pkgB = PackageName("com.example.services")
 
         val strength = StrengthResult(
@@ -74,7 +74,7 @@ class BalanceBuilderTest {
         val rings = mapOf(pkgA to 2, pkgB to 2)
         val volatility = PackageVolatilityResult(
             entries = listOf(
-                volatility("com.example.ktor.routes.v1.bankid", revisions = 50),
+                volatility("com.example.ktor.routes.v1.payments", revisions = 50),
                 volatility("com.example.services", revisions = 40),
             ),
         )

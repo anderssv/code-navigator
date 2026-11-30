@@ -67,6 +67,15 @@ class CallGraph(
     fun callersOf(className: ClassName, methodName: String): Set<MethodRef> =
         calleeToCallers[MethodRef(className, methodName)] ?: emptySet()
 
+    /**
+     * The functions written in the source when any match: `install` also matches the lambdas the compiler made of it
+     * (`App${'$'}install${'$'}1`, `install${'$'}lambda${'$'}0`), which aren't what the pattern names. Only lambdas when only they match.
+     */
+    private fun List<MethodRef>.preferWritten(): List<MethodRef> {
+        fun compilerMade(m: MethodRef) = m.className.isSynthetic() || "${'$'}lambda${'$'}" in m.methodName
+        return filterNot(::compilerMade).ifEmpty { this }
+    }
+
     fun calleesOf(className: ClassName, methodName: String): Set<MethodRef> =
         callerToCallees[MethodRef(className, methodName)] ?: emptySet()
 
@@ -75,6 +84,7 @@ class CallGraph(
         val directMatches = allMethods
             .filter { regex.containsMatchIn(it.qualifiedName) }
             .sortedBy { it.qualifiedName }
+            .preferWritten()
         if (directMatches.isNotEmpty()) return directMatches
 
         val innerClassExpanded = expandInnerClassMethods(pattern)

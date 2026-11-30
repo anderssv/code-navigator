@@ -28,7 +28,8 @@ class KtorRoutes private constructor(
     private val graph: CallGraph,
 ) {
 
-    internal enum class Kind { VERB, ROUTE, AUTH, WRAPPER, OTHER }
+    /** ROOT: `routing { }`, where a route tree starts; what calls it (an app module, a test) isn't part of the routes. */
+    internal enum class Kind { ROOT, VERB, ROUTE, AUTH, WRAPPER, OTHER }
 
     internal sealed interface Lambda {
         data class Method(val ref: MethodRef) : Lambda
@@ -37,7 +38,8 @@ class KtorRoutes private constructor(
 
     internal data class Def(val caller: MethodRef, val kind: Kind, val name: String, val strings: List<String>, val lambda: Lambda, val target: MethodRef)
 
-    private data class Context(val segments: List<String>, val guards: List<String>)
+    /** [viaTest]: reached through test code, e.g. an E2E harness that installs the app's routes itself. */
+    private data class Context(val segments: List<String>, val guards: List<String>, val viaTest: Boolean = false)
 
     fun all(): List<Endpoint> = defs.filter { it.kind == Kind.VERB }.flatMap(::endpointsFor).distinct()
 
@@ -73,7 +75,10 @@ class KtorRoutes private constructor(
     }
 
     private fun endpointsFor(verb: Def): List<Endpoint> =
-        contexts(verb.caller, mutableSetOf(), 0).map { ctx ->
+        contexts(verb.caller, mutableSetOf(), 0)
+            // The app's own registration wins: a test harness installing the same routes isn't another endpoint.
+            .let { all -> all.filterNot { it.viaTest }.ifEmpty { all } }
+            .map { ctx ->
             Endpoint(verb.name, joinPath(ctx.segments + verb.strings.lastOrNull().orEmpty()), ctx.guards)
         }
 
@@ -84,19 +89,24 @@ class KtorRoutes private constructor(
         if (defs.isEmpty()) {
             val callers = graph.callersOf(body.className, body.methodName)
             if (callers.isEmpty()) return listOf(Context(emptyList(), emptyList()))
-            return callers.flatMap { contexts(it, seen.toMutableSet(), depth + 1) }.distinct()
+            return callers.flatMap { caller -> contexts(caller, seen.toMutableSet(), depth + 1) }.distinct()
         }
         return defs.flatMap { def ->
-            contexts(def.caller, seen.toMutableSet(), depth + 1).map { parent ->
+            // The root of a route tree: a harness installing the app's routes from test code roots them in a test.
+            if (def.kind == Kind.ROOT) return@flatMap listOf(Context(emptyList(), emptyList(), viaTest = graph.sourceSetOf(def.caller.className) == SourceSet.TEST))
+            contexts(def.caller, seen.toMutableSet(), depth + 1).map { it.throughTest(def.caller) }.map { parent ->
                 when (def.kind) {
                     Kind.ROUTE -> parent.copy(segments = parent.segments + def.strings.lastOrNull().orEmpty())
                     Kind.AUTH -> parent.copy(guards = parent.guards + "authenticate(${def.strings.joinToString(", ")})")
                     Kind.WRAPPER -> parent.copy(guards = parent.guards + def.name + guardsInside(def.target))
-                    Kind.VERB, Kind.OTHER -> parent
+                    Kind.ROOT, Kind.VERB, Kind.OTHER -> parent
                 }
             }
         }.distinct()
     }
+
+    private fun Context.throughTest(method: MethodRef) =
+        if (viaTest || graph.sourceSetOf(method.className) != SourceSet.TEST) this else copy(viaTest = true)
 
     /** authenticate(…) applied inside a project wrapper function, so the wrapper's guard is spelled out. */
     private fun guardsInside(function: MethodRef): List<String> =
@@ -157,6 +167,7 @@ class KtorRoutes private constructor(
                                 val kind = when {
                                     calleeOwner.startsWith("io/ktor/server/routing/") && bare in VERBS -> Kind.VERB
                                     calleeOwner.startsWith("io/ktor/server/routing/") && bare == "route" -> Kind.ROUTE
+                                    calleeOwner.startsWith("io/ktor/server/routing/") && bare == "routing" -> Kind.ROOT
                                     calleeOwner.startsWith("io/ktor/server/auth/") && bare.startsWith("authenticate") -> Kind.AUTH
                                     cls in project -> Kind.WRAPPER
                                     else -> Kind.OTHER

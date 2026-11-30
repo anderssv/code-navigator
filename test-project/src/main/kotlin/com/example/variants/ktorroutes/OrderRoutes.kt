@@ -9,15 +9,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-class IdProofService {
+class OrderService {
     suspend fun submit(id: String): String = id
 }
 
-fun Route.withRegistrySubmitRole(build: Route.() -> Unit) = authenticate("registry") { build() }
+fun Route.withOrderSubmitRole(build: Route.() -> Unit) = authenticate("orders") { build() }
 
-fun Route.registerIdProofRoutes(service: IdProofService) {
-    route("/api/v1/id-proof") {
-        withRegistrySubmitRole {
+fun Route.registerOrderRoutes(service: OrderService) {
+    route("/api/v1/orders") {
+        withOrderSubmitRole {
             post("/submit") { call.respondText(service.submit("x")) }
         }
         get("/status/{id}") { call.respondText("ok") }
@@ -25,5 +25,5 @@ fun Route.registerIdProofRoutes(service: IdProofService) {
 }
 
 fun Application.module() {
-    routing { registerIdProofRoutes(IdProofService()) }
+    routing { registerOrderRoutes(OrderService()) }
 }

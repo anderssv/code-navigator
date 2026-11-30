@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 
 class ServiceTierDetectorTest {
 
-    private val raClient = ClassName("com.app.ra.RAClient")
-    private val raClientImpl = ClassName("com.app.ra.RAClientImpl")
+    private val raClient = ClassName("com.app.ra.ShopClient")
+    private val raClientImpl = ClassName("com.app.ra.ShopClientImpl")
     private val resetService = ClassName("com.app.passwordreset.ResetPasswordService")
     private val sessionAndKey = ClassName("com.app.passwordreset.SessionAndPublicKey")
     private val domainValue = ClassName("com.app.domain.Money")
@@ -185,7 +185,7 @@ class ServiceTierDetectorTest {
 
     @Test
     fun `portBypassViolations excludes a class and its own Kt file facade`() {
-        val raClientImplFacade = ClassName("com.app.ra.RAClientImplKt")
+        val raClientImplFacade = ClassName("com.app.ra.ShopClientImplKt")
         val graph = RingGraph(
             classes = setOf(raClient, raClientImpl, raClientImplFacade),
             interfaces = setOf(raClient),

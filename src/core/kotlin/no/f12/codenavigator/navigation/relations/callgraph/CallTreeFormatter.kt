@@ -100,13 +100,15 @@ object CallTreeFormatter {
         return "@${frameworkAnnotation.name.simpleName()} is a ${frameworkAnnotation.framework} entry point; invoked by the framework at runtime."
     }
 
-    /** " (+N more implementors, use --max-implementors=N to see all)" or "" when nothing was collapsed. */
-    internal fun collapsedImplementorsTag(node: CallTreeNode): String =
-        if (node.collapsedImplementorCount > 0) {
-            " (+${node.collapsedImplementorCount} more implementor${if (node.collapsedImplementorCount == 1) "" else "s"}, use --max-implementors to see all)"
+    /** Collapsed implementors, and "shown above" for a method whose callers/callees are already listed. */
+    internal fun collapsedImplementorsTag(node: CallTreeNode): String {
+        val collapsed = if (node.collapsedImplementorCount > 0) {
+            no.f12.codenavigator.registry.toolText(" (+${node.collapsedImplementorCount} more implementor${if (node.collapsedImplementorCount == 1) "" else "s"}, use {pf:max-implementors} to see all)")
         } else {
             ""
         }
+        return collapsed + if (node.shownAbove) " (shown above)" else ""
+    }
 
     /**
      * When a pattern matches multiple methods all in the same class, and the pattern
@@ -153,6 +155,7 @@ object CallTreeFormatter {
             "branches" to node.branches?.let { JsonRaw(BranchFormatter.renderJson(it)) },
             "frameworkEntryPointHint" to hint,
             "collapsedImplementorCount" to if (node.collapsedImplementorCount > 0) node.collapsedImplementorCount else null,
+            "shownAbove" to if (node.shownAbove) true else null,
             "inline" to if (node.isInline) true else null,
             "incompleteReason" to inlineWarning,
         )

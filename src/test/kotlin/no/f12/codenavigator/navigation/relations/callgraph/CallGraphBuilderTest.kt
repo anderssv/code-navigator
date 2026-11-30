@@ -380,7 +380,7 @@ class CallGraphBuilderTest {
 
     @Test
     fun `findMethods expands property with fully qualified class name`() {
-        val getter = MethodRef(ClassName("no.mikill.greitt.AppDependencies"), "getParticipantService")
+        val getter = MethodRef(ClassName("com.example.fieldtest.AppDependencies"), "getParticipantService")
         val graph = CallGraph(
             mapOf(getter to emptySet()),
         )
@@ -393,7 +393,7 @@ class CallGraphBuilderTest {
 
     @Test
     fun `findMethods expands property across inner class boundary`() {
-        val getter = MethodRef(ClassName("no.mikill.greitt.AppDependencies\$Services"), "getParticipantService")
+        val getter = MethodRef(ClassName("com.example.fieldtest.AppDependencies\$Services"), "getParticipantService")
         val graph = CallGraph(
             mapOf(getter to emptySet()),
         )

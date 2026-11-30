@@ -70,8 +70,8 @@ class TestCouplingFormatterTest {
                 TestCouplingViolation(
                     testClass = ClassName("com.example.SearchServiceTest"),
                     testMethod = "testSearch",
-                    portInterface = ClassName("com.example.RARepository"),
-                    portMethod = MethodRef(ClassName("com.example.RAClient"), "search"),
+                    portInterface = ClassName("com.example.ShopRepository"),
+                    portMethod = MethodRef(ClassName("com.example.ShopClient"), "search"),
                 ),
             ),
             testClassNonPortCalls = mapOf(ClassName("com.example.SearchServiceTest") to 3),
@@ -81,7 +81,7 @@ class TestCouplingFormatterTest {
 
         assertContains(output, "SearchServiceTest")
         assertContains(output, "MIXED")
-        assertContains(output, "RARepository.search")
+        assertContains(output, "ShopRepository.search")
         assertContains(output, "confidence=")
     }
 }

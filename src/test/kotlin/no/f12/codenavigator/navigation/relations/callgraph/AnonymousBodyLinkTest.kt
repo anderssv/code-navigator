@@ -183,10 +183,10 @@ class AnonymousBodyLinkTest {
 
     @Test
     fun `a lambda in a function with a mangled JVM name (Result or value-class return) maps to that function`() {
-        val body = "Client\$submitIdProof\$2"
-        val g = graph(emptyMap(), mapOf("Client" to setOf("submitIdProof-gIAlu-s"), body to setOf("<init>", "invokeSuspend", "invoke", "create")))
+        val body = "Client\$submitBooking\$2"
+        val g = graph(emptyMap(), mapOf("Client" to setOf("submitBooking-gIAlu-s"), body to setOf("<init>", "invokeSuspend", "invoke", "create")))
 
-        assertEquals(ref("Client", "submitIdProof-gIAlu-s"), g.sourceMethodOf(ref(body, "invokeSuspend")))
+        assertEquals(ref("Client", "submitBooking-gIAlu-s"), g.sourceMethodOf(ref(body, "invokeSuspend")))
     }
 
     @Test

@@ -37,7 +37,7 @@ class MoveFileReportedBugsTest {
         assertTrue(result.error == null, "unexpected error: ${result.error}")
         assertTrue(result.movedFilePath!!.endsWith("users/NotAvailable.kt"), "moved: ${result.movedFilePath}")
         assertTrue(result.newFilePath!!.endsWith("users/web/NotAvailable.kt"), "new path: ${result.newFilePath}")
-        assertEquals(null, result.change("BankIdLookup.kt"), "a file in a subpackage must not be touched: ${result.changes.map { it.filePath }}")
+        assertEquals(null, result.change("IdentityLookup.kt"), "a file in a subpackage must not be touched: ${result.changes.map { it.filePath }}")
         assertTrue(result.change("NotAvailable.kt")!!.after.contains("package $pkg.users.web\n"))
     }
 
@@ -45,7 +45,7 @@ class MoveFileReportedBugsTest {
     fun `a file in a subpackage never has its package line rewritten as if it were in the old package`() {
         val result = move("users/Texts.kt", "$pkg.users.web")
 
-        for (name in listOf("BankIdLookup.kt", "Model.kt")) {
+        for (name in listOf("IdentityLookup.kt", "Model.kt")) {
             assertEquals(null, result.change(name)?.after?.takeIf { it.contains("users.web.ods") || it.contains("users.web.model") }, "$name was rewritten")
         }
     }

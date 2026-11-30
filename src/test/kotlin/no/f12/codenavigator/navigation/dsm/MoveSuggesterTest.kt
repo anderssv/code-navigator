@@ -430,7 +430,7 @@ class MoveSuggesterTest {
         )
     }
 
-    // Field report (greitt, v0.1.116): every service in `polls` was told to move into `polls.model`,
+    // Field report (project-a, v0.1.116): every service in `polls` was told to move into `polls.model`,
     // its own pure-domain sub-package. Gravity counted child-package edges as "elsewhere", which is
     // exactly what layering produces — and following the advice converges on one giant package.
     @Test
@@ -509,7 +509,7 @@ class MoveSuggesterTest {
         assertTrue(withoutTests.suggestions.isEmpty())
     }
 
-    // Field verification (greitt, 0.1.118-SNAPSHOT): `ParticipantFormComponentsKt -> kotlinx.html`.
+    // Field verification (project-a, 0.1.118-SNAPSHOT): `ParticipantFormComponentsKt -> kotlinx.html`.
     // Extension-function receiver gravity can point at a library package, which is never somewhere a
     // class can actually move to.
     @Test

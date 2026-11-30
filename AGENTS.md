@@ -26,7 +26,7 @@ Never leave a pre-existing bug you notice while working, even if it's unrelated 
 
 ### Testing in local projects
 
-When testing changes in a local project (e.g., Greitt):
+When testing changes in a local project (e.g., Project-A):
 1. Publish locally: `mise exec -- ./gradlew publishToMavenLocal`
 2. In the target project, update `settings.gradle.kts` to include `mavenLocal()` in `pluginManagement { repositories { ... } }`
 3. Update the plugin version to the current SNAPSHOT (e.g., `0.1.90-SNAPSHOT`)

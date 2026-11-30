@@ -167,15 +167,15 @@ class ClassComplexityAnalyzerTest {
     @Test
     fun `generated inner classes are excluded from matching`() {
         val graph = testCallGraph(
-            method("com.example.RAClient", "getInfo") to method("com.example.Repo", "save"),
-            method("com.example.RAClient\$getInfo\$1", "invokeSuspend") to method("com.example.Repo", "save"),
-            method("com.example.RAClient\$Companion", "create") to method("com.example.Repo", "save"),
+            method("com.example.ShopClient", "getInfo") to method("com.example.Repo", "save"),
+            method("com.example.ShopClient\$getInfo\$1", "invokeSuspend") to method("com.example.Repo", "save"),
+            method("com.example.ShopClient\$Companion", "create") to method("com.example.Repo", "save"),
         )
 
-        val result = ClassComplexityAnalyzer.analyze(graph, "RAClient", projectOnly = true)
+        val result = ClassComplexityAnalyzer.analyze(graph, "ShopClient", projectOnly = true)
 
         val classNames = result.map { it.className.value }
-        assertEquals(listOf("com.example.RAClient"), classNames, "Only the real class should match, not \$-inner classes")
+        assertEquals(listOf("com.example.ShopClient"), classNames, "Only the real class should match, not \$-inner classes")
     }
 
     @Test

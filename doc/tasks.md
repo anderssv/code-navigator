@@ -1377,7 +1377,7 @@ JSON output (--format=json):
   {"changed": ["a.Person.actionsOn"], "summary": "...", "cutAtDepth": 0,
    "impacted": [{"method": "a.web.Page.section", "distance": 1, "sourceFile": "Page.kt", "line": 7, "sourceSet": "prod", "framework": null}],
    "entryPoints": [...same shape...], "testClasses": ["a.PersonTest"],
-   "endpoints": [{"verb": "POST", "path": "/api/v1/x", "guards": ["authenticate(registry)"]}]}  ("entryPointRules" only with verbose)
+   "endpoints": [{"verb": "POST", "path": "/api/v1/x", "guards": ["authenticate(orders)"]}]}  ("entryPointRules" only with verbose)
 
 Reading the results:
 - The first line is a summary; read it before the rest. A large number with few entry points usually means a widely used helper.

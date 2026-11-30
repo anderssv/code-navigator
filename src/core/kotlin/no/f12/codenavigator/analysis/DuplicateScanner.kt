@@ -38,7 +38,7 @@ object DuplicateScanner {
      * Drops `package` and `import` declarations before matching. Two files in the same framework
      * importing the same symbols tokenize identically, so on a Ktor/Spring codebase the import
      * headers alone produce a long run of "duplicates" that nobody can act on — they buried the
-     * real body-level findings (field report: 14 of 29 blocks on greitt were import headers).
+     * real body-level findings (field report: 14 of 29 blocks on project-a were import headers).
      */
     internal fun stripHeaderDeclarations(tokens: List<SourceToken>): List<SourceToken> {
         val headerLines = mutableSetOf<Int>()

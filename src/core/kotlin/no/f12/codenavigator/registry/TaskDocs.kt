@@ -110,7 +110,7 @@ object TaskDocs {
                 """{"changed": ["a.Person.actionsOn"], "summary": "...", "cutAtDepth": 0,""",
                 """ "impacted": [{"method": "a.web.Page.section", "distance": 1, "sourceFile": "Page.kt", "line": 7, "sourceSet": "prod", "framework": null}],""",
                 """ "entryPoints": [...same shape...], "testClasses": ["a.PersonTest"],""",
-                """ "endpoints": [{"verb": "POST", "path": "/api/v1/x", "guards": ["authenticate(registry)"]}]}  ("entryPointRules" only with verbose)""",
+                """ "endpoints": [{"verb": "POST", "path": "/api/v1/x", "guards": ["authenticate(orders)"]}]}  ("entryPointRules" only with verbose)""",
             ),
             caveats = listOf("Default depth is 5; the summary says when the limit cut branches off."),
             related = listOf("find-callers", "find-usages", "call-paths", "changed-since"),

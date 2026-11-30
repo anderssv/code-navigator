@@ -194,7 +194,7 @@ class RingGraphBuilderTest {
     }
 
     // --- PORT_IMPLEMENTATION: a port implementation is classified with the adapter it stands in for.
-    // greitt (the project that prompted this) has exactly one port with two implementors, so it cannot
+    // project-a (the project that prompted this) has exactly one port with two implementors, so it cannot
     // exercise the over-reach risk at all. These cover it directly.
 
     private val port = ClassName("com.app.notification.EmailClient")

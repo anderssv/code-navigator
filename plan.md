@@ -108,7 +108,7 @@ re-reads all class files several times (freshness walk, annotation/inline/dead-c
 a full m×n table (~1.6 GB at 20k lines) and the text diff compares by position. Measure on a large project first.
 
 ### Help, size and duplicates
-**Value: medium** · **Complexity: low** · FUTURE · Source: review 2026-11 (help) + field-test(ra-backend)
+**Value: medium** · **Complexity: low** · FUTURE · Source: review 2026-11 (help) + field-test(project-b)
 
 - duplicates reports pairs only (a block copied 3 times shows as several pairs); `--min-tokens` ≤ 0 crashes; it is
   dominated by generated files (old item "`cnavDuplicates` is dominated by generated files": add `--exclude` and
@@ -251,7 +251,7 @@ Safety:
 - "High" operations blocked on BindingContext. Consider Martin delegation until we add support.
 
 ### Pass-through services
-**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(greitt) + design review
+**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(project-a) + design review
 
 A service-tier class that adds a layer of indirection without absorbing any logic — the mirror image of the adapter-coupling check above (there, logic is missing from where it belongs; here, a class exists but is empty ceremony).
 
@@ -297,7 +297,7 @@ Also the prerequisite for meta-annotation traversal in dead code, and for find-u
 `--classpath=true` to scan full runtime classpath. Applies to list/find/class/interfaces/usages. AI agents frequently need library API signatures.
 
 ### `cnav-config.json` — consolidated project config (rings + modules + defaults)
-**Value: high** · **Complexity: medium** · FUTURE (partly done) · Source: field-test(greitt, v0.1.106)
+**Value: high** · **Complexity: medium** · FUTURE (partly done) · Source: field-test(project-a, v0.1.106)
 
 One file, three top-level sections, sharing one location (`cnav-config.json` at project root) — but each section still has its own parser rather than a single unified one (see note at the end).
 
@@ -307,7 +307,7 @@ One file, three top-level sections, sharing one location (`cnav-config.json` at 
   "defaults": {
     "format": "llm",
     "scope": "prod",
-    "packageFilter": "no.mikill.greitt",
+    "packageFilter": "com.example.fieldtest",
     "excludeAnnotated": ["org.springframework.stereotype.Component"]
   },
   "ringNames": ["domain", "port", "application", "infrastructure", "web-output", "web-input", "composition-root"],
@@ -316,7 +316,7 @@ One file, three top-level sections, sharing one location (`cnav-config.json` at 
     "port": ["*Port", "*Repository", "*Client"]
   },
   "overrides": {
-    "no.mikill.greitt.web.RoutePaths": "web-input"
+    "com.example.fieldtest.web.RoutePaths": "web-input"
   }
 }
 ```
@@ -337,7 +337,7 @@ One file, three top-level sections, sharing one location (`cnav-config.json` at 
 **Deferred cleanup**: N/A — `RingsHintsConfig` no longer exists (see the `rings` entry above); this cleanup item is moot.
 
 ### Interpretation/hint fields in JSON output
-**Value: medium** · **Complexity: medium** · FUTURE (partly done) · Source: field-test(bass-ra)
+**Value: medium** · **Complexity: medium** · FUTURE (partly done) · Source: field-test(project-b)
 
 First concrete instance shipped (v0.1.112): `JsonFormatter.formatCycles` now emits `"testInvolvement":{"testInvolved":N,"total":M}` as a real structured field, landed as part of the formatting-layer-boundary fix. Establishes the shape (per-result field, not a wrapper object) — reuse this pattern for the rest.
 
@@ -357,7 +357,7 @@ data class TaskGuidance(
 ```
 
 ### Preview-by-default for write commands
-**Value: medium** · **Complexity: low** · FUTURE · Source: field-test(bass-ra)
+**Value: medium** · **Complexity: low** · FUTURE · Source: field-test(project-b)
 
 Safer default: preview mode on by default, explicit `--apply=true` to commit. Breaking change — needs deprecation cycle.
 
@@ -377,12 +377,12 @@ Gradle's `AnalysisWorkspaceResolver` has no Maven equivalent — Maven mojos sti
 Class/package-level analysis already runs against the shared workspace and labels results by module. A dedicated module-level view (e.g. "module A depends on module B via N class references, here are the top edges") doesn't exist yet — today you infer it by reading module labels across many package-level results. Low priority; the underlying data already exists in `AnalysisWorkspace`'s `dependencies`/`dependenciesOf`, so this would be a formatter/aggregation exercise, not new analysis.
 
 ### Structural ring mode improvement
-**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(greitt, v0.1.102)
+**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(project-a, v0.1.102)
 
 Improve the default `--mode=package` to detect ring subpackages by their dependency shape (not naming). A subpackage is Ring 0 if it has no framework deps, Ring 2 if it imports I/O — regardless of what it's called. Validates that detected ring boundaries are respected.
 
 ### Intra-package ring violations for emergent mode
-**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(greitt, v0.1.102)
+**Value: medium** · **Complexity: medium** · FUTURE · Source: field-test(project-a, v0.1.102)
 
 In emergent mode, report violations where a domain class (ring 0) within a package depends on an adapter class (ring 2) — upward dependencies within a package. Currently SCC collapse makes this hard to detect (cycles hide direction). May need pre-SCC edge analysis.
 
@@ -397,14 +397,14 @@ In emergent mode, report violations where a domain class (ring 0) within a packa
 - **Constructors and `init` blocks:** no branches for `<init>` (class body, property initializers, `init {}`).
 
 ### `test-involvement` line for cnavBalance
-**Value: low** · **Complexity: medium** · PARKED · Source: field-test(bass-ra)
+**Value: low** · **Complexity: medium** · PARKED · Source: field-test(project-b)
 
 The `test-involvement: N of M … involve test sources` line (printed when scope=all) was added to cnavCycles and cnavRings (emergent), which retain class-level edges end-to-end. cnavBalance was deferred: its public result (`BalanceEntry`/`BalanceOutput`) is package-level and `BalanceOrchestrator` consumes the class-level `extractResult.data` internally without surfacing it. To add the line for Balance, thread a test-involvement count out of the orchestrator (it already has the class-level deps + can build a `SourceSetResolver` from the unfiltered tagged dirs) into `BalanceOutput`, then render via `TestInvolvement.notice(...)`.
 
 The formatting-boundary cleanup this was waiting on is now done (see above) — `TestInvolvement.Counts` flowing through as a field on the orchestrator's output, rendered by the formatter, is the established pattern (`CyclesOutput`/`EmergentRingsOutput`). Apply the same pattern here whenever this gets picked up.
 
 ### `cnavMoveSuggest`: hexagonal architecture awareness
-**Value: low** · **Complexity: high** · FUTURE · Source: field-test(bass-ra, v0.1.97)
+**Value: low** · **Complexity: high** · FUTURE · Source: field-test(project-b, v0.1.97)
 
 Suggests moving ports into domain packages. Algorithm optimizes for proximity without understanding ring boundaries. Could use `cnavRings` to suppress suggestions violating ring boundaries.
 
@@ -437,7 +437,7 @@ Checked the actual refactor-package code (prompted by a user question doubting t
 Real Groovy/Scala write support means sourcing a usable embeddable frontend per language and then building a second PSI-editing pipeline per operation (comparable cost to the one existing `RenameMethod` Java rewriter, × 4 more operations) — high effort, not the "low (research)" this used to be labeled. Parked rather than promoted; the immediate actionable follow-up is documenting the current failure mode (see item above), not building the support.
 
 ### cnavMoveFunction — move top-level Kotlin functions
-**Value: low** · **Complexity: high** · PARKED · Source: field-test(bass-ra)
+**Value: low** · **Complexity: high** · PARKED · Source: field-test(project-b)
 
 Move top-level functions (e.g. `objectMapper()` from `di/Serialization.kt` to `config/Serialization.kt`). Top-level functions in Kotlin compile to `*Kt` facade classes, so bytecode-level tracking works, but the refactoring operation needs to handle the source differently (no class declaration to move, just function bodies).
 

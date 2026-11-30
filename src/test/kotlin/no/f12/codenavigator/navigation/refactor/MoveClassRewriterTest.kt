@@ -475,9 +475,9 @@ class MoveClassRewriterTest {
             
             data class CookieConfig(val name: String)
             
-            sealed class NinExtraction {
-                data class Success(val nin: String) : NinExtraction()
-                object NotFound : NinExtraction()
+            sealed class IdExtraction {
+                data class Success(val id: String) : IdExtraction()
+                object NotFound : IdExtraction()
             }
             
             interface Validator
@@ -490,7 +490,7 @@ class MoveClassRewriterTest {
         val names = MoveClassRewriter.extractDeclaredClassNames(source)
 
         assertTrue(names.contains("CookieConfig"), "Should find data class. Found: $names")
-        assertTrue(names.contains("NinExtraction"), "Should find sealed class. Found: $names")
+        assertTrue(names.contains("IdExtraction"), "Should find sealed class. Found: $names")
         assertTrue(!names.contains("Success"), "Nested classes move with their outer class, they aren't siblings. Found: $names")
         assertTrue(!names.contains("NotFound"), "A nested object is not a sibling. Found: $names")
         assertTrue(names.contains("Validator"), "Should find interface. Found: $names")

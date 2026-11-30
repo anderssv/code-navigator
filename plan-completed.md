@@ -101,7 +101,7 @@ options.
 
 
 ### ~~Moves: lost edits, wrong files, imports, atomicity~~ — DONE (unreleased after 0.2.1)
-**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(greitt)
+**Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (moves, refactor, rewriter core, both rounds) + field-test(project-a)
 
 Done (unreleased after 0.2.1): every move computed in memory and written once by `MoveClassRewriter.applyMoves`;
 chained facade/multi-class moves in batches; whole multi-class files move when every class is requested; batches all or
@@ -111,13 +111,13 @@ Tests: `MovePackageEndToEndTest`, `MoveFilePathMatchTest`, Maven "execute-plan w
   (`MoveImportShapesTest`); nested classes no longer count as siblings.
 - Writes aren't atomic per file (a crash halfway leaves some files written); two moves to the same target file in one
   batch overwrite each other.
-- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (greitt): reject a target
+- Old item "`cnavMoveClass --from-file`: parameter mismatch accepted, rewrote 67 files" (project-a): reject a target
   that looks like a class, never rewrite symbols not declared in the moved file, guard on blast radius.
 - No end-to-end move test for Gradle (no TestKit).
 
 **Also done**: `MoveTargets` refuses targets in the wrong shape (`MoveTargetShapeTest`); duplicate targets in a batch
 refused; `SourceWriter` is the one writer for all refactorings (atomic per file). Left, moved to other items: "never
-rewrite symbols not declared in the moved file" and a blast-radius guard (no reproduction of the greitt run); a Gradle
+rewrite symbols not declared in the moved file" and a blast-radius guard (no reproduction of the project-a run); a Gradle
 end-to-end move test (in "Gradle tasks tested end to end"). A batch is still not atomic across files.
 
 
@@ -298,7 +298,7 @@ interface lookup in `CallTreeBuilder` and `ChangeImpactAnalyzer`. Tests: `Inheri
 Done, fixed, not reproduced or superseded items that were still in plan.md.
 
 ### ~~`cnavMovePackage`/`cnavExecutePlan`: per-class errors silently swallowed when total changes is zero~~
-~~**ACTIVE**~~ **DONE (v0.1.114-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(bass-self-service, [PR #1461](https://github.com/techcloud0/bass-self-service/pull/1461))
+~~**ACTIVE**~~ **DONE (v0.1.114-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-c, PR)
 
 **ROOT CAUSE**: two separate bugs stacked. (1) `ExecutePlanFormatter`'s TEXT/LLM/JSON output never rendered `MoveClassResult.error` at all — only `warnings` had a rendering path. A step that failed with a real, actionable `error` (e.g. `moveClass`'s multi-class-file guard: *"also declares: Valid, Invalid. Use cnavMoveFile or cnavMoveClass --from-file"*) produced zero changes and its error vanished, indistinguishable from a step that legitimately needed no changes. (2) `MovePackageMojo`/`MovePackageTask`/`ExecutePlanMojo`/`ExecutePlanTask` all bailed early with a generic `"No changes needed"` message whenever `planResult.totalChanges == 0`, without checking whether any step actually carried an `error` — for a package containing a single sealed class with nested objects (`ValidationResult` + nested `Valid`/`Invalid`), `extractDeclaredClassNames` correctly treats the nested types as sibling declarations (by design, tested at `MoveClassRewriterTest.kt:437`), routes to the multi-class guard, produces a real diagnostic error — and the mojo discarded it entirely, printing `{"results":[],"message":"No changes needed"}` with zero indication a real problem was found.
 
@@ -309,42 +309,42 @@ Done, fixed, not reproduced or superseded items that were still in plan.md.
 - *"Moved file kept a self-import pointing at a sibling still in its old package"* — investigated against current code and not reproduced as an independent bug: `addMissingImportsForSiblings` already exists specifically to fix up the *moved* file's own imports for former-same-package siblings it references (tested at `MoveClassRewriterTest.kt:523`). The reported dangling import is best explained as a **downstream symptom of the sequential-move staleness issue above**, not a separate gap — the rewriter generated an import assuming a sibling's co-move would succeed, and that sibling's move silently failed (see above), leaving the generated import pointing at a package the sibling was never actually relocated to.
 
 ### ~~`cnavMoveFile` crashes with OpenRewrite `JavaTemplate` parse error, plus OOM-prone~~
-~~**ACTIVE**~~ **FIXED (already in source)** | **Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.113-SNAPSHOT)
+~~**ACTIVE**~~ **FIXED (already in source)** | **Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.113-SNAPSHOT)
 
 Fixed by `8322d71` — MoveClassRewriter was fully migrated off OpenRewrite to a PSI + `KotlinTypeReferenceRewriter` implementation, removing OpenRewrite entirely. The `JavaTemplate`/`ChangeType` crash path no longer exists. The Metaspace pressure was also a symptom of OpenRewrite's classloader footprint, which is now gone.
 
 ### ~~`cnavRenameMethod` misses interface declaration when targeting an `Impl` class~~
-~~**ACTIVE**~~ **NOT REPRODUCED** | **Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.113-SNAPSHOT)
+~~**ACTIVE**~~ **NOT REPRODUCED** | **Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.113-SNAPSHOT)
 
-Tested via `RenameMethodRewriterTest` — `renaming a method on an Impl also renames the interface and sibling implementors` (line 346) passes: renaming `RaClientImpl.getInfo` correctly renames the `RaClient` interface and `RaClientFake` in the same file. `RenameLocationFinder.findOverrideFamily` correctly walks up to the interface and down to all declarers, and those FQNs are passed as `implementorFqns` to `KotlinRenameMethodRewriter`. The ra-backend instance may have been caused by the compiled classes not being on the classpath (the `classesRoots` param defaulting to empty), which disables the override-family lookup entirely. Closing; if it recurs on a real project, check that `--classpath` / compiled classes are provided.
+Tested via `RenameMethodRewriterTest` — `renaming a method on an Impl also renames the interface and sibling implementors` (line 346) passes: renaming `ShopClientImpl.getInfo` correctly renames the `ShopClient` interface and `ShopClientFake` in the same file. `RenameLocationFinder.findOverrideFamily` correctly walks up to the interface and down to all declarers, and those FQNs are passed as `implementorFqns` to `KotlinRenameMethodRewriter`. The project-b instance may have been caused by the compiled classes not being on the classpath (the `classesRoots` param defaulting to empty), which disables the override-family lookup entirely. Closing; if it recurs on a real project, check that `--classpath` / compiled classes are provided.
 
 ### ~~`cnavMovePackage` leaves source file in original package when it can't be physically moved~~
-~~**ACTIVE**~~ **FIXED (already in source)** | **Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.113-SNAPSHOT)
+~~**ACTIVE**~~ **FIXED (already in source)** | **Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.113-SNAPSHOT)
 
 Fixed via two subsequent commits: `3f53015` (detect visibility-modified classes that weren't being located) and `59dfa26` (hard-stop on destination collision instead of silent overwrite). `withZeroChangeWarning` also already surfaces the warning when a class produces zero changes. All MoveClass tests pass.
 
 ### ~~`cnavMoveClass` creates destination file but does not delete source~~
-~~**ACTIVE**~~ **NOT REPRODUCED** | **Value: high** | **Effort: low** | Source: field-test(greitt, v0.1.113-SNAPSHOT)
+~~**ACTIVE**~~ **NOT REPRODUCED** | **Value: high** | **Effort: low** | Source: field-test(project-a, v0.1.113-SNAPSHOT)
 
 Marked as not reproduced: `applyChanges` uses `Files.move(src, dst, REPLACE_EXISTING)` which atomically moves (deleting the source), and a test at `MoveClassRewriterTest.kt:174` explicitly asserts `!oldFile.exists()`. The "leftover" untracked file observed in the session was likely the pre-existing `polls/model/UserPollsService.kt` overwritten by `REPLACE_EXISTING` — not the source file. The destination-collision guard (`destinationCollisionError`, returns error + empty changes when destination exists) is also in place. Closing; reopen with a reproducible test case if it recurs.
 
 ### ~~`-q`/`--quiet` Gradle flag silently suppresses ALL cnav output~~
-~~**ACTIVE**~~ **DONE (v0.1.113-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(ra-backend, v0.1.112)
+~~**ACTIVE**~~ **DONE (v0.1.113-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-b, v0.1.112)
 
-All ~111 `logger.lifecycle(...)` result-emitting calls across Gradle tasks changed to `logger.quiet(...)`. Maven mojos were unaffected (already used `println`). Verified empirically on ra-backend: `cnavListClasses --format=llm -q` now returns all 392 classes.
+All ~111 `logger.lifecycle(...)` result-emitting calls across Gradle tasks changed to `logger.quiet(...)`. Maven mojos were unaffected (already used `println`). Verified empirically on project-b: `cnavListClasses --format=llm -q` now returns all 392 classes.
 
 ### ~~`--filter-synthetic` (default `true`) hid real call sites when the caller is a DSL lambda body~~
-~~**ACTIVE**~~ **DONE (v0.1.113-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.112)
+~~**ACTIVE**~~ **DONE (v0.1.113-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.112)
 
 **ROOT CAUSE**: not a `*Kt`-facade indexing bug as first suspected — `CallGraphBuilder` correctly recorded every edge, including calls to top-level functions. The actual bug: `KotlinMethodFilter.isGenerated()`'s lambda regex (`Regex("""\$lambda\$""")`) matched on substring alone, with no distinction between truly synthetic lambda-adapter/bridge methods and real lambda **body** methods that ARE the call site (e.g. the body of `route("/api/v1") { requireCorrelationId { ... } }`, compiler-named `registerV1Routes$lambda$0$0`). `--filter-synthetic` defaults to `true` and fed this check into both `cnavFindCallers` and `cnavFindUsages`, silently dropping the only caller and producing `(no callers)`/empty results.
 
-**Diagnosis chain**: ruled out basic static-to-static `*Kt` indexing via synthetic `CallGraphBuilderTest` cases (kept as regression coverage) → pointed `CallGraphBuilder` directly at ra-backend's real compiled classes, found the caller immediately via `callersOf()` → confirmed `--filter-synthetic=false` revealed the full real chain, isolating the filter as the cause.
+**Diagnosis chain**: ruled out basic static-to-static `*Kt` indexing via synthetic `CallGraphBuilderTest` cases (kept as regression coverage) → pointed `CallGraphBuilder` directly at project-b's real compiled classes, found the caller immediately via `callersOf()` → confirmed `--filter-synthetic=false` revealed the full real chain, isolating the filter as the cause.
 
 **Fix**: `KotlinMethodFilter.isGenerated(methodName, treatLambdaBodyAsGenerated: Boolean = true)` — new parameter, default preserves all 12 other existing call sites' behavior unchanged (dead code, complexity, symbol/annotation extraction, etc. still treat lambda methods as noise by default). Only the two call-site-position filters were changed to pass `false`:
 - `CallGraphConfig.buildFilter(graph, direction: CallDirection = CallDirection.CALLERS)` — now direction-aware: resolving CALLERS never treats `$lambda$` as generated (real call sites), resolving CALLEES keeps the old behavior (lambda-named callees are usually genuine adapter noise). `CallTreeOrchestrator` and `ContextOrchestrator` (which builds separate CALLERS/CALLEES trees) updated to pass the real direction through — previously both called `buildFilter(graph)` with no direction, silently defaulting to the callee-side behavior for both directions.
 - `FindUsagesConfig.filterSyntheticCallers` — `callerMethod` is always in the caller role for a usage site, so it now always passes `treatLambdaBodyAsGenerated = false`.
 
-**Verified end-to-end on ra-backend with default settings** (no `--filter-synthetic=false` needed anymore):
+**Verified end-to-end on project-b with default settings** (no `--filter-synthetic=false` needed anymore):
 - `cnavFindCallers --pattern=requireCorrelationId` now shows `SetupKt.registerV1Routes$lambda$0$0 → requireCorrelationId` in the tree, plus one level further up (`setupRoutes$lambda$0$0 → registerV1Routes`).
 - `cnavFindUsages --type=CorrelationIdInterceptorKt` now shows `SetupKt.registerV1Routes -> CorrelationIdInterceptorKt method-call`.
 
@@ -362,9 +362,9 @@ All ~111 `logger.lifecycle(...)` result-emitting calls across Gradle tasks chang
 **Tests**: `ConstValHolderDetectorTest` (new, mirrors `InlineMethodDetectorTest`, real compiled fixtures in `ConstValFixtures.kt` — pure holder, nested holder, mixed holder+function, no-const-vals-at-all), `ConfidenceScorerTest` (two new cases: const-val-holder class downgrades to LOW, downgrade does not apply to methods), `DeadCodeFinderTest` (two new end-to-end cases), `LlmFormatterTest` updated for the new NOTE text.
 
 ### ~~`cnavRings`' `SINK_WITH_EXTERNAL_CALLS` misclassified pure value/DSL library usage as an I/O adapter~~
-~~**ACTIVE**~~ **DONE (v0.1.115-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(greitt)
+~~**ACTIVE**~~ **DONE (v0.1.115-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-a)
 
-**Context**: field-testing the new dependency-inversion-based `cnavRings` (see "Derive cnavRings from dependency inversions" above/`plan-completed.md`) against greitt's real production code. First run against `--scope=prod` reported **68 violations**, most of them clearly wrong — e.g. `CalendarComponentsKt (ring 0) -> CalendarTypesKt (ring 2)`, where `CalendarTypesKt` is a pure date-calculation file with zero I/O.
+**Context**: field-testing the new dependency-inversion-based `cnavRings` (see "Derive cnavRings from dependency inversions" above/`plan-completed.md`) against project-a's real production code. First run against `--scope=prod` reported **68 violations**, most of them clearly wrong — e.g. `CalendarComponentsKt (ring 0) -> CalendarTypesKt (ring 2)`, where `CalendarTypesKt` is a pure date-calculation file with zero I/O.
 
 **ROOT CAUSE**: `AdapterDetector`'s `SINK_WITH_EXTERNAL_CALLS` rule classifies a class as an adapter when it (a) has callers, (b) references *any* non-stdlib external type, and (c) makes zero calls to other project classes. The `isLibraryType` check excluding "talks to a library" false positives only excluded a narrow stdlib list (`java.lang.`, `java.util.`, `java.math.`, `java.time.`, `java.text.`, `kotlin.`). Two categories of real, common code fell outside it and got misclassified:
 1. **Pure value/DSL libraries** — `kotlinx.datetime` (dates), `kotlinx.html` (HTML tag builders), `kotlinx.serialization` (annotations) carry data or build markup with no I/O of their own, but aren't "stdlib" either.
@@ -372,7 +372,7 @@ All ~111 `logger.lifecycle(...)` result-emitting calls across Gradle tasks chang
 
 **Fix**: added `VALUE_LIBRARY_PACKAGES` (`kotlinx.datetime.`, `kotlinx.html.`, `kotlinx.serialization.`, `kotlinx.collections.immutable.`) alongside `STDLIB_PACKAGES` (now also including `java.security.` and `java.nio.charset.` — deliberately *not* `java.nio.` broadly, since `java.nio.file.*` is real filesystem I/O and should keep counting as an adapter signal). Both feed into a combined `NON_ADAPTER_SIGNAL_PACKAGES` exclusion set used by `isLibraryType`.
 
-**Result on greitt** (`--scope=prod`): violations dropped from 68 to **15**, and every remaining one was manually verified legitimate — JDBC/env config loading (`ApplicationConfig`), `jakarta.validation` (`ValidationService`/`HtmlConstraints`), real filesystem resource resolution (`ResourceLocation` via `CssUtilsKt`/`ResourceUtilsKt`), a genuine third-party QR library (`QrCodeGenerator` via `com.google.zxing`), and `kotlinx.serialization` codec classes. One known remaining edge case left as-is: `PollId` (a value class) is still classified as an adapter because its `generate()` factory calls a random-ID-generation library (`io.viascom.nanoid`) — genuinely ambiguous (is calling a library to produce a domain identity value "I/O"?) and not generalizable the way the date/HTML/serialization cases were, so left for a future report if it recurs elsewhere.
+**Result on project-a** (`--scope=prod`): violations dropped from 68 to **15**, and every remaining one was manually verified legitimate — JDBC/env config loading (`ApplicationConfig`), `jakarta.validation` (`ValidationService`/`HtmlConstraints`), real filesystem resource resolution (`ResourceLocation` via `CssUtilsKt`/`ResourceUtilsKt`), a genuine third-party QR library (`QrCodeGenerator` via `com.google.zxing`), and `kotlinx.serialization` codec classes. One known remaining edge case left as-is: `PollId` (a value class) is still classified as an adapter because its `generate()` factory calls a random-ID-generation library (`io.viascom.nanoid`) — genuinely ambiguous (is calling a library to produce a domain identity value "I/O"?) and not generalizable the way the date/HTML/serialization cases were, so left for a future report if it recurs elsewhere.
 
 **Tests**: `AdapterDetectorTest` — 4 new cases (value/DSL library usage is not a sink; a real infra client like Redis/Jedis still counts even alongside value-library usage; core JDK crypto/hashing/encoding is not a sink; `java.nio.file` is still a real I/O signal, distinguishing it from `java.nio.charset`).
 
@@ -385,16 +385,16 @@ Follow-up to the `SINK_WITH_EXTERNAL_CALLS` false-positive fix above: fixing tha
 
    The violations hint went through a second pass after an initial version proved too vague to actually act on ("consider proposing a fix" with no worked example or JSON syntax, and no distinction between "running inside code-navigator's own repo" vs "running in an arbitrary downstream project" — the two situations imply completely different actions). The revised hint uses the run's own first evidenced violation as a concrete worked example, spells out the decision with copy-pasteable JSON for all three override shapes (`notAdapters`/`valuePackages`/`frameworkPackages`), and explicitly branches on repo context: inside code-navigator's own source, add the prefix to `AdapterDetector.kt` directly; anywhere else, use the config override now and consider filing an issue upstream separately.
 
-2. **`cnav-config.json` `rings.valuePackages`/`rings.frameworkPackages`** — project-local extensions to `AdapterDetector`'s built-in `VALUE_LIBRARY_PACKAGES`/`FRAMEWORK_PACKAGES` prefix lists, for libraries too niche or too project-specific to ever belong in a built-in, cross-project list (an internal I/O client, a one-off ID-generation library). This is the mechanism that resolves the `PollId`/`io.viascom.nanoid` edge case left open above — greitt's `cnav-config.json` now carries `"valuePackages": ["io.viascom.nanoid."]` and `PollId` correctly drops out of the adapter set, without waiting on (or requiring) a source-level judgment call about whether nanoid belongs in the built-in list. If a `valuePackages`/`frameworkPackages` entry recurs across multiple field-tested projects, that's the promotion signal for moving it into the hardcoded lists.
+2. **`cnav-config.json` `rings.valuePackages`/`rings.frameworkPackages`** — project-local extensions to `AdapterDetector`'s built-in `VALUE_LIBRARY_PACKAGES`/`FRAMEWORK_PACKAGES` prefix lists, for libraries too niche or too project-specific to ever belong in a built-in, cross-project list (an internal I/O client, a one-off ID-generation library). This is the mechanism that resolves the `PollId`/`io.viascom.nanoid` edge case left open above — project-a's `cnav-config.json` now carries `"valuePackages": ["io.viascom.nanoid."]` and `PollId` correctly drops out of the adapter set, without waiting on (or requiring) a source-level judgment call about whether nanoid belongs in the built-in list. If a `valuePackages`/`frameworkPackages` entry recurs across multiple field-tested projects, that's the promotion signal for moving it into the hardcoded lists.
 
-**Verified end-to-end on greitt**: evidence prints correctly for every reason variant (`FRAMEWORK_SIGNATURE`/`FRAMEWORK_TYPE`/`SINK_WITH_EXTERNAL_CALLS` all show their triggering type in both TEXT and JSON); adding `valuePackages: ["io.viascom.nanoid."]` to `cnav-config.json` dropped violations from 15 to 12, removing exactly the three `PollId`-related edges; `web.plugins.FileWatcher` still correctly shows `SINK_WITH_EXTERNAL_CALLS — java.nio.file.Path`, confirming the file/charset distinction from the fix above continues to hold under the new evidence-carrying code path.
+**Verified end-to-end on project-a**: evidence prints correctly for every reason variant (`FRAMEWORK_SIGNATURE`/`FRAMEWORK_TYPE`/`SINK_WITH_EXTERNAL_CALLS` all show their triggering type in both TEXT and JSON); adding `valuePackages: ["io.viascom.nanoid."]` to `cnav-config.json` dropped violations from 15 to 12, removing exactly the three `PollId`-related edges; `web.plugins.FileWatcher` still correctly shows `SINK_WITH_EXTERNAL_CALLS — java.nio.file.Path`, confirming the file/charset distinction from the fix above continues to hold under the new evidence-carrying code path.
 
 **Tests**: `AdapterDetectorTest` — evidence assertions added to existing cases plus 2 new (`extraValuePackages` suppresses a sink classification for a configured prefix, `extraFrameworkPackages` classifies a configured prefix as a framework adapter). `RingGraphBuilderTest` — 2 new (same two behaviors, wired through the full builder) plus evidence assertions added to the existing framework-package case. `RingsConfigTest` — `valuePackages`/`frameworkPackages` round-trip through `fromJson`.
 
 ### ~~`cnavRings`: structural domain/service-tier distinction, one boundary further in than adapters~~
-~~**ACTIVE**~~ **DONE (v0.1.115-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: design-discussion + field-test(bass-ra-backend)
+~~**ACTIVE**~~ **DONE (v0.1.115-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: design-discussion + field-test(project-b)
 
-**Motivation**: field-testing `cnavRings` on bass-ra-backend surfaced that it only ever detects 2 rings (adapter + everything else), collapsing services/orchestration and pure domain logic into the same undifferentiated ring 0. This is *correct* per the model's own definition — ring count is the number of real, nested dependency inversions, and this codebase genuinely has exactly one (domain-owned ports, implemented by adapters) — but it leaves an architecturally real invariant unenforced: a service can depend on domain, but domain must never depend back on a service, regardless of whether that shows up as a second ring.
+**Motivation**: field-testing `cnavRings` on project-b surfaced that it only ever detects 2 rings (adapter + everything else), collapsing services/orchestration and pure domain logic into the same undifferentiated ring 0. This is *correct* per the model's own definition — ring count is the number of real, nested dependency inversions, and this codebase genuinely has exactly one (domain-owned ports, implemented by adapters) — but it leaves an architecturally real invariant unenforced: a service can depend on domain, but domain must never depend back on a service, regardless of whether that shows up as a second ring.
 
 **Design** (from a design discussion, not a bug report): a class is **service tier** if it has a *direct* dependency edge to a port (an interface implemented by an adapter) or to an adapter itself — structurally detected, the same way `AdapterDetector` already works, just one boundary further in. Deliberately **flat, not transitive**: a fully transitive definition ("reaches the boundary through any chain of calls") would make the domain→service invariant unenforceable by construction — the moment a domain class depended on a service, it would itself become classified as service too, and the exact violation being checked for would silently disappear instead of being reported. This was worked through explicitly before implementation, since the naive "just make it recursive" fix (needed to correctly classify a service-tier class delegating to *another* service-tier class) turns out to be mathematically indistinguishable from "domain incorrectly reaching two hops into a service" — both are a class with a direct edge to an already-service-tier class. There's no purely structural way to tell them apart; see the config-override mechanism below for how this gets resolved case by case.
 
@@ -402,13 +402,13 @@ Follow-up to the `SINK_WITH_EXTERNAL_CALLS` false-positive fix above: fixing tha
 - **Domain → service violations**: a domain class (neither adapter nor service-tier) must never depend on service-tier code.
 - **Port bypass violations**: calling a concrete adapter directly instead of through the port it implements, when a port exists for it — flagged regardless of ring number, since this is a structural smell (the caller had to know the adapter's concrete type) independent of layering.
 
-**`cnav-config.json` `rings.serviceTier`/`rings.notServiceTier`** — overrides mirroring `adapters`/`notAdapters`, needed precisely because of the flat/transitive tension above: field-testing surfaced `RetryKt` (a generic retry-loop utility taking a `Metrics` instance — itself service-tier — as a parameter), which the structural detector correctly reports as a domain→service violation under the flat definition, but which the team judged should actually count as service tier (a technical utility parameterized by an orchestration dependency, not business logic reaching into infrastructure). Encoding that judgment call as `"serviceTier": ["no.bankid.selvbetjening.ra.RetryKt"]` resolved it without changing the core algorithm's soundness for the general case.
+**`cnav-config.json` `rings.serviceTier`/`rings.notServiceTier`** — overrides mirroring `adapters`/`notAdapters`, needed precisely because of the flat/transitive tension above: field-testing surfaced `RetryKt` (a generic retry-loop utility taking a `Metrics` instance — itself service-tier — as a parameter), which the structural detector correctly reports as a domain→service violation under the flat definition, but which the team judged should actually count as service tier (a technical utility parameterized by an orchestration dependency, not business logic reaching into infrastructure). Encoding that judgment call as `"serviceTier": ["com.example.app.ra.RetryKt"]` resolved it without changing the core algorithm's soundness for the general case.
 
-**Kotlin-specific exemption, applied everywhere a violation is computed**: a class and its own file facade (`Foo`/`FooKt` — the compiled halves of one Kotlin file, e.g. `private val log = LoggerFactory.getLogger(Foo::class.java)` declared alongside `class Foo`) are never a violation. This is a compiler artifact, not a dependency, and recurred three separate times across three different field-tested codebases (`ApplicationConfig`/`ApplicationKt` in kotlin-htmx as a *regular* ring violation; `OtpStatusSearchService`/`OtpStatusSearchServiceKt` in bass-ra-backend as a *domain→service* violation) before being fixed generally via `ClassName.isSameFileFacadeOf()`, applied in `InversionRingDetector.outwardViolations`, `ServiceTierDetector.domainServiceViolations`, and `ServiceTierDetector.portBypassViolations`.
+**Kotlin-specific exemption, applied everywhere a violation is computed**: a class and its own file facade (`Foo`/`FooKt` — the compiled halves of one Kotlin file, e.g. `private val log = LoggerFactory.getLogger(Foo::class.java)` declared alongside `class Foo`) are never a violation. This is a compiler artifact, not a dependency, and recurred three separate times across three different field-tested codebases (`ApplicationConfig`/`ApplicationKt` in kotlin-htmx as a *regular* ring violation; `OtpStatusSearchService`/`OtpStatusSearchServiceKt` in project-b as a *domain→service* violation) before being fixed generally via `ClassName.isSameFileFacadeOf()`, applied in `InversionRingDetector.outwardViolations`, `ServiceTierDetector.domainServiceViolations`, and `ServiceTierDetector.portBypassViolations`.
 
 **Also fixed while field-testing this** (same session, same codebase): the bare `"javax."` prefix in `FRAMEWORK_PACKAGES` was too broad — real signals (`javax.net.ssl`, `javax.xml.parsers`, `javax.security.auth`, `javax.sql`, all verified as genuinely used in this codebase before touching anything) needed to stay, but `javax.xml.datatype.XMLGregorianCalendar` (JAXB's pure date value type) doesn't belong there and was cascading into ~15 misclassified JAXB-generated SOAP value types. Fixed by making the value-library exclusion a carve-out checked *before* any framework-prefix match, rather than trying to enumerate every legitimate `javax.*` sub-package. Also added `org.slf4j.`/`net.logstash.logback.` to the non-adapter-signal list — logging is ubiquitous and, per the team's own framing, "treated as no-ops with extremely low probability of failing," so "calls a logger" shouldn't count as an I/O adapter signal any more than "uses a date" does.
 
-**Verified end-to-end on bass-ra-backend**: violations dropped from 24 → 12 (javax./logging fixes) → 10 (same-file-facade exemption); domain→service violations went 3 → 2 (same-file-facade fix removed the `SigningRepository`/JAXB-cascade false positive) → 1 (`RetryKt`, resolved via config override) → 0. Zero port-bypass violations found — a genuinely clean signal for this codebase. Also field-tested (clean, no new false positives) on kotlin-htmx, which surfaced the original same-file-facade pattern.
+**Verified end-to-end on project-b**: violations dropped from 24 → 12 (javax./logging fixes) → 10 (same-file-facade exemption); domain→service violations went 3 → 2 (same-file-facade fix removed the `SigningRepository`/JAXB-cascade false positive) → 1 (`RetryKt`, resolved via config override) → 0. Zero port-bypass violations found — a genuinely clean signal for this codebase. Also field-tested (clean, no new false positives) on kotlin-htmx, which surfaced the original same-file-facade pattern.
 
 **Tests**: `ServiceTierDetectorTest` (new, 14 cases — direct port/adapter dependency, flat-not-transitive, domain/service violation detection in both directions, composition-root exclusion, port-bypass detection including the no-port and adapter-to-adapter non-cases, same-file-facade exemption). `DomainTypesTest` — 3 new for `isSameFileFacadeOf`. `InversionRingDetectorTest` — 1 new for the same-file-facade exemption on regular ring violations. `HexRingFormatterTest` — 3 new (service-tier marker, domain→service violation section, port-bypass violation section). `RingConfigOverridesTest` — 3 new for `serviceTier`/`notServiceTier`. `RingsConfigTest` updated for the two new fields.
 
@@ -435,12 +435,12 @@ Core types in `navigation.types.AnalysisWorkspace.kt` retain hierarchy and depen
 **Scoped out — see separate items below**: Maven reactor resolver, module-qualified dependency-graph identity, explicit module-level dependency reporting, and cross-module write/refactoring operations are each a distinct piece of follow-on work, not blockers on this item.
 
 ### ~~`cnavRings`: external protocol classes misclassified~~ — SUPERSEDED
-**SUPERSEDED** | Source: field-test(bass-ra, v0.1.97)
+**SUPERSEDED** | Source: field-test(project-b, v0.1.97)
 
 Referred to the old package-depth ring ladder ("Ring 0" numbering by project-root-package proximity), which no longer exists — `cnavRings` now derives rings from dependency inversions, not package position. Framework/library classes are handled by `AdapterDetector`'s `FRAMEWORK_TYPE`/`FRAMEWORK_SIGNATURE` classification instead.
 
 ### ~~`cnavRings` warns about ringNames coverage even when none are configured~~ — SUPERSEDED
-**SUPERSEDED** | Source: field-test(ra-backend, v0.1.113)
+**SUPERSEDED** | Source: field-test(project-b, v0.1.113)
 
 `ringNames` no longer exists — `cnavRings` derives rings from dependency inversions and reports a ring count emergently, not from a user-declared name ladder.
 
@@ -455,7 +455,7 @@ Referred to the old package-depth ring ladder ("Ring 0" numbering by project-roo
 `cnavMoveSuggest` supports `--plan-file` but the `cnavAgentHelp` task-reference line for it and the global `--plan-file` param description don't list it among the plan-file-aware tasks. Add it to both.
 
 ### ~~Resolve inline function call sites via line-number tables~~ — DONE (v0.1.126: calls found from the compiler's `$i$f$` markers and the SMAP, not line tables)
-**FUTURE** | **Value: medium** | **Effort: high** | Source: field-test(greitt, v0.1.116, feedback #3)
+**FUTURE** | **Value: medium** | **Effort: high** | Source: field-test(project-a, v0.1.116, feedback #3)
 
 `cnavFindCallers` now *warns* that an inline function's callers cannot be found in bytecode (see plan-completed.md), but still cannot list them. The inlined body carries the original line numbers of the inline function's source into each caller's line-number table, so the call sites are in principle recoverable by looking for callers whose line-number table references a foreign source file/line range. Only worth building if inline-heavy Kotlin codebases are a target; the warning removes the danger, this would remove the gap.
 
@@ -546,7 +546,7 @@ Caveats:
 
 
 ### ~~`cnavPackageDeps --scope` silently ignored — poisoned by the shared call-graph cache~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-a, v0.1.116)
 
 `cnavPackageDeps --scope=prod` reported test-only source sets (`fakes`, `junit`, `testutil`) as both
 sources and targets, while `cnavCycles --scope=prod` and `cnavRings --scope=prod` on the same build
@@ -569,7 +569,7 @@ scope-specific file, Report (which only receives pre-scoped plain directories) g
 file name.
 
 ### ~~Cache never evicted deleted classes — a CI gate that fired could not be turned green~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(greitt, v0.1.118-SNAPSHOT)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-a, v0.1.118-SNAPSHOT)
 
 `CacheFreshness.isFresh` compared every `.class` file's mtime against the cache file's. A *deleted*
 class leaves no mtime behind — every surviving file is still older than the cache — so the cache stayed
@@ -596,7 +596,7 @@ that predicate was false for every class and the check quietly found nothing. Fi
 `[TEST_ANNOTATED]` cache section plus a round-trip regression test.
 
 ### ~~`cnavDuplicates`: half the output was import blocks~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: low** | Source: field-test(project-a, v0.1.116)
 
 14 of 29 blocks under `--scope=prod` were two files importing the same Ktor symbols. Not actionable,
 and it buried the real findings badly enough that a stale conclusion in the project's own docs
@@ -605,7 +605,7 @@ a 93-token body duplicate. `DuplicateScanner` now drops `package`/`import` decla
 tokenizing. No flag: import-header duplication is never a finding.
 
 ### ~~`cnavMoveClass`: diff named the old path on both sides, and said nothing about the file having moved~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(project-a, v0.1.116)
 
 Three things, all in one report:
 - The unified diff printed `--- a//Users/...` / `+++ b//Users/...` — same path both sides, doubled
@@ -618,9 +618,9 @@ Three things, all in one report:
   aliased (`as`) and nested-class imports, which still bind a name.
 
 ### ~~`cnavMoveSuggest`: gravity had no notion of package containment~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(project-a, v0.1.116)
 
-7 of 22 suggestions on greitt proposed moving a class into its own child package — every service in
+7 of 22 suggestions on project-a proposed moving a class into its own child package — every service in
 `polls`, plus the `PollsRepository` port, all told to move to `polls.model`. That layout (services
 plus port in `polls`, pure domain in `polls/model`) is one cnav's own ring analysis endorses: ring 1
 and ring 0 respectively, every edge inward, zero violations.
@@ -653,7 +653,7 @@ Two more found by the verification run and fixed with it:
   winning package.
 
 Still open after the fixes, and an instance of [[`cnavMoveSuggest`: hexagonal architecture awareness]]:
-the two highest-confidence remaining suggestions on greitt (`ResponseNotFoundException` /
+the two highest-confidence remaining suggestions on project-a (`ResponseNotFoundException` /
 `PollNotFoundException -> errors`, 0.80 / 0.57) are driven by the structural-supertype weight and
 contradict a convention the project documents in KDoc — the subclasses are deliberately co-located
 with the repositories that throw them. Gravity cannot see a documented convention. Several others sit
@@ -662,10 +662,10 @@ elsewhere. `cnavMoveSuggest` output is advisory-grade, not gate-grade, and the h
 probably say so.
 
 ### ~~`cnavTestAlignment` — does every test sit with, and get named after, the class it tests?~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(project-a, v0.1.116)
 
 The strongest evidence for building this came with the request: three genuine defects were found on
-greitt by a hand-rolled naming pass, fixed, and **both `cnavMoveSuggest` and `cnavCycles` produced
+project-a by a hand-rolled naming pass, fixed, and **both `cnavMoveSuggest` and `cnavCycles` produced
 byte-identical output before and after** — no dependency metric registered either the defect or the
 repair. One of the three (two different test classes both named `DateFormattingTest`) is not a
 dependency fact at all, so no dependency metric could ever see it.
@@ -680,7 +680,7 @@ agree, and `--exclude=<regex>` drops the tests that legitimately span many class
 living with their feature slice, journey/E2E tests) — without that opt-out the check would be ignored.
 `--fail-on-violation` / `--max-violations` make it a ratchetable CI gate.
 
-**Tuned after field verification on greitt (0.1.118-SNAPSHOT).** The first cut flagged 40 of 96 test
+**Tuned after field verification on project-a (0.1.118-SNAPSHOT).** The first cut flagged 40 of 96 test
 classes — 42% of the repo, all in the name bucket, of which 11 of the 15 checked were verified false
 positives. Same structural failure the report identified for `cnavMoveSuggest`: a test of extension
 functions necessarily drives the receiver type through more distinct methods than the facade under
@@ -700,9 +700,9 @@ The package and duplicate kinds were verified precise on the same run: zero fals
 confirmed to fire correctly against deliberately-introduced defects.
 
 ### ~~`cnavRings`: print the adapter-reason histogram alongside the listing~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(greitt, v0.1.116)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(project-a, v0.1.116)
 
-On greitt, ring 2 was 43 classes; 35 shared one reason ("names a framework type in its signature") and
+On project-a, ring 2 was 43 classes; 35 shared one reason ("names a framework type in its signature") and
 13 of those the same type (`io.ktor.server.routing.RoutingContext`). Correct by the stated rule, but it
 means "adapter" conflates *does I/O* with *takes a framework handle* — and it took a shell pipeline to
 see that one parameter type drove a third of the ring. TEXT output now prints a "Why these are
@@ -710,7 +710,7 @@ adapters" histogram: count per reason, with the top evidence types under each. J
 the per-class reason and evidence, so no result-shape change was needed.
 
 ### ~~`--fail-on-violation` is now a real flag (BREAKING)~~ — DONE (v0.1.118)
-~~**PARKED**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(greitt, v0.1.118-SNAPSHOT)
+~~**PARKED**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(project-a, v0.1.118-SNAPSHOT)
 
 `--fail-on-violation` used to require `=true`; the bare flag failed with "No argument was provided for
 command-line option". Gradle's `@Option` is either a boolean flag (bare, rejects `=true`) or a
@@ -734,7 +734,7 @@ parsing): bare flag arms the gate and it fails; `--no-fail-on-violation` disarms
 `--max-violations` above the finding count passes; `=true` is rejected.
 
 ### ~~Help text called every default-less parameter "(required)"~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: low** | **Effort: low** | Source: field-test(greitt, v0.1.118-SNAPSHOT)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: low** | **Effort: low** | Source: field-test(project-a, v0.1.118-SNAPSHOT)
 
 `cnavHelp` inferred required-ness from "has no default", so pure filters like `--exclude` were rendered
 `(required)` on every task carrying them. Added `ParamDef.optional` and set it on 26 params that are pure
@@ -745,7 +745,7 @@ genuinely required ones (`--pattern`, `--ports`, `--from`/`--to`, the rename tar
 with `cnavTestCoupling`, `cnavAmbient` and now `cnavTestAlignment`; it is generic now.
 
 ### ~~`cnavRings`: a port implementation is classified with the adapter it stands in for~~ — DONE (v0.1.118)
-~~**FUTURE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(greitt, v0.1.116)
+~~**FUTURE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(project-a, v0.1.116)
 
 Reported as "cnav has no notion of a fake in `src/main`" — `FakeEmailClient` classified service-tier in
 ring 1 while the real client sat in the adapter ring. The right reading is the opposite: cnav does not
@@ -766,7 +766,7 @@ rather than inventing one, and is guarded by requiring that something outside th
 depends on the interface — so a marker or utility interface nobody programs to cannot drag all its
 implementors outward because one of them names a framework type.
 
-**Over-reach guards** (greitt has exactly one port with two implementors, so it cannot exercise this
+**Over-reach guards** (project-a has exactly one port with two implementors, so it cannot exercise this
 risk at all — covered by unit tests instead, each verified to fail when its guard is removed):
 1. Something outside the implementor set must depend on the interface, so a marker or utility
    interface nobody programs to cannot drag its implementors outward.
@@ -782,7 +782,7 @@ recorded rationale). Ring membership changes for projects with in-memory port im
 in-memory implementation lands in the *same ring* as its counterpart.
 
 ### ~~`cnavMoveSuggest` output is advisory, and said the opposite~~ — DONE (v0.1.118)
-~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(greitt, v0.1.118-SNAPSHOT)
+~~**ACTIVE**~~ **DONE (v0.1.118-SNAPSHOT)** | **Value: medium** | **Effort: low** | Source: field-test(project-a, v0.1.118-SNAPSHOT)
 
 The interpretation line read "High confidence + low own-edges = strong signal" — backwards. An `own=0`
 row has no same-package edges to divide by, so `best / total` rounds toward 1.00 and the weakest rows
@@ -796,7 +796,7 @@ instead. Whether TEXT should also carry interpretations is a project-wide questi
 this task — see [[Interpretation/hint fields in JSON output]].
 
 ### ~~`cnavFindCallers` silently reports "(no callers)" for `inline` functions~~ — DONE (v0.1.117-SNAPSHOT)
-~~**ACTIVE**~~ **DONE (fixes 1 and 2; fix 3 left open, see plan.md)** | **Value: high** | **Effort: low** | Source: field-test(greitt, v0.1.116, feedback #3)
+~~**ACTIVE**~~ **DONE (fixes 1 and 2; fix 3 left open, see plan.md)** | **Value: high** | **Effort: low** | Source: field-test(project-a, v0.1.116, feedback #3)
 
 `cnavFindCallers --pattern=withAdminPoll` reports `(no callers)` for `internal suspend inline fun RoutingContext.withAdminPoll(...)` which has **15 live call sites**. The compiler inlines the body, so no invoke instruction survives for bytecode analysis to find.
 
@@ -816,11 +816,11 @@ Verified end-to-end through the Gradle plugin on the reported shape:
 
 
 ### ~~Ambient input in the domain: wall clock, randomness, environment~~ — DONE (v0.1.117-SNAPSHOT)
-~~**ACTIVE**~~ **DONE** | **Value: high** | **Effort: low** | Source: field-test(greitt, independent LLM code review) + design review
+~~**ACTIVE**~~ **DONE** | **Value: high** | **Effort: low** | Source: field-test(project-a, independent LLM code review) + design review
 
 A ring-0/domain class reading a nondeterministic value straight from the platform — `Instant.now()`, `LocalDate.now()`, `System.currentTimeMillis()`, `UUID.randomUUID()`, `Math.random()`, `System.getenv(...)` — in a codebase that otherwise threads an injected `Clock`/ID-generator through its services. Invisible to every existing check: it's a static call on a type the file already imports for unrelated reasons (field types, etc.), not a constructor-injected dependency `cnavRings` would ever see as a boundary crossing.
 
-Confirmed live instance (greitt, feedback #3): `PollDomain.kt:226` calls `ZonedDateTime.now(APP_ZONE)` inside an aggregate method, in a codebase that threads an injected `Clock` through every service. Note the shape — a `ZoneId` overload, not the zero-arg one — which is exactly why the rule keys on "descriptor contains `Ljava/time/Clock;`" rather than on arity.
+Confirmed live instance (project-a, feedback #3): `PollDomain.kt:226` calls `ZonedDateTime.now(APP_ZONE)` inside an aggregate method, in a codebase that threads an injected `Clock` through every service. Note the shape — a `ZoneId` overload, not the zero-arg one — which is exactly why the rule keys on "descriptor contains `Ljava/time/Clock;`" rather than on arity.
 
 **Build it as one check with categories (CLOCK / RANDOM / ENV / IO), not a clock-only task** — same scanner, same blocklist mechanism, same subject selection, roughly four times the value for the same effort.
 
@@ -849,7 +849,7 @@ Verified end-to-end through the Gradle plugin against a hexagonal fixture: ring-
 
 
 ### `cnavRings` rebuilt on dependency inversions instead of topological depth
-~~**ACTIVE**~~ **DONE (unreleased)** | **Value: high** | **Effort: high** | Source: field-test(greitt)
+~~**ACTIVE**~~ **DONE (unreleased)** | **Value: high** | **Effort: high** | Source: field-test(project-a)
 
 **ROOT CAUSE**: both former `--mode` values computed the same thing — longest path on the SCC DAG
 (`RingDetector.assignRingsOnDAG` and `ClassRingClassifier.computeSccRing` were the identical algorithm).
@@ -952,7 +952,7 @@ Replaced the two mutually-exclusive boolean parameters (`-Pprod-only=true`, `-Pt
 8. All 22 config test files and `DeadCodeFinderTest` updated.
 9. 2188+ tests green.
 
-**Tested on:** greitt and bass-ra-backend projects with all three scope values (`prod`, `test`, `all`).
+**Tested on:** project-a and project-b projects with all three scope values (`prod`, `test`, `all`).
 
 ## ~~`cnavJar` — inspect library class signatures~~ DONE
 
@@ -1019,7 +1019,7 @@ Architecture conformance checking based on hexagonal architecture principles. La
 
 **Tests**: `LayerConfigTest` (28 tests), `LayerCheckerTest` (19 tests), `LayerFormatterTest` (6 tests), `LayerInitGeneratorTest` (6 tests), `LayerCheckConfigTest`, `DomainTypesTest` (9 new tests for isTest/candidateNames).
 
-**E2E validated** on greitt (83→0 violations), bass-ra-backend (34→2 real violations), spring-petclinic.
+**E2E validated** on project-a (83→0 violations), project-b (34→2 real violations), spring-petclinic.
 
 ## ~~`cnavSize` — source file size analysis~~ DONE
 
@@ -1043,7 +1043,7 @@ Added short, actionable one-liner recommendations to four analysis formatters:
 - **ChangeCouplingFormatter**: Flags coupling degree >=70% with merge/extract suggestion. Suppresses recommendations for test+main pairs (one file in `src/main/`, other in `src/test/`) since these are expected to co-change.
 - **HotspotFormatter**: Flags files with revisions >=2x median (minimum 5 files) as change hotspots.
 
-Tested on three projects of different sizes (greitt ~small, spring-petclinic ~medium, bass-ra-backend ~large). Thresholds scale well — small projects don't get false positives, larger ones get actionable signals. Remaining noise from non-source files (build config, deployment config) tracked as future improvement.
+Tested on three projects of different sizes (project-a ~small, spring-petclinic ~medium, project-b ~large). Thresholds scale well — small projects don't get false positives, larger ones get actionable signals. Remaining noise from non-source files (build config, deployment config) tracked as future improvement.
 
 ## ~~Dead code: polymorphic dispatch via intra-class calls~~ DONE
 
@@ -1663,11 +1663,11 @@ First deterministic refactoring task. Renames a Kotlin function parameter — up
 
 **Bug fixes (post-initial release)**:
 - **PREVIEW flag type mismatch**: `PREVIEW` was declared with `type = ParamType.BOOLEAN` but `flag = true`. Changed to `type = ParamType.FLAG` so `-Ppreview` works correctly without a value.
-- **Named argument key collision**: `visitIdentifier` in `RenameParamVisitor` was renaming the key side of named arguments in calls to OTHER methods/constructors. Added guard to skip identifiers that are the left side of `J.Assignment` parent nodes. E2E verified on bass-ra-backend.
+- **Named argument key collision**: `visitIdentifier` in `RenameParamVisitor` was renaming the key side of named arguments in calls to OTHER methods/constructors. Added guard to skip identifiers that are the left side of `J.Assignment` parent nodes. E2E verified on project-b.
 - **Preview/Apply inversion**: Default behavior changed from preview-by-default to apply-by-default. `-Ppreview` flag opts into dry-run mode. JSON output key changed from `"applied"` to `"preview"`.
 - **Compile recommendation**: All three output formats (TEXT, JSON, LLM) now include a "Compile to verify all call sites were updated." recommendation when changes are applied.
 
-**E2E validated**: bass-self-service (`Translations.getLocalizedString` param `localizedFeature` → `feature`, declaration + body references), greitt (`ParticipantService.findOrCreateResponse` param `verifiedEmail` → `emailAddress`, declaration + 20 named-argument call sites across 2 files).
+**E2E validated**: project-c (`Translations.getLocalizedString` param `localizedFeature` → `feature`, declaration + body references), project-a (`ParticipantService.findOrCreateResponse` param `verifiedEmail` → `emailAddress`, declaration + 20 named-argument call sites across 2 files).
 
 **Changes**: New files: `RenameParamConfig.kt`, `RenameParamRewriter.kt`, `RenameParamFormatter.kt`, `RenameParamTask.kt`, `RenameParamConfigTest.kt`, `RenameParamRewriterTest.kt`, `RenameParamFormatterTest.kt`, `OpenRewriteApiExplorationTest.kt`. Modified: `build.gradle.kts` (OpenRewrite deps 8.56.1 → 8.78.6), `TaskRegistry.kt`, `HelpText.kt`, `AgentHelpText.kt`, `GradleSupport.kt`, `CodeNavigatorPlugin.kt`, `TaskRegistryTest.kt`.
 
@@ -1822,7 +1822,7 @@ Migrated all hand-written usage examples from `HelpText.kt` into `TaskDef` defin
 
 **Value: high** | **Effort: medium**
 
-From field test: moving `Metrics.kt` (which contains class `Metrics` plus top-level `val metricsRegistry`) correctly updated the class and its references, but the top-level `metricsRegistry` property was ignored. Files referencing `no.bankid.selvbetjening.metricsRegistry` still had stale imports after the move.
+From field test: moving `Metrics.kt` (which contains class `Metrics` plus top-level `val metricsRegistry`) correctly updated the class and its references, but the top-level `metricsRegistry` property was ignored. Files referencing `com.example.app.metricsRegistry` still had stale imports after the move.
 
 v0.1.65 added `*Kt` facade class support (when `-Pfrom` ends with `Kt`), but that only handles the case where the *entire file* is top-level declarations. When a file has both a named class and top-level declarations, moving the named class doesn't update the top-level declaration references.
 
@@ -1832,7 +1832,7 @@ v0.1.65 added `*Kt` facade class support (when `-Pfrom` ends with `Kt`), but tha
 
 **Value: high** | **Effort: medium**
 
-From field test: moving `CssUtilsKt` from `no.mikill.greitt.css` to `no.mikill.greitt.util`. The file only contains a top-level `buildCssUrl` function. However, the preview also rewrites imports of `LightningCssTransformer` (a separate class in `no.mikill.greitt.css` that is NOT being moved) from `no.mikill.greitt.css.LightningCssTransformer` to `no.mikill.greitt.util.LightningCssTransformer`.
+From field test: moving `CssUtilsKt` from `com.example.fieldtest.css` to `com.example.fieldtest.util`. The file only contains a top-level `buildCssUrl` function. However, the preview also rewrites imports of `LightningCssTransformer` (a separate class in `com.example.fieldtest.css` that is NOT being moved) from `com.example.fieldtest.css.LightningCssTransformer` to `com.example.fieldtest.util.LightningCssTransformer`.
 
 The move operation appears to treat all same-package imports as belonging to the moved class, rather than only rewriting references to the specific class being moved.
 
@@ -1844,10 +1844,10 @@ The move operation appears to treat all same-package imports as belonging to the
 
 Reopens the "sibling import" bug (marked DONE in v0.1.80). The v0.1.80 fix stopped cnav from rewriting imports in *consumer* files, but the *source file being moved* still loses its sibling imports.
 
-**Reproduction** (greitt project, v0.1.81-SNAPSHOT):
-1. `PollsRepositoryFake` in package `no.mikill.greitt.polls` — implements `PollsRepository`, references `Poll` (same package, no explicit import needed)
-2. Run: `./gradlew cnavMoveClass -Pfrom=no.mikill.greitt.polls.PollsRepositoryFake -Pto=no.mikill.greitt.testutil.PollsRepositoryFake`
-3. Result: the moved file gets `package no.mikill.greitt.testutil` but NO imports added for `Poll`, `PollsRepository` (former same-package classes that now need explicit imports)
+**Reproduction** (project-a project, v0.1.81-SNAPSHOT):
+1. `PollsRepositoryFake` in package `com.example.fieldtest.polls` — implements `PollsRepository`, references `Poll` (same package, no explicit import needed)
+2. Run: `./gradlew cnavMoveClass -Pfrom=com.example.fieldtest.polls.PollsRepositoryFake -Pto=com.example.fieldtest.testutil.PollsRepositoryFake`
+3. Result: the moved file gets `package com.example.fieldtest.testutil` but NO imports added for `Poll`, `PollsRepository` (former same-package classes that now need explicit imports)
 
 Same issue with `DevicesRepositoryFake` (lost `Device`, `DevicesRepository` imports) and `DeviceMother.kt` (lost `Device` import).
 
@@ -1857,7 +1857,7 @@ Same issue with `DevicesRepositoryFake` (lost `Device`, `DevicesRepository` impo
 
 - **Approach**: After updating the package declaration in the moved file, scan it for unqualified type references. For each one that resolved to a class in the old package (detectable via the call graph / class index), add an explicit import for `oldPackage.ClassName`.
 
-**Additional symptom**: In consumer files that already imported the moved class, cnav sometimes swaps the import path for OTHER imports from the same package. Example: `TestUtils.kt` had `import no.mikill.greitt.auth.Device` and `import no.mikill.greitt.auth.DeviceMotherKt` (via extension `verified`). After moving `DeviceMotherKt` to `testutil`, cnav rewrote it as `import no.mikill.greitt.testutil.Device` (wrong — Device didn't move) and `import no.mikill.greitt.auth.verified` (wrong direction). This is a variant of the original sibling bug in consumer files.
+**Additional symptom**: In consumer files that already imported the moved class, cnav sometimes swaps the import path for OTHER imports from the same package. Example: `TestUtils.kt` had `import com.example.fieldtest.auth.Device` and `import com.example.fieldtest.auth.DeviceMotherKt` (via extension `verified`). After moving `DeviceMotherKt` to `testutil`, cnav rewrote it as `import com.example.fieldtest.testutil.Device` (wrong — Device didn't move) and `import com.example.fieldtest.auth.verified` (wrong direction). This is a variant of the original sibling bug in consumer files.
 
 ### ~~Suppress composition root / DI container suggestions~~ — DONE (v0.1.82)
 
@@ -1980,7 +1980,7 @@ Measures ratio of internal class dependencies to total outgoing dependencies per
 
 ### ~~`cnavMoveSuggest` — misplaced class detection~~ — DONE (v0.1.79)
 
-Identifies classes with more outgoing edges to another package than their own. Filters ubiquitous types via `max-fan-in` parameter. Sorted by confidence (ratio of target edges to total). Validated on ra-backend (48 suggestions).
+Identifies classes with more outgoing edges to another package than their own. Filters ubiquitous types via `max-fan-in` parameter. Sorted by confidence (ratio of target edges to total). Validated on project-b (48 suggestions).
 
 ### ~~Fix `type-hierarchy` to show full supertype/interface chain~~ — DONE (v0.1.80)
 
@@ -2075,7 +2075,7 @@ Remaining (deferred to future iteration):
 
 **Value: high** | **Effort: low**
 
-All structural tasks (cnavDsm, cnavCycles, cnavBalance, cnavRings) already support `--scope=prod` which filters class directories by source set. Verified on greitt: 90→0 ring violations, 1→0 cycles when excluding test sources. No code change needed.
+All structural tasks (cnavDsm, cnavCycles, cnavBalance, cnavRings) already support `--scope=prod` which filters class directories by source set. Verified on project-a: 90→0 ring violations, 1→0 cycles when excluding test sources. No code change needed.
 
 ## ~~DSM what-if simulation (`cnavSimulateMove`)~~ — DONE (v0.1.103)
 
@@ -2084,7 +2084,7 @@ All structural tasks (cnavDsm, cnavCycles, cnavBalance, cnavRings) already suppo
 Implemented. Predicts cycle impact of moving a class to a different package without modifying code:
 - `cnavSimulateMove --type=Cache --to-package=no.example.ra --scope=prod`
 - Mutates dependency graph in memory, re-runs cycle detection, diffs before/after
-- Shows removed/added cycles. Validated on bass-ra-backend.
+- Shows removed/added cycles. Validated on project-b.
 
 ## ~~cnavExecutePlan — execute a plan file~~ — DONE
 
@@ -2397,7 +2397,7 @@ Confirmed via a live `cnavBalance` self-check: published the plugin to `mavenLoc
 
 ## ~~`cnavConverge` — composite architectural signal (intersect + risk scoring)~~ — DONE
 
-**Value: high** | **Effort: high** | Source: field-test(bass-ra)
+**Value: high** | **Effort: high** | Source: field-test(project-b)
 
 New composite task, `cnavConverge`/`cnav:converge`, with two modes.
 
@@ -2416,9 +2416,9 @@ Live-verified against this repo itself (same throwaway-scratch self-check patter
 
 **Field-validated on kotlin-htmx** (a real consumer project, not the throwaway scratch harness above): both modes ran clean and produced correct, actionable results. Intersect found a genuine LATENT cycle (`no.mikill.kotlin_htmx` ↔ `.context`, no coupling yet) and three real MISSING ABSTRACTION pairs (55-71% change coupling with no structural dependency, e.g. `htmx` and `selection.pages` changing together with no declared contract). Risk correctly ranked `HtmxCheckboxDemoPage` top (high churn + high complexity + 71% coupling with `selection.pages`), followed by the route-wiring class and a high-churn shared utility — exactly the kind of class a risk ranking should surface. One design gap noted from this run: intersect and risk are fully separate pipelines with no shared output, so there's no single view combining "high risk" with "in a cyclically-coupled package pair" — tracked as its own follow-up, see [[cnavConverge: unify intersect and risk mode output]].
 
-**Field-validated on ra-backend** (`--scope=prod`), a third project, alongside kotlin-htmx: intersect correctly reported zero ACT NOW/LATENT (no cycles or ring violations in prod code) and 12 clean MISSING ABSTRACTION findings — `ktor.routes` ↔ `ktor.routes.v1` (85% coupling, routes and versioned subpackages always move together with no declared contract), `di` ↔ `ktor.routes.v1` (53%, composition root entangled with route evolution), `audit` ↔ `jwt` (47%, a non-obvious correlation with no structural link). Risk correctly surfaced `EventSenderImpl` top (34 changes, complexity=89, 47% coupling — high complexity plus persistent churn), `AppDependencies` second (40 changes, complexity=37, 80% coupling — the composition root, expected as the highest-churn coordination point), and `RAClient` fourth (74 changes, the highest raw change count in the project, low complexity — the external-system adapter absorbing every protocol change). Three real consumer projects now validated (bass-ra, kotlin-htmx, ra-backend) with correct, actionable output on both modes and no reported issues.
+**Field-validated on project-b** (`--scope=prod`), a third project, alongside kotlin-htmx: intersect correctly reported zero ACT NOW/LATENT (no cycles or ring violations in prod code) and 12 clean MISSING ABSTRACTION findings — `ktor.routes` ↔ `ktor.routes.v1` (85% coupling, routes and versioned subpackages always move together with no declared contract), `di` ↔ `ktor.routes.v1` (53%, composition root entangled with route evolution), `audit` ↔ `jwt` (47%, a non-obvious correlation with no structural link). Risk correctly surfaced `EventSenderImpl` top (34 changes, complexity=89, 47% coupling — high complexity plus persistent churn), `AppDependencies` second (40 changes, complexity=37, 80% coupling — the composition root, expected as the highest-churn coordination point), and `ShopClient` fourth (74 changes, the highest raw change count in the project, low complexity — the external-system adapter absorbing every protocol change). Three real consumer projects now validated (project-b, kotlin-htmx, project-b) with correct, actionable output on both modes and no reported issues.
 
-**Follow-up from ra-backend's `--scope=all` run**: the default scope produced dramatically noisier output than `--scope=prod` (55 findings vs. 12) — 6 ACT NOW + 21 LATENT that were almost entirely test-introduced (`SystemTestContext`/e2e wiring pulling every feature package through one shared hub, which `RingDetector`'s own composition-root auto-detection didn't fully catch in that all-scope run). Addressed with a **guide-don't-hide** design rather than a silent default change:
+**Follow-up from project-b's `--scope=all` run**: the default scope produced dramatically noisier output than `--scope=prod` (55 findings vs. 12) — 6 ACT NOW + 21 LATENT that were almost entirely test-introduced (`SystemTestContext`/e2e wiring pulling every feature package through one shared hub, which `RingDetector`'s own composition-root auto-detection didn't fully catch in that all-scope run). Addressed with a **guide-don't-hide** design rather than a silent default change:
 
 1. **`cnavConverge` keeps the conventional `--scope=all` default** (like every other scoped task — an early attempt to special-case it to `--scope=prod` was reverted after discussion: only `cnavDead` overrides the scope default, and silently pre-filtering hides the test-coupling signal some users do want). Instead, when the intersect result is large (≥ `NOISE_ADVISORY_THRESHOLD` = 20 pairs), the orchestrator emits a **constructive advisory** appended to the output (all three formats — text `⚠` line, JSON `advisory` field, LLM `advisory:` line) that names the likely cause (manually-wired DI / shared test infrastructure) and points at the two levers, adapting to what the user hasn't already tried: suggests `--scope=prod` only when still including test sources, `--exclude-packages` only when no exclusion is set, and stays silent when both are already pulled (the count is then genuinely high, not obviously noise). The persistence hint gives a matching `cnav-config.json` `defaults` example so an agent knows it can make the choice sticky. This directs the LLM toward the fix without deciding for it.
 
@@ -2432,7 +2432,7 @@ Alongside this, also completed [[cnavTestCoupling: remaining improvements]] — 
 
 ## ~~`cnavTestCoupling`: remaining improvements~~ — DONE
 
-**Value: medium** | **Effort: low** | Source: field-test(greitt+terms-and-conditions)
+**Value: medium** | **Effort: low** | Source: field-test(project-a+project-d)
 
 - ~~Concise "all clear" output~~ — **done** (earlier session). `TestCouplingFormatter` returns a one-line "No TTTD violations found..." message instead of ~15 lines of guidance when there are no violations.
 - ~~DAO test threshold~~ — **done**. `TestCouplingBuilder`'s adapter-test detection (`isAdapterTest`'s majority-of-calls check) was diluted by assertion-library call noise (`kotlin.test.*`, `org.assertj.*`, `org.junit.*Assertions`, `org.hamcrest.*`, `io.kotest.*`, `strikt.*`), so a DAO/adapter test chaining several `assertThat(...)` calls per method could fall below the 50% port-call threshold and get misclassified as MIXED instead of ADAPTER_TEST. Fixed by excluding known assertion-library call targets from `TestCouplingBuilder`'s call-target tracking entirely, at the same point `<init>`/`<clinit>` calls are already excluded — affects `isAdapterTest`, `verdictFor`, and `confidenceFor` uniformly since they all read from the same tracked call-target/non-port-call data. New regression test reproduces the diluted-ratio scenario and confirms it still classifies as ADAPTER_TEST.
@@ -2495,9 +2495,9 @@ Two dedicated tests lock in the value: one proves resolution correctly leaves a 
 
 ## ~~`cnavRenameMethod` misses interface declaration when targeting an `Impl` class~~ — DONE
 
-**Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.113)
+**Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.113)
 
-Renaming a method on an `Impl` (e.g. `RAClientImpl.getInfo`) renamed the impl + call sites but left the interface (`RAClient`) and sibling implementors (`RAClientFake`) with the old name, so the impl then `overrides nothing` — a compile error. `findImplementors(className)` only walks *down* (classes implementing the target), which finds nothing for a leaf impl.
+Renaming a method on an `Impl` (e.g. `ShopClientImpl.getInfo`) renamed the impl + call sites but left the interface (`ShopClient`) and sibling implementors (`ShopClientFake`) with the old name, so the impl then `overrides nothing` — a compile error. `findImplementors(className)` only walks *down* (classes implementing the target), which finds nothing for a leaf impl.
 
 Fixed with a bytecode `RenameLocationFinder.findOverrideFamily(classesRoots, className, methodName)`: scans all class files once to build supertype/subtype maps + which classes declare the method, walks *up* from the target to the declaring interface(s)/superclass(es), then *down* from those roots to every implementor/subclass that declares it — the complete override family. Those FQNs are added to `implementorFqns`, and the editor already renames declarations for any class in that set. Chose bytecode (consistent with the existing `findImplementors`/call-site scanning) over the plan's suggested PSI `overriddenFunctions`, since the finder is already a bytecode pass.
 
@@ -2509,7 +2509,7 @@ New test (`renaming a method on an Impl also renames the interface and sibling i
 
 ## ~~`cnavMovePackage` leaves source file in original package (`(0 files)` silent skip)~~ — DONE
 
-**Value: high** | **Effort: medium** | Source: field-test(ra-backend, v0.1.113)
+**Value: high** | **Effort: medium** | Source: field-test(project-b, v0.1.113)
 
 Moving a package reported a step like `RedisCache → infra.cache.RedisCache (0 files)` — a computed destination but zero file edits: the source stayed in the old package with its original `package` declaration while consumers were repointed at the new package, breaking compilation.
 
@@ -2530,7 +2530,7 @@ Raised directly after the Spring PetClinic field test above: would an agent read
 
 **Tests**: `CompositionRootDetectorTest` — updated for the `Map` return type. `RingConfigOverridesTest` — 2 new (`notCompositionRoots` removes a class, unhonoured-directive reporting). `HexRingFormatterTest` — 3 new (composition-root evidence line, project-class-evidence branch triggers, external-evidence branch does not).
 
-**Validated with fresh subagents, not just self-assessment.** Launched two separate agents (Task tool, `general` subagent, no `task_id` reuse — genuinely fresh context each time) with an explicit instruction set: run the real `cnavRings` command against bass-ra-backend, read only the raw output, and interpret/decide blind — no access to this plan.md, no `cnavHelp`, no prior conversation. This is a meaningfully different (and stronger) validation than reviewing the hint text myself, since I already know what it's supposed to say.
+**Validated with fresh subagents, not just self-assessment.** Launched two separate agents (Task tool, `general` subagent, no `task_id` reuse — genuinely fresh context each time) with an explicit instruction set: run the real `cnavRings` command against project-b, read only the raw output, and interpret/decide blind — no access to this plan.md, no `cnavHelp`, no prior conversation. This is a meaningfully different (and stronger) validation than reviewing the hint text myself, since I already know what it's supposed to say.
 
 Findings from the first pass:
 - The evidence/hint mechanism worked as intended for real violations — the agent correctly walked the decision tree, correctly proposed exact JSON overrides, and correctly distinguished "config gap" from "real I/O" for several classes it checked against source.
@@ -2541,7 +2541,7 @@ Both were fixed:
 - `(configured)` → `(configured via cnav-config.json's rings.compositionRoots)` — the label itself now names the fix location, since a bare "(configured)" told the agent *that* a decision was made but not *where* to change it.
 - Micrometer's `io.micrometer.core.instrument.` added to `VALUE_LIBRARY_PACKAGES` (same reasoning as `org.slf4j`/`javax.xml.datatype`: the real I/O lives in a separate, uncovered exporter package — `io.micrometer.prometheusmetrics` here — verified this distinction holds in the actual dependency jars before relying on it).
 
-A second fresh agent, run after both fixes, confirmed the `(configured via ...)` label now resolves that ambiguity, and — independently, again — found a *third* new false positive: OpenTelemetry's tracing API (`Tracer`, `Scope`, `OpenTelemetry`, spread across three different `io.opentelemetry.*` sub-packages, found one at a time as each got fixed and the next surfaced) — same "instrumentation wrapper, not the I/O itself" shape as logging and Micrometer. Fixed by excluding the whole `io.opentelemetry.api.` and `io.opentelemetry.context.` packages (the instrumentation API), leaving `io.opentelemetry.exporter.*` uncovered and still a real signal. Violations on bass-ra-backend went 10 → 7 (Micrometer) → 5 (OpenTelemetry, across three follow-up fixes for its sub-packages).
+A second fresh agent, run after both fixes, confirmed the `(configured via ...)` label now resolves that ambiguity, and — independently, again — found a *third* new false positive: OpenTelemetry's tracing API (`Tracer`, `Scope`, `OpenTelemetry`, spread across three different `io.opentelemetry.*` sub-packages, found one at a time as each got fixed and the next surfaced) — same "instrumentation wrapper, not the I/O itself" shape as logging and Micrometer. Fixed by excluding the whole `io.opentelemetry.api.` and `io.opentelemetry.context.` packages (the instrumentation API), leaving `io.opentelemetry.exporter.*` uncovered and still a real signal. Violations on project-b went 10 → 7 (Micrometer) → 5 (OpenTelemetry, across three follow-up fixes for its sub-packages).
 
 The second agent also raised two things deliberately **not** acted on, since they're genuinely more ambiguous than the pattern above and don't have the same "clearly a separate exporter package exists" structure to lean on:
 - `com.fasterxml.jackson.databind.JsonNode` (a generic JSON tree value type, arguably a value library — but Jackson types are also frequently the intentional marshaling boundary in hex-arch code, unlike a logging/tracing facade that's *never* meant to be the boundary).
@@ -2551,14 +2551,14 @@ Also raised, not acted on — a real gap in the hint's *shape*, not a package-li
 
 **Follow-up, resolved**: re-read `AppDependencies`' actual source before designing that third hint branch — it declares a *public* `val objectMapper: ObjectMapper` directly on the interface, which is a genuine, correctly-classified `FRAMEWORK_SIGNATURE` finding on its own merits (nothing to do with the composition-root question). No third hint branch needed; the case that prompted it wasn't actually a gap once checked against the whole file, not just the specific evidence line the tool printed — a reminder that a blind subagent's diagnosis of *why* a violation looks wrong is not automatically correct just because the violation itself is worth double-checking.
 
-Went back to the two deliberately-unfixed ambiguous candidates (`JsonNode`, `GenericObjectPoolConfig`) and read their actual call sites in bass-ra-backend: both are used purely as inert data/config value types with no I/O in this codebase, confirming the earlier caution was warranted but the specific instances are safe. Rather than a package-wide `valuePackages` entry (rejected above, for good reason — both containing packages have real adapter-relevant siblings: `ObjectMapper`, `GenericObjectPool`/`PooledObjectFactory`), added a new exact-match `EXACT_VALUE_TYPES` set (folding in the pre-existing `java.io.Serializable` narrow exclusion) — same narrowing principle, generalized from one entry to three. New contrast-pair tests confirm the siblings (`ObjectMapper`, `GenericObjectPool`) remain real signals.
+Went back to the two deliberately-unfixed ambiguous candidates (`JsonNode`, `GenericObjectPoolConfig`) and read their actual call sites in project-b: both are used purely as inert data/config value types with no I/O in this codebase, confirming the earlier caution was warranted but the specific instances are safe. Rather than a package-wide `valuePackages` entry (rejected above, for good reason — both containing packages have real adapter-relevant siblings: `ObjectMapper`, `GenericObjectPool`/`PooledObjectFactory`), added a new exact-match `EXACT_VALUE_TYPES` set (folding in the pre-existing `java.io.Serializable` narrow exclusion) — same narrowing principle, generalized from one entry to three. New contrast-pair tests confirm the siblings (`ObjectMapper`, `GenericObjectPool`) remain real signals.
 
-While investigating `AppDependencies`, the second fresh subagent found one more real gap, independent of the above: a *private* factory method inside its companion object (`private fun createOtpHttpClient(): HttpClient`) was contributing a `FRAMEWORK_SIGNATURE` finding to the enclosing interface, because `SignatureTypeScanner` visited every field/method regardless of visibility and Kotlin companion-object members compile onto the outer top-level class. A private member's type is never visible to a caller of the class — same weight as a type touched only inside a method body, not a real signature exposure. Fixed by skipping `ACC_PRIVATE` fields/methods in `SignatureTypeScanner`. Didn't change bass-ra-backend's violation count (the unrelated public `objectMapper` property already made that specific classification correct), but is a general correctness fix, verified via a new test-project fixture (`ClassWithPrivateHelper`) and full suite pass with no regressions — the pre-existing `JdbcUserRepository` signature test still passes, since `Connection` there is captured via the public constructor, not the private backing field.
+While investigating `AppDependencies`, the second fresh subagent found one more real gap, independent of the above: a *private* factory method inside its companion object (`private fun createOtpHttpClient(): HttpClient`) was contributing a `FRAMEWORK_SIGNATURE` finding to the enclosing interface, because `SignatureTypeScanner` visited every field/method regardless of visibility and Kotlin companion-object members compile onto the outer top-level class. A private member's type is never visible to a caller of the class — same weight as a type touched only inside a method body, not a real signature exposure. Fixed by skipping `ACC_PRIVATE` fields/methods in `SignatureTypeScanner`. Didn't change project-b's violation count (the unrelated public `objectMapper` property already made that specific classification correct), but is a general correctness fix, verified via a new test-project fixture (`ClassWithPrivateHelper`) and full suite pass with no regressions — the pre-existing `JdbcUserRepository` signature test still passes, since `Connection` there is captured via the public constructor, not the private backing field.
 
 ### ~~`cnavRings` field-tested against Spring PetClinic (Java/Maven, Spring Data JPA) — composition-root exclusion, project-namespace collision, Serializable, and Spring Data proxy ports~~ — DONE (v0.1.115-SNAPSHOT)
 ~~**ACTIVE**~~ **DONE (v0.1.115-SNAPSHOT)** | **Value: high** | **Effort: medium** | Source: field-test(spring-petclinic)
 
-First Java/Maven field test of the reworked `cnavRings` (all prior field tests — greitt, kotlin-htmx, bass-ra-backend — were Kotlin/Gradle). Surfaced three real bugs plus one genuine, principled limitation worth a design decision, in sequence as each was fixed and the next became visible:
+First Java/Maven field test of the reworked `cnavRings` (all prior field tests — project-a, kotlin-htmx, project-b — were Kotlin/Gradle). Surfaced three real bugs plus one genuine, principled limitation worth a design decision, in sequence as each was fixed and the next became visible:
 
 1. **`CompositionRootDetector` didn't exclude already-classified adapters from composition-root candidacy.** A Spring `@Controller` is invoked reflectively by the framework's annotation-based routing — nothing in the compiled bytecode ever calls it — so it satisfies "unreferenced + reaches an adapter" exactly like a true composition root (`main()`/`Application.kt`) does. Every controller in PetClinic was misclassified as an assembler and excluded from the graph entirely before ring detection ran, producing `adapters: []` / `compositionRoots: [OwnerController, PetController, ...]`. Fixed with one added filter (`it !in graph.ioClasses`) in `CompositionRootDetector.detect` — a composition root is a plain assembler, never itself framework-driven; the two categories are mutually exclusive by definition.
 
@@ -2613,7 +2613,7 @@ Field-tested the new entry-point-annotation signal (added for the RealWorld/Cond
 
 
 ### ~~`cnavMoveFile`/`cnavMoveClass --from-file`/`cnavMovePackage`/`cnavExecutePlan`: under-reached on former same-package callers, the inverse of the 67-file over-reach above~~ — DONE (v0.1.116-SNAPSHOT)
-**DONE** | **Value: high** | **Effort: medium** | Source: field-test(greitt)
+**DONE** | **Value: high** | **Effort: medium** | Source: field-test(project-a)
 
 Reported directly against the 67-file over-reach item above: same root cause (the rewriter's *caller set* is wrong), opposite direction — this time too few files were touched, not too many. `cnavMoveFile` reported "applied, 2 files" and compilation broke: a same-package caller of a moved top-level function had no import to rewrite (none was needed while both files shared a package), and none was added.
 
@@ -2626,21 +2626,21 @@ The batch/`CompositeRecipe` path (`runBatchedMoves`, used by `cnavMovePackage`/`
 **Tests**: `MoveFileRewriterTest` — 1 new (pure top-level file via the Kt-facade path). `MoveClassRewriterTest` — 1 new (multi-class file with a co-located top-level function). `MoveClassRewriterBatchTest` — 1 new (a moved class itself, via the batch path). New test-project fixtures: `SvgIcons.kt`/`CalendarComponents.kt` (top-level function, same-package caller), a top-level function added to the existing `Events.kt` multi-class fixture plus new `EventLogger.kt` caller, and new `TaxCalculator.kt`/`TaxCalculatorUser.kt` (plain class, same-package caller, batch path).
 
 ### ~~`cnav-config.json`'s `rings.valuePackages` only suppressed one of the three adapter-classification rules~~ — DONE (v0.1.116-SNAPSHOT)
-**DONE** | **Value: medium** | **Effort: low** | Source: field-test(greitt)
+**DONE** | **Value: medium** | **Effort: low** | Source: field-test(project-a)
 
 Reported directly against real use of the config option: declaring `jakarta.validation.` a value package (to stop bean-validation annotations from triggering false adapter classifications) fixed classes that merely *called* into that package (`SINK_WITH_EXTERNAL_CALLS`), but not `ValidationService` (names `jakarta.validation.Validator` in its own signature — `FRAMEWORK_SIGNATURE`) or `HtmlConstraints` (references a `@NotBlank` annotation type internally — `FRAMEWORK_TYPE`), both of which had to be separately worked around with `notAdapters`.
 
 **Root cause**: `extraValuePackages` (the config-provided extension to `VALUE_LIBRARY_PACKAGES`) was threaded into `isLibraryType` (backing `SINK_WITH_EXTERNAL_CALLS` only) but never into `isFrameworkType` (backing `FRAMEWORK_SIGNATURE`/`FRAMEWORK_TYPE`), unlike the *built-in* `VALUE_LIBRARY_PACKAGES` list, which `isFrameworkType` already carved out ahead of a broad framework-prefix match (that's the exact mechanism that lets `javax.xml.datatype` win over bare `javax.`). A project-configured value package silently didn't get the same treatment as a built-in one.
 
-**Fix**: `isFrameworkType` now also accepts `extraValuePackages` and checks it in the same carve-out as `VALUE_LIBRARY_PACKAGES`/`LOGGING_PACKAGES`, threaded through `frameworkFindingFor`/`detectFrameworkAdapters`/`RingGraphBuilder.build`. A package declared pure via `cnav-config.json` is now exempt from all three adapter rules uniformly, matching the built-in list's behavior. Verified end-to-end against greitt with the `notAdapters` workarounds removed: both classes now correctly land in ring 0 from `valuePackages` alone.
+**Fix**: `isFrameworkType` now also accepts `extraValuePackages` and checks it in the same carve-out as `VALUE_LIBRARY_PACKAGES`/`LOGGING_PACKAGES`, threaded through `frameworkFindingFor`/`detectFrameworkAdapters`/`RingGraphBuilder.build`. A package declared pure via `cnav-config.json` is now exempt from all three adapter rules uniformly, matching the built-in list's behavior. Verified end-to-end against project-a with the `notAdapters` workarounds removed: both classes now correctly land in ring 0 from `valuePackages` alone.
 
 **Tests**: `AdapterDetectorTest` — 2 new (`extraValuePackages` suppressing `FRAMEWORK_SIGNATURE`; suppressing `FRAMEWORK_TYPE`).
 
 
 ### ~~`cnavTestCoupling --subject=adapters`: use-case orchestration hiding in a driving adapter~~ — DONE (v0.1.116-SNAPSHOT)
-**DONE** | **Value: high** | **Effort: high** | Source: field-test(greitt, independent LLM code review)
+**DONE** | **Value: high** | **Effort: high** | Source: field-test(project-a, independent LLM code review)
 
-Raised directly against a real gap: an independent reviewer (an LLM agent with no access to cnav's output) read greitt's source cold and found real use-case orchestration hiding in `ParticipantRoutes.kt`/`AdminRoutes.kt` (validate → mutate → persist → send-email sequences, including a retry loop, driven straight from a Ktor route handler) — invisible to every existing cnav check, since the route handler calling a port directly is a structurally healthy edge by every direction-based measure. The reviewer's own summary: *"the hexagon is violated by what's absent from the inside, and absence has no edge."*
+Raised directly against a real gap: an independent reviewer (an LLM agent with no access to cnav's output) read project-a's source cold and found real use-case orchestration hiding in `ParticipantRoutes.kt`/`AdminRoutes.kt` (validate → mutate → persist → send-email sequences, including a retry loop, driven straight from a Ktor route handler) — invisible to every existing cnav check, since the route handler calling a port directly is a structurally healthy edge by every direction-based measure. The reviewer's own summary: *"the hexagon is violated by what's absent from the inside, and absence has no edge."*
 
 **The insight the fix generalizes**: `cnavTestCoupling`'s existing machinery (find a caller directly calling a port method instead of through the domain service that owns it, per Testing Through The Domain) is *exactly* the right check, aimed one layer over — from test classes to driving adapters. Its own existing fix text ("replace direct port/adapter calls with the equivalent domain service operation") was already the right advice; it just needed a second class of subject.
 
@@ -2652,7 +2652,7 @@ Raised directly against a real gap: an independent reviewer (an LLM agent with n
 
 **Implementation**: new `CouplingSubjectKind` (TEST/ADAPTER) on `TestCouplingViolation`; `TestCouplingConfig` gains `subjects`, `candidateAdapterClasses` (precomputed by the orchestrator, not the builder), `writeMethods`/`readMethods`. `TestCouplingBuilder.analyze`'s single edge-walk now branches per subject kind — test-subject behavior is completely unchanged (verified: no regressions in any pre-existing test). New `--subject=tests|adapters|both` parameter (default `tests`, preserving prior behavior exactly). `TestCouplingOrchestrator.run` gained a `projectDir` parameter and only pays for computing rings when the adapter subject is actually requested. Formatter/guidance text updated to describe both subjects and cross-reference "run `cnavRings` first if the split looks wrong."
 
-**Verified end-to-end on greitt**: `cnavTestCoupling --ports=".*Repository" --subject=adapters --detail=true` reproduced the independent reviewer's finding exactly — `AdminRoutesKt` × 6 `updatePoll` + 1 `deletePoll` + 1 `finalizePoll`, `ParticipantRoutesKt` × 2 `updatePoll` (10 total, matching the reviewer's manual `cnavFindUsages`-based count method-for-method) — while `DateToggleService`/`PollCreationService`/`PollCleanupService`/`PollExpirationService`/`ParticipantService` calling the *same* write methods were correctly excluded (the healthy/unhealthy contrast on an identical query the field feedback called "the strongest evidence" of real signal-to-noise, not a result tuned to this one codebase). `--fail-on-violation=true --max-violations=0` correctly fails the build. Validated with a fresh, zero-context subagent per the established pattern: independently confirmed every flagged call site against source, found the same healthy-service counter-examples unprompted, and confirmed read-side pass-through (`getPoll` called from the same route files) correctly never appears in the violation list. Zero false positives found.
+**Verified end-to-end on project-a**: `cnavTestCoupling --ports=".*Repository" --subject=adapters --detail=true` reproduced the independent reviewer's finding exactly — `AdminRoutesKt` × 6 `updatePoll` + 1 `deletePoll` + 1 `finalizePoll`, `ParticipantRoutesKt` × 2 `updatePoll` (10 total, matching the reviewer's manual `cnavFindUsages`-based count method-for-method) — while `DateToggleService`/`PollCreationService`/`PollCleanupService`/`PollExpirationService`/`ParticipantService` calling the *same* write methods were correctly excluded (the healthy/unhealthy contrast on an identical query the field feedback called "the strongest evidence" of real signal-to-noise, not a result tuned to this one codebase). `--fail-on-violation=true --max-violations=0` correctly fails the build. Validated with a fresh, zero-context subagent per the established pattern: independently confirmed every flagged call site against source, found the same healthy-service counter-examples unprompted, and confirmed read-side pass-through (`getPoll` called from the same route files) correctly never appears in the violation list. Zero false positives found.
 
 **Known, documented limit** (explicitly not over-promised in the guidance text): this only catches orchestration that touches a port. Purely in-memory sequencing with no write anywhere in it slips through structurally — every example in the original field report happened to involve a write, so it caught the real ones there, but this is a genuine ceiling on what a port-call-based check can see.
 
