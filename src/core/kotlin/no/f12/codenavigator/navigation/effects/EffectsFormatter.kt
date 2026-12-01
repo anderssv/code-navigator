@@ -14,6 +14,10 @@ object EffectsFormatter {
                     lines += "$indent${node.name} { }  ${where(node.inMethod, node.line)}"
                     render(node.children, "$indent  ")
                 }
+                is EffectNode.Condition -> {
+                    lines += "$indent${node.label}  :${node.line}"
+                    render(node.children, "$indent  ")
+                }
                 is EffectNode.Effect -> {
                     val detail = node.detail?.let { "  $it" } ?: ""
                     lines += "$indent${node.kind}  ${short(node.call)}$detail  (${short(node.inMethod)})  ${where(node.inMethod, node.line)}"
@@ -21,6 +25,10 @@ object EffectsFormatter {
             }
         }
         render(result.nodes, "")
-        return lines.mapIndexed { i, l -> "${i + 1}. $l" }.joinToString("\n")
+        val numbered = lines.mapIndexed { i, l -> "${i + 1}. $l" }
+        val note = if (result.withoutSource.isEmpty()) emptyList() else listOf(
+            "No source for ${result.withoutSource.joinToString(", ") { short(it) }}: their effects are in bytecode order, branches not known.",
+        )
+        return (numbered + note).joinToString("\n")
     }
 }

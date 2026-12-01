@@ -1,5 +1,10 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.navigation.branches.Branch
+import no.f12.codenavigator.navigation.branches.BranchItem
+import no.f12.codenavigator.navigation.branches.BranchPlacer
+import no.f12.codenavigator.navigation.branches.CallSite
+import no.f12.codenavigator.navigation.branches.FunctionBranches
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 
@@ -9,13 +14,22 @@ sealed interface EffectNode {
     data class Effect(val kind: String, val call: MethodRef, val inMethod: MethodRef, val line: Int?, val detail: String?) : EffectNode
 
     /** A lambda passed to [function], called from [inMethod] at [line], with the effects that run inside it. */
+    /** Effects that run only under a condition or in a loop (`if (signed)`, `else`, `for (x in xs)`), from the source. */
+    data class Condition(val label: String, val line: Int, val children: List<EffectNode>) : EffectNode
+
     data class Level(val function: MethodRef, val inMethod: MethodRef, val line: Int?, val children: List<EffectNode>) : EffectNode {
         /** As written in the source: without the `${'$'}default` bridge or a value-class `-hash` the compiler adds. */
         val name: String get() = function.methodName.removeSuffix("${'$'}default").substringBefore('-')
     }
 }
 
-data class EffectsResult(val root: MethodRef, val nodes: List<EffectNode>, val sourceFiles: Map<MethodRef, String?>)
+/** [withoutSource]: methods with effects whose branches couldn't be read, so their effects are in bytecode order. */
+data class EffectsResult(
+    val root: MethodRef,
+    val nodes: List<EffectNode>,
+    val sourceFiles: Map<MethodRef, String?>,
+    val withoutSource: List<MethodRef> = emptyList(),
+)
 
 /**
  * Walks a method's calls in bytecode order, depth-first into project methods and lambda bodies. A project function
@@ -28,42 +42,90 @@ class EffectsWalker(
     private val calls: OrderedCalls,
     private val kinds: EffectKinds,
     private val maxDepth: Int = 10,
+    /** Branch outlines of the source (`--branches`' scanner). Null: not scanned, bytecode order without a note. */
+    private val functions: List<FunctionBranches>? = null,
 ) {
 
     private val files = mutableMapOf<MethodRef, String?>()
+    private val withoutSource = linkedSetOf<MethodRef>()
 
-    fun walk(root: MethodRef): EffectsResult = EffectsResult(root, walk(root, emptyList(), 0, emptySet()), files.toMap())
+    fun walk(root: MethodRef): EffectsResult =
+        EffectsResult(root, walk(root, emptyList(), 0, emptySet()), files.toMap(), withoutSource.toList())
 
     private fun walk(method: MethodRef, splice: List<MethodRef>, depth: Int, stack: Set<MethodRef>): List<EffectNode> {
         if (method in stack || depth > maxDepth) return emptyList()
         val inside = stack + method
-        files[method] = graph.sourceFileOf(method.className)
-        val out = mutableListOf<EffectNode>()
+        val shown = graph.sourceMethodOf(method)
+        files[shown] = graph.sourceFileOf(method.className)
+        val perCall = mutableListOf<Pair<Int?, List<EffectNode>>>()
         var spliced = false
         val ordered = calls.of(method)
         for ((index, call) in ordered.withIndex()) {
             val kind = kinds.match(call.callee)
-            if (kind != null) {
-                out += EffectNode.Effect(kind.name, call.callee, method, call.line, detail(kind, ordered, index))
-                continue
+            val nodes: List<EffectNode> = when {
+                kind != null -> listOf(EffectNode.Effect(kind.name, call.callee, shown, call.line, detail(kind, ordered, index)))
+                call.invokesFunction && splice.isNotEmpty() -> {
+                    spliced = true
+                    splice.flatMap { walk(it, emptyList(), depth + 1, inside) }
+                }
+                call.lambdaBodies.isNotEmpty() -> {
+                    val target = projectMethod(call.callee)
+                    val children = if (target != null) walk(target, call.lambdaBodies, depth + 1, inside)
+                    else call.lambdaBodies.flatMap { walk(it, emptyList(), depth + 1, inside) }
+                    if (children.isEmpty()) emptyList() else listOf(EffectNode.Level(call.callee, shown, call.line, children))
+                }
+                else -> projectMethod(call.callee)?.let { walk(it, emptyList(), depth + 1, inside) }.orEmpty()
             }
-            if (call.invokesFunction && splice.isNotEmpty()) {
-                spliced = true
-                splice.forEach { out += walk(it, emptyList(), depth + 1, inside) }
-                continue
-            }
-            val target = projectMethod(call.callee)
-            if (call.lambdaBodies.isNotEmpty()) {
-                val children = if (target != null) walk(target, call.lambdaBodies, depth + 1, inside)
-                else call.lambdaBodies.flatMap { walk(it, emptyList(), depth + 1, inside) }
-                if (children.isNotEmpty()) out += EffectNode.Level(call.callee, method, call.line, children)
-            } else if (target != null) {
-                out += walk(target, emptyList(), depth + 1, inside)
-            }
+            if (nodes.isNotEmpty()) perCall += call.line to nodes
         }
         // A project function that never calls its function value here (it stores or passes it on): its lambdas' effects
         // still happen, after what's visible.
-        if (!spliced && splice.isNotEmpty()) splice.forEach { out += walk(it, emptyList(), depth + 1, inside) }
+        if (!spliced && splice.isNotEmpty()) perCall += null to splice.flatMap { walk(it, emptyList(), depth + 1, inside) }
+        return inBranches(method, perCall, hasOwnEffects = ordered.any { kinds.match(it.callee) != null })
+    }
+
+    /**
+     * Nests each call's effects under the branches its line is in, from the source. In a lambda body, the branches
+     * around the whole lambda are left out: they are already around its level.
+     */
+    private fun inBranches(method: MethodRef, perCall: List<Pair<Int?, List<EffectNode>>>, hasOwnEffects: Boolean): List<EffectNode> {
+        if (perCall.isEmpty()) return emptyList()
+        if (functions == null) return perCall.flatMap { it.second }
+        val firstLine = perCall.firstNotNullOfOrNull { it.first }
+        val function = BranchPlacer.functionFor(method, firstLine, functions)
+        if (function == null) {
+            if (hasOwnEffects) withoutSource += graph.sourceMethodOf(method)
+            return perCall.flatMap { it.second }
+        }
+        val chainOf = chains(function.body)
+        val raw = perCall.map { (line, nodes) -> (line?.let { chainOf[it] }.orEmpty()) to nodes }
+        val outer = raw.map { it.first }.reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
+        val relative = if (method != graph.sourceMethodOf(method)) raw.map { (chain, nodes) -> chain.drop(outer.size) to nodes } else raw
+        return nest(relative)
+    }
+
+    /** For each line with a call: the branches around it, outermost first. */
+    private fun chains(items: List<BranchItem>, around: List<Branch> = emptyList(), into: MutableMap<Int, List<Branch>> = mutableMapOf()): Map<Int, List<Branch>> {
+        for (item in items) when (item) {
+            is CallSite -> into.putIfAbsent(item.line, around)
+            is Branch -> chains(item.children, around + item, into)
+            else -> {}
+        }
+        return into
+    }
+
+    private fun nest(items: List<Pair<List<Branch>, List<EffectNode>>>): List<EffectNode> {
+        val out = mutableListOf<EffectNode>()
+        var i = 0
+        while (i < items.size) {
+            val (chain, nodes) = items[i]
+            if (chain.isEmpty()) { out += nodes; i++; continue }
+            val head = chain.first()
+            var j = i
+            while (j < items.size && items[j].first.firstOrNull() == head) j++
+            out += EffectNode.Condition(head.label, head.line, nest(items.subList(i, j).map { it.first.drop(1) to it.second }))
+            i = j
+        }
         return out
     }
 
