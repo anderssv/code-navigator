@@ -1,0 +1,42 @@
+package no.f12.codenavigator.navigation.effects
+
+import no.f12.codenavigator.config.OutputFormat
+import no.f12.codenavigator.navigation.impact.ChangeImpactConfig
+import no.f12.codenavigator.navigation.impact.ChangeImpactFormatter
+import no.f12.codenavigator.navigation.impact.ChangeImpactOrchestrator
+import no.f12.codenavigator.navigation.types.SourceSet
+import no.f12.codenavigator.testsupport.KotlinSnippet
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** impact counts each changed method's effects and points at cnavEffects for their order. */
+class ImpactEffectsTest {
+
+    @TempDir lateinit var dir: File
+
+    private val source = """
+        package p
+        import java.sql.Connection
+        class Orders(private val conn: Connection) {
+            fun approve() { conn.prepareStatement("update").executeUpdate(); conn.commit() }
+            fun label() = "x"
+        }
+        class Api(private val orders: Orders) { fun post() { orders.approve(); orders.label() } }
+    """.trimIndent()
+
+    private fun impact(pattern: String) = KotlinSnippet.compile(dir, mapOf("A.kt" to source)).let { classes ->
+        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to pattern)), listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir).impact!!
+    }
+
+    @Test
+    fun `changed methods with effects get a count and a pointer to their order`() {
+        val impact = impact("Orders.approve,Orders.label")
+
+        val text = ChangeImpactFormatter.format(impact, OutputFormat.TEXT)
+        assertTrue("Effects (" in text && "p.Orders.approve: 1 DB write, 1 DB commit" in text, text)
+        assertEquals("p.Orders.approve: 1 DB write, 1 DB commit", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
+    }
+}

@@ -57,7 +57,28 @@ object ChangeImpactOrchestrator {
             changedClasses = typeClasses,
             routes = KtorRoutes.scan(classDirectories, graph).takeUnless { it.isEmpty },
         )
-        return ChangeImpactOutput(impact, targetText, skipped, notes)
+        return ChangeImpactOutput(impact.copy(effects = effectCounts(graph, classDirectories, impact.changed, projectDir)), targetText, skipped, notes)
+    }
+
+    /** How many effects of each kind every changed method has, without branches: the order is cnavEffects' job. */
+    private fun effectCounts(graph: CallGraph, classDirectories: List<File>, changed: Set<MethodRef>, projectDir: File?): Map<MethodRef, Map<String, Int>> {
+        val kinds = no.f12.codenavigator.navigation.effects.EffectKinds(
+            no.f12.codenavigator.navigation.effects.EffectKinds.builtIn().kinds +
+                (projectDir?.let { no.f12.codenavigator.navigation.effects.EffectKinds.fromConfig(it).kinds } ?: emptyList()),
+        )
+        val calls = no.f12.codenavigator.navigation.effects.OrderedCalls.scan(classDirectories, graph.projectClasses())
+        return changed.filterNot { it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }.associateWith { method ->
+            no.f12.codenavigator.navigation.effects.EffectsWalker(graph, calls, kinds).walk(method).nodes.effectKinds().groupingBy { it }.eachCount()
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    private fun List<no.f12.codenavigator.navigation.effects.EffectNode>.effectKinds(): List<String> = flatMap { node ->
+        when (node) {
+            is no.f12.codenavigator.navigation.effects.EffectNode.Effect -> listOf(node.kind)
+            is no.f12.codenavigator.navigation.effects.EffectNode.Level -> node.children.effectKinds()
+            is no.f12.codenavigator.navigation.effects.EffectNode.Condition -> node.children.effectKinds()
+            is no.f12.codenavigator.navigation.effects.EffectNode.Implementation -> node.children.effectKinds()
+        }
     }
 
     /** The methods (and, for a class, the class) a target names: what both impact and effects start from. */

@@ -72,7 +72,13 @@ object ChangeImpactFormatter {
     }
 
     /** The sections `only` can select, for scripts that want one list. */
-    val SECTIONS = listOf("endpoints", "tests", "entry-points", "impacted", "changed")
+    val SECTIONS = listOf("endpoints", "tests", "entry-points", "impacted", "changed", "effects")
+
+    /** `p.Orders.approve: 1 DB write, 1 DB commit`, changed methods sorted. */
+    private fun effectLines(impact: ChangeImpact): List<String> =
+        impact.effects.entries.sortedBy { it.key.qualifiedName }.map { (method, counts) ->
+            "${method.qualifiedName}: " + counts.entries.joinToString(", ") { (kind, n) -> "$n $kind" }
+        }
 
     fun format(
         impact: ChangeImpact,
@@ -94,6 +100,7 @@ object ChangeImpactFormatter {
             "tests" -> jsonStringArray(impact.testClasses.map { it.toString() })
             "entry-points" -> jsonArray(impact.entryPoints) { it.toJson() }
             "impacted" -> jsonArray(impact.impacted) { it.toJson() }
+            "effects" -> effectsJson(impact)
             else -> jsonStringArray(impact.changed.map { it.qualifiedName }.sorted())
         }
         return when (only) {
@@ -101,8 +108,13 @@ object ChangeImpactFormatter {
             "tests" -> impact.testClasses.map { it.toString() }
             "entry-points" -> impact.entryPoints.map { it.method.qualifiedName }
             "impacted" -> impact.impacted.map { it.method.qualifiedName }
+            "effects" -> effectLines(impact)
             else -> impact.changed.map { it.qualifiedName }.sorted()
         }.joinToString("\n")
+    }
+
+    private fun effectsJson(impact: ChangeImpact) = jsonArray(impact.effects.entries.sortedBy { it.key.qualifiedName }.toList()) { (method, counts) ->
+        jsonObject("method" to method.qualifiedName, "counts" to JsonRaw(jsonObject(*counts.entries.map { it.key to it.value }.toTypedArray())))
     }
 
     private fun Endpoint.toJson() = jsonObject("verb" to verb, "path" to path, "guards" to JsonRaw(jsonStringArray(guards)))
@@ -133,6 +145,11 @@ object ChangeImpactFormatter {
             appendLine()
             appendRules(verbose)
             return@buildString
+        }
+        if (impact.effects.isNotEmpty()) {
+            appendLine()
+            appendLine(no.f12.codenavigator.registry.toolText("Effects ({t:effects} {p:pattern=<Class.method>} for their order):"))
+            effectLines(impact).forEach { appendLine("  $it") }
         }
         if (impact.endpoints.isNotEmpty()) {
             appendLine()
@@ -173,6 +190,7 @@ object ChangeImpactFormatter {
         "summary" to summaryLine(impact),
         "impacted" to JsonRaw(jsonArray(impact.impacted) { it.toJson() }),
         "entryPoints" to JsonRaw(jsonArray(impact.entryPoints) { it.toJson() }),
+        "effects" to JsonRaw(effectsJson(impact)),
         "endpoints" to JsonRaw(jsonArray(impact.endpoints) { it.toJson() }),
         "skipped" to if (notes.isEmpty()) null else JsonRaw(jsonStringArray(notes)),
         "testClasses" to JsonRaw(jsonStringArray(impact.testClasses.map { it.toString() })),

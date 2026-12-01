@@ -17,7 +17,7 @@ Optional options are in [brackets]. Patterns are case-insensitive regex with cam
 ## Bytecode analysis (needs compiled classes)
 
 cnavImpact               Change impact of classes or methods (or everything changed since a git ref): every method that calls or references them, through every level, with the entry points it reaches and the tests to run
-    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--changed-since=<git-ref>] [--depth=<N>] [--scope=all|prod|test] [--verbose] [--only=endpoints|tests|entry-points|impacted|changed]
+    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--changed-since=<git-ref>] [--depth=<N>] [--scope=all|prod|test] [--verbose] [--only=endpoints|tests|entry-points|impacted|changed|effects]
 cnavListClasses          List all classes in the project
     --pattern=<regex> [--jar=<path-or-artifact>] [--scope=all|prod|test]
 cnavFindClass            Find classes matching a regex pattern
@@ -1408,7 +1408,7 @@ Parameters:
   --depth=<N>  (optional, default: 5) How many levels of callers to follow
   --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
   --verbose  (optional) Also list every entry-point annotation that is checked for
-  --only=endpoints|tests|entry-points|impacted|changed  (optional) Print only this list, one per line (JSON: an array), without markers: for scripts
+  --only=endpoints|tests|entry-points|impacted|changed|effects  (optional) Print only this list, one per line (JSON: an array), without markers: for scripts
 
 Examples:
   ./gradlew cnavImpact --pattern=Person.actionsOn

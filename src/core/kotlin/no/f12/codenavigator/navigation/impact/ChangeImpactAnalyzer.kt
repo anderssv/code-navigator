@@ -29,6 +29,8 @@ data class ChangeImpact(
     val cutAtDepth: Int,
     /** HTTP endpoints whose handlers the change reaches (Ktor). */
     val endpoints: List<Endpoint> = emptyList(),
+    /** Per changed method with side effects: how many of each kind (cnavEffects gives their order). */
+    val effects: Map<MethodRef, Map<String, Int>> = emptyMap(),
 )
 
 /**
