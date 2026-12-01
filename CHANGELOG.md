@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 ### Fixed
 - **`cnavImpact --only=effects` (and the effects lines) ignored `--scope`**: changed test methods were counted with `--scope=prod`.
