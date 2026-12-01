@@ -92,6 +92,8 @@ cnavTestAlignment        Check that every test sits with, and is named after, th
     [--exclude=<regex>] [--fail-on-violation] [--max-violations=<N>]
 cnavAmbient              Detect domain (ring-0) classes reading ambient input directly: the wall clock (Instant.now()), randomness (UUID.randomUUID()), the environment (System.getenv()) or the filesystem/network. Invisible to rings and every other direction check — it is a static call on an already-imported type, not a dependency edge
     [--domain=<regex>] [--categories=clock,random,env,io] [--detail=true] [--exclude=<regex>] [--fail-on-violation] [--max-violations=<N>] [--scope=all|prod|test]
+cnavEffects              A method's side effects in the order they happen (DB writes, commits, HTTP calls, events, the project's own), with the lambdas, branches and loops they run in
+    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--changed-since=<git-ref>] [--maxdepth=<N>] [--include-reads] [--scope=all|prod|test]
 
 ## Git history (no compilation needed)
 
@@ -957,6 +959,47 @@ JSON output (--format=json):
   [{"tokenCount": 149, "locations": [{"file": "Repository.kt", "startLine": 258, "endLine": 293}, {"file": "RepositoryFake.kt", "startLine": 90, "endLine": 119}]}]
 
 Related: cnavSize
+```
+
+## effects
+
+```
+## cnavEffects
+
+A method's side effects in the order they happen (DB writes, commits, HTTP calls, events, the project's own), with the lambdas, branches and loops they run in. Needs compiled classes.
+A method's side effects in the order they happen: database writes, commits and rollbacks, outgoing HTTP calls, events and messages, and the project's own kinds from cnav-config.json ("effects": {"Signing": ["*.SignatureService.sign"]}). Database reads only with --include-reads.
+Follows the method's calls in order, into project methods and lambda bodies, up to --maxdepth=10 levels. A lambda passed to a function is a level named after it (withNewTransaction { }, retry { }, launch { }); a project function's own effects keep their place around the lambda's, so a commit after the body shows after it. Calls through an interface follow the production implementations; test fakes are counted, not followed.
+With source, effects are nested under the if/else, when, try/catch and loops they run in. Methods without source keep the bytecode order and are named in a note.
+
+Use it when asking:
+- In what order does this handler write, commit and call out?
+- Is anything signed, sent or published before the transaction commits?
+- What does this changed method do to the outside world? (--changed-since=main)
+
+Parameters:
+  --pattern=<Class|Class.method>  (optional) The method (Class.method) whose effects to list, or a class for all its methods. Or give file + line
+  --file=<path>  (optional) Source file of the declaration (with line): find usages from a position, e.g. from a diff or stack trace, without the class name
+  --line=<N>  (optional) Line in file: the method or class declared or running there
+  --changed-since=<git-ref>  (optional) Effects of every method changed since this git ref (committed or not), e.g. main for a review
+  --maxdepth=<N>  (optional, default: 10) How deep to follow project methods
+  --include-reads  (optional) Also list database reads
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all (default), prod (production only), test (test only)
+
+Examples:
+  ./gradlew cnavEffects --pattern=OrderService.approve
+  ./gradlew cnavEffects --changed-since=main --format=llm
+
+JSON output (--format=json):
+  {"methods": [{"method": "a.OrderService.approve", "effects": [{"type": "level|condition|implementation|effect", "kind": "DB write", "call": "java.sql.PreparedStatement.executeUpdate", "in": "a.Repo.save", "line": 22, "detail": "/api/sign", "children": [...]}], "withoutSource": [...]}], "lookedFor": [...]}
+
+Reading the results:
+- cnav reports the order; whether it is right is for the reader. Levels and conditions show what runs inside what, nothing is judged.
+- "No effects found" lists the kinds looked for: a library not in the list (or a project wrapper) is not recognised; add it in cnav-config.json.
+
+Notes:
+- Effects are recognised from library calls; inline functions leave no level (their body is part of the caller). A transaction opened in one method and closed in another isn't paired.
+
+Related: cnavImpact, cnavFindCallees
 ```
 
 ## execute-plan

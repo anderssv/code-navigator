@@ -105,6 +105,9 @@ class CodeNavigatorPlugin : Plugin<Project> {
                 if (this is RenameParamTask) {
                     psiClasspath.from(psiConfig)
                 }
+                if (this is EffectsTask) {
+                    psiClasspath.from(psiConfig)
+                }
                 if (this is RenameMethodTask) {
                     psiClasspath.from(psiConfig)
                 }
@@ -144,6 +147,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
         internal val TASK_CLASSES: Map<String, Class<out DefaultTask>> = mapOf(
             "list-classes" to ListClassesTask::class.java,
             "version" to VersionTask::class.java,
+            "effects" to EffectsTask::class.java,
             "impact" to ImpactTask::class.java,
             "find-class" to FindClassTask::class.java,
             "find-symbol" to FindSymbolTask::class.java,

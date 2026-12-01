@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **`cnavEffects` / `mvn cnav:effects`**: a method's side effects in the order they happen (database writes, commits and rollbacks, outgoing HTTP calls with their path, events and messages, and the project's own kinds from `cnav-config.json` `effects`), with the lambdas they run in as named levels (`withNewTransaction { }`), the `if`/`when`/`try`/loops from the source around them, and calls through interfaces followed into production implementations. A project wrapper's own effects keep their place around the lambda's, so a commit after the body shows after it. cnav reports the order; the reader judges it. `--pattern`, `--file`/`--line` or `--changed-since` like impact; `--include-reads`; `--scope=prod` by default.
 - **`cnavVersion` / `mvn cnav:version`**: the installed version and every task with its options (type and default in JSON), generated from the task registry, so an agent can check whether a task or option exists before using it instead of parsing `tasks --all` or the help. `--format=llm` gives one line per task.
 
 ## 0.4.1

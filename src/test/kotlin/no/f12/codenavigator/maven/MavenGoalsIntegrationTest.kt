@@ -306,4 +306,16 @@ class MavenGoalsIntegrationTest {
         assertEquals(0, run.exitCode, run.output)
         assertTrue("code-navigator $version" in run.output && "cnav:impact " in run.output, run.output)
     }
+
+    @Test
+    fun `effects lists a method's effects or says none were found`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+
+        val run = mvn(pom, goal("effects"), "-Dpattern=AuditService.auditUser", "-Dformat=llm")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue("Effects of com.example.services.AuditService.auditUser" in run.output, run.output)
+    }
 }

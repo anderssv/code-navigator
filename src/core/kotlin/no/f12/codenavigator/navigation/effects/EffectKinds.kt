@@ -1,9 +1,10 @@
 package no.f12.codenavigator.navigation.effects
 
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
+import java.io.File
 
 /** A kind of side effect and the library calls that are one: owner class prefix (or exact class) and method names. */
-data class EffectKind(val name: String, val matchers: List<Matcher>) {
+data class EffectKind(val name: String, val matchers: List<Matcher>, val globs: List<String> = emptyList()) {
 
     /** [ownerPrefix] matches dotted class names by prefix; [methods] by name, or by prefix when ending in `*`. */
     data class Matcher(val ownerPrefix: String, val methods: List<String>) {
@@ -11,7 +12,8 @@ data class EffectKind(val name: String, val matchers: List<Matcher>) {
             methods.any { m -> if (m.endsWith("*")) call.methodName.startsWith(m.dropLast(1)) else call.methodName == m }
     }
 
-    fun matches(call: MethodRef): Boolean = matchers.any { it.matches(call) }
+    fun matches(call: MethodRef): Boolean =
+        matchers.any { it.matches(call) } || globs.any { no.f12.codenavigator.navigation.dsm.RingsConfig.matchesGlob(call.qualifiedName, it) }
 }
 
 class EffectKinds(val kinds: List<EffectKind>) {
@@ -57,6 +59,19 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("com.azure.messaging.servicebus.", "send*", "scheduleMessage*"),
             m("com.azure.messaging.eventhubs.", "send*"),
         ))
+
+        /**
+         * The project's own effects from `cnav-config.json`: `"effects": {"Signing": ["*.SignatureService.sign"]}`,
+         * globs on `Class.method` as in the `rings` section.
+         */
+        fun fromConfig(projectDir: File): EffectKinds {
+            val file = no.f12.codenavigator.config.CnavConfig.locate(projectDir) ?: return EffectKinds(emptyList())
+            val effects = no.f12.codenavigator.formatting.parseJsonObject(file.readText())["effects"] as? Map<*, *> ?: return EffectKinds(emptyList())
+            return EffectKinds(effects.mapNotNull { (name, patterns) ->
+                val globs = (patterns as? List<*>)?.filterIsInstance<String>() ?: return@mapNotNull null
+                EffectKind(name.toString(), emptyList(), globs)
+            })
+        }
 
         fun builtIn(includeReads: Boolean = false): EffectKinds =
             EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, HTTP, EVENT))

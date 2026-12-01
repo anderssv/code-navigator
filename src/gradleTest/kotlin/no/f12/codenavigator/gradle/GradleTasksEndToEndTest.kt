@@ -151,4 +151,13 @@ class GradleTasksEndToEndTest {
 
         assertTrue("code-navigator " in run.text() && "cnavImpact " in run.text() && "--changed-since" in run.text(), run.text())
     }
+
+    @Test
+    fun `effects runs with branches from source in the worker`() {
+        setUp()
+
+        val run = gradle("cnavEffects", "--pattern=AuditService.auditUser", "--format=llm").build()
+
+        assertTrue("Effects of com.example.services.AuditService.auditUser" in run.text(), run.text())
+    }
 }

@@ -665,10 +665,10 @@ class UsageExampleTest {
 class TaskRegistryTest {
 
     @Test
-    fun `contains all 60 goals`() {
+    fun `contains all 61 goals`() {
         val goals = TaskRegistry.ALL_TASKS.map { it.goal }.toSet()
 
-        assertEquals(60, goals.size)
+        assertEquals(61, goals.size)
         assertTrue(goals.contains("find-class"))
         assertTrue(goals.contains("hotspots"))
         assertTrue(goals.contains("complexity"))
@@ -693,6 +693,7 @@ class TaskRegistryTest {
         assertTrue(goals.contains("find-declaration"))
         assertTrue(goals.contains("call-paths"))
         assertTrue(goals.contains("version"))
+        assertTrue(goals.contains("effects"))
     }
 
     @Test
@@ -703,7 +704,7 @@ class TaskRegistryTest {
             val gradleName = task.taskName(BuildTool.GRADLE)
             assertNotNull(gradleName, "Goal '${task.goal}' should resolve to a Gradle task name")
         }
-        assertEquals(60, registryGoals.size)
+        assertEquals(61, registryGoals.size)
     }
 
     @Test
@@ -1088,6 +1089,7 @@ class TaskRegistryTest {
             "to-package" to ParamType.STRING,
             "property" to ParamType.STRING,
             "preview" to ParamType.FLAG,
+            "include-reads" to ParamType.FLAG,
             "raw" to ParamType.FLAG,
             "include-impls" to ParamType.FLAG,
             "ports" to ParamType.STRING,

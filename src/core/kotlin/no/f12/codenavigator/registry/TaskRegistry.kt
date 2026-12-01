@@ -825,6 +825,24 @@ object TaskRegistry {
         ),
     )
 
+    val EFFECTS_PATTERN = IMPACT_PATTERN.copy(description = "The method (Class.method) whose effects to list, or a class for all its methods. Or give file + line")
+    val EFFECTS_CHANGED_SINCE = IMPACT_CHANGED_SINCE.copy(description = "Effects of every method changed since this git ref (committed or not), e.g. main for a review")
+    val EFFECTS_MAXDEPTH = ParamDef("maxdepth", "<N>", "How deep to follow project methods", flag = false, defaultValue = "10", enhancePattern = false, type = ParamType.INT)
+    val INCLUDE_READS = ParamDef("include-reads", "", "Also list database reads", flag = true, defaultValue = null, enhancePattern = false, type = ParamType.FLAG)
+
+    val EFFECTS = TaskDef(
+        goal = "effects",
+        description = "A method's side effects in the order they happen (DB writes, commits, HTTP calls, events, the project's own), with the lambdas, branches and loops they run in",
+        params = FORMAT_PARAMS + listOf(EFFECTS_PATTERN, POSITION_FILE, POSITION_LINE, EFFECTS_CHANGED_SINCE, EFFECTS_MAXDEPTH, INCLUDE_READS, SCOPE),
+        requiresCompilation = true,
+        category = TaskCategory.NAVIGATION,
+        paramDefaultOverrides = mapOf("scope" to "prod"),
+        examples = listOf(
+            UsageExample(listOf(EFFECTS_PATTERN to "OrderService.approve")),
+            UsageExample(listOf(EFFECTS_CHANGED_SINCE to "main", FORMAT to "llm")),
+        ),
+    )
+
     val VERSION = TaskDef(
         goal = "version",
         description = "Show the installed version and every task with its options (for agents checking what exists)",
@@ -1284,6 +1302,7 @@ object TaskRegistry {
         AGENT_HELP,
         CONFIG_HELP,
         VERSION,
+        EFFECTS,
     )
 
     /** Every task that rewrites source files. */

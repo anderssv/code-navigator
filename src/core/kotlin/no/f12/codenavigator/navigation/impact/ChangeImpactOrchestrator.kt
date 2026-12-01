@@ -41,20 +41,7 @@ object ChangeImpactOrchestrator {
 
         val targetText = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }, config.changedSince?.let { "changes since $it" }).joinToString(", ")
         val notes = mutableListOf<String>()
-        val targets = resolveTargets(config, classDirectories, projectDir, notes)
-        val seeds = mutableSetOf<MethodRef>()
-        val typeClasses = mutableSetOf<ClassName>()
-        for (target in targets) {
-            when (target) {
-                is Target.Method -> matchClasses(graph, target.classPattern)
-                    .filter { target.name in graph.declaredMethodsOf(it) }
-                    .mapTo(seeds) { MethodRef(it, target.name) }
-                is Target.Type -> matchClasses(graph, target.classPattern).forEach { cls ->
-                    typeClasses += cls
-                    graph.declaredMethodsOf(cls).mapTo(seeds) { MethodRef(cls, it) }
-                }
-            }
-        }
+        val (seeds, typeClasses) = seeds(config.pattern, config.positions, config.changedSince, graph, classDirectories, projectDir, notes)
         if (seeds.isEmpty()) return ChangeImpactOutput(null, targetText, skipped, notes)
 
         val directUsers = if (typeClasses.isNotEmpty()) typeUsers(typeClasses.toList(), taggedDirs, cacheDir) else emptySet()
@@ -73,21 +60,53 @@ object ChangeImpactOrchestrator {
         return ChangeImpactOutput(impact, targetText, skipped, notes)
     }
 
-    private fun resolveTargets(config: ChangeImpactConfig, classDirectories: List<File>, projectDir: File?, notes: MutableList<String>): List<Target> = buildList {
-        if (config.positions.isNotEmpty()) {
+    /** The methods (and, for a class, the class) a target names: what both impact and effects start from. */
+    data class Seeds(val methods: Set<MethodRef>, val types: Set<ClassName>)
+
+    /**
+     * Methods for a [pattern] (Class, Class.method, several by comma), source [positions], or every method changed
+     * since a git ref ([changedSince], needs [projectDir]). Positions that point at nothing are explained in [notes].
+     */
+    fun seeds(
+        pattern: String?,
+        positions: List<Pair<String, Int>>,
+        changedSince: String?,
+        graph: CallGraph,
+        classDirectories: List<File>,
+        projectDir: File?,
+        notes: MutableList<String>,
+    ): Seeds {
+        val methods = mutableSetOf<MethodRef>()
+        val types = mutableSetOf<ClassName>()
+        for (target in resolveTargets(pattern, positions, changedSince, classDirectories, projectDir, notes)) {
+            when (target) {
+                is Target.Method -> matchClasses(graph, target.classPattern)
+                    .filter { target.name in graph.declaredMethodsOf(it) }
+                    .mapTo(methods) { MethodRef(it, target.name) }
+                is Target.Type -> matchClasses(graph, target.classPattern).forEach { cls ->
+                    types += cls
+                    graph.declaredMethodsOf(cls).mapTo(methods) { MethodRef(cls, it) }
+                }
+            }
+        }
+        return Seeds(methods, types)
+    }
+
+    private fun resolveTargets(pattern: String?, positions: List<Pair<String, Int>>, changedSince: String?, classDirectories: List<File>, projectDir: File?, notes: MutableList<String>): List<Target> = buildList {
+        if (positions.isNotEmpty()) {
             val index = SourcePositionResolver.index(classDirectories)
-            for ((file, line) in config.positions) {
+            for ((file, line) in positions) {
                 when (val at = index.resolve(file, line, SourcePositionResolver.sourceLines(file, projectDir))) {
                     is SourcePositionResolver.Target.None -> notes += "$file:$line is ${at.reason}; skipped"
                     else -> add(fromPosition(at))
                 }
             }
         }
-        config.pattern?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { add(fromPattern(it)) }
-        if (config.changedSince != null) {
+        pattern?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { add(fromPattern(it)) }
+        if (changedSince != null) {
             val dir = requireNotNull(projectDir) { "changed-since needs the project directory" }
             val index = SourcePositionResolver.index(classDirectories)
-            for ((file, lines) in GitChangedLines.run(dir, config.changedSince)) {
+            for ((file, lines) in GitChangedLines.run(dir, changedSince)) {
                 val source = SourcePositionResolver.sourceLines(file, dir)
                 val resolved = lines.mapNotNull { line -> runCatching { index.resolve(file, line, source) }.getOrNull() }
                     .filter { it !is SourcePositionResolver.Target.None }

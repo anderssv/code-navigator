@@ -1,8 +1,36 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.formatting.JsonRaw
+import no.f12.codenavigator.formatting.jsonArray
+import no.f12.codenavigator.formatting.jsonObject
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 
 object EffectsFormatter {
+
+    /** Everything a run prints: per method a header and its numbered effects, or "none found" with what was looked for. */
+    fun output(output: EffectsOutput, format: no.f12.codenavigator.config.OutputFormat): String = when (format) {
+        no.f12.codenavigator.config.OutputFormat.JSON -> json(output)
+        else -> output.results.joinToString("\n\n") { result ->
+            val header = "Effects of ${result.root.qualifiedName}"
+            if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})."
+            else "$header\n${text(result)}"
+        }
+    }
+
+    fun json(output: EffectsOutput): String {
+        fun node(n: EffectNode): String = when (n) {
+            is EffectNode.Effect -> jsonObject("type" to "effect", "kind" to n.kind, "call" to n.call.qualifiedName, "in" to n.inMethod.qualifiedName, "line" to n.line, "detail" to n.detail)
+            is EffectNode.Level -> jsonObject("type" to "level", "function" to n.name, "in" to n.inMethod.qualifiedName, "line" to n.line, "children" to JsonRaw(jsonArray(n.children, ::node)))
+            is EffectNode.Condition -> jsonObject("type" to "condition", "label" to n.label, "line" to n.line, "children" to JsonRaw(jsonArray(n.children, ::node)))
+            is EffectNode.Implementation -> jsonObject("type" to "implementation", "call" to n.call.qualifiedName, "implementation" to n.implementation.qualifiedName, "note" to n.note, "children" to JsonRaw(jsonArray(n.children, ::node)))
+        }
+        return jsonObject(
+            "methods" to JsonRaw(jsonArray(output.results) { r ->
+                jsonObject("method" to r.root.qualifiedName, "effects" to JsonRaw(jsonArray(r.nodes, ::node)), "withoutSource" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(r.withoutSource.map { it.qualifiedName })))
+            }),
+            "lookedFor" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(output.kinds)),
+        )
+    }
 
     fun text(result: EffectsResult): String {
         val lines = mutableListOf<String>()
