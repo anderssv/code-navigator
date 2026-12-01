@@ -75,7 +75,8 @@ class OrderedCalls(
                     raw[method] = calls
                     return object : MethodVisitor(Opcodes.ASM9) {
                         private var line: Int? = null
-                        private val lambdaMethods = mutableListOf<MethodRef>()
+                        /** Lambdas made so far and not yet passed on: body method and the interface it implements. */
+                        private val lambdaMethods = mutableListOf<Pair<MethodRef, String>>()
                         private val lambdaTypes = mutableListOf<ClassName>()
                         private val strings = mutableListOf<String>()
 
@@ -84,7 +85,8 @@ class OrderedCalls(
                         override fun visitLdcInsn(value: Any?) { if (value is String) strings += value }
 
                         override fun visitInvokeDynamicInsn(n: String?, d: String?, bsm: Handle?, vararg args: Any?) {
-                            args.filterIsInstance<Handle>().firstOrNull()?.let { lambdaMethods += MethodRef(ClassName.fromInternal(it.owner), it.name) }
+                            val implemented = d?.let { org.objectweb.asm.Type.getReturnType(it).descriptor } ?: return
+                            args.filterIsInstance<Handle>().firstOrNull()?.let { lambdaMethods += MethodRef(ClassName.fromInternal(it.owner), it.name) to implemented }
                         }
 
                         override fun visitMethodInsn(opcode: Int, calleeOwner: String, calleeName: String, calleeDescriptor: String, isInterface: Boolean) {
@@ -93,8 +95,12 @@ class OrderedCalls(
                                 lambdaTypes += cls
                                 return
                             }
-                            val takesFunction = "Lkotlin/jvm/functions/Function" in calleeDescriptor || "Lkotlin/coroutines/" in calleeDescriptor.substringBefore(')')
-                            val bodies = if (takesFunction) lambdaMethods.toList() else emptyList()
+                            // A lambda goes to the first call that takes its interface: a Kotlin function type or a Java
+                            // functional interface (Supplier, Runnable) alike. Lambda classes: any call taking a function.
+                            val params = org.objectweb.asm.Type.getArgumentTypes(calleeDescriptor).map { it.descriptor }.toSet()
+                            val takesFunction = params.any { it.startsWith("Lkotlin/jvm/functions/Function") || it.startsWith("Lkotlin/coroutines/") }
+                            val passed = lambdaMethods.filter { it.second in params }
+                            val bodies = passed.map { it.first }
                             val types = if (takesFunction) lambdaTypes.toList() else emptyList()
                             val call = OrderedCall(
                                 callee = MethodRef(cls, calleeName),
@@ -104,7 +110,8 @@ class OrderedCalls(
                                 invokesFunction = calleeOwner.startsWith(FUNCTION_PREFIX) && calleeName == "invoke",
                             )
                             calls += call to types
-                            if (takesFunction) { lambdaMethods.clear(); lambdaTypes.clear() }
+                            lambdaMethods.removeAll(passed)
+                            if (takesFunction) lambdaTypes.clear()
                             strings.clear()
                         }
                     }

@@ -53,46 +53,60 @@ class EffectsWalker(
     private val withoutSource = linkedSetOf<MethodRef>()
 
     fun walk(root: MethodRef): EffectsResult =
-        EffectsResult(root, walk(root, emptyList(), 0, emptySet()), files.toMap(), withoutSource.toList())
+        EffectsResult(root, walk(root, null, 0, emptySet()), files.toMap(), withoutSource.toList())
 
-    private fun walk(method: MethodRef, splice: List<MethodRef>, depth: Int, stack: Set<MethodRef>): List<EffectNode> {
+    /** Lambdas passed into the function being walked: their effects go where it calls them ([used] once it did). */
+    private class Splice(val bodies: List<MethodRef>, val createdAt: Int?) { var used = false }
+
+    /** [createdAt]: for a lambda body, the line its lambda is written on, to tell conditions around it from inside it. */
+    private fun walk(method: MethodRef, splice: Splice?, depth: Int, stack: Set<MethodRef>, createdAt: Int? = null): List<EffectNode> {
         if (method in stack || depth > maxDepth) return emptyList()
         val inside = stack + method
         val shown = graph.sourceMethodOf(method)
         files[shown] = graph.sourceFileOf(method.className)
         val perCall = mutableListOf<Pair<Int?, List<EffectNode>>>()
-        var spliced = false
         val ordered = calls.of(method)
         for ((index, call) in ordered.withIndex()) {
             val kind = kinds.match(call.callee)
             val nodes: List<EffectNode> = when {
                 kind != null -> listOf(EffectNode.Effect(kind.name, call.callee, shown, call.line, detail(kind, ordered, index)))
-                call.invokesFunction && splice.isNotEmpty() -> {
-                    spliced = true
-                    splice.flatMap { walk(it, emptyList(), depth + 1, inside) }
+                call.invokesFunction && splice != null -> {
+                    splice.used = true
+                    splice.bodies.flatMap { walk(it, null, depth + 1, inside, splice.createdAt) }
                 }
                 call.lambdaBodies.isNotEmpty() -> {
-                    val target = projectMethod(call.callee)
-                    val children = if (target != null) walk(target, call.lambdaBodies, depth + 1, inside)
-                    else call.lambdaBodies.flatMap { walk(it, emptyList(), depth + 1, inside) }
+                    val children = intoFunctionTaking(call, splice, depth, inside)
                     if (children.isEmpty()) emptyList() else listOf(EffectNode.Level(call.callee, shown, call.line, children))
                 }
-                calls.isAbstract(call.callee.className) -> implementations(call.callee, depth, inside)
-                else -> projectMethod(call.callee)?.let { walk(it, emptyList(), depth + 1, inside) }.orEmpty()
+                calls.isAbstract(call.callee.className) -> implementations(call.callee, null, depth, inside)
+                else -> projectMethod(call.callee)?.let { walk(it, null, depth + 1, inside) }.orEmpty()
             }
             if (nodes.isNotEmpty()) perCall += call.line to nodes
         }
-        // A project function that never calls its function value here (it stores or passes it on): its lambdas' effects
-        // still happen, after what's visible.
-        if (!spliced && splice.isNotEmpty()) perCall += null to splice.flatMap { walk(it, emptyList(), depth + 1, inside) }
-        return inBranches(method, perCall, hasOwnEffects = ordered.any { kinds.match(it.callee) != null })
+        return inBranches(method, perCall, hasOwnEffects = ordered.any { kinds.match(it.callee) != null }, createdAt)
+    }
+
+    /**
+     * A call passing lambdas. A project function (or interface implementation) is walked with the lambdas spliced in
+     * where it calls them; one that never does (stores or passes them on) gets them after what's visible. A library
+     * function can't be seen into: the lambdas' own effects, with the enclosing [splice] still in reach, since a
+     * lambda written here can call the function value this method was given (`withContext { block(tx) }`).
+     */
+    private fun intoFunctionTaking(call: OrderedCall, splice: Splice?, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
+        val own = Splice(call.lambdaBodies, call.line)
+        val nodes = when {
+            calls.isAbstract(call.callee.className) -> implementations(call.callee, own, depth, inside)
+            else -> projectMethod(call.callee)?.let { walk(it, own, depth + 1, inside) }
+                ?: return call.lambdaBodies.flatMap { walk(it, splice, depth + 1, inside, call.line) }
+        }
+        return if (own.used) nodes else nodes + call.lambdaBodies.flatMap { walk(it, null, depth + 1, inside, call.line) }
     }
 
     /**
      * Nests each call's effects under the branches its line is in, from the source. In a lambda body, the branches
      * around the whole lambda are left out: they are already around its level.
      */
-    private fun inBranches(method: MethodRef, perCall: List<Pair<Int?, List<EffectNode>>>, hasOwnEffects: Boolean): List<EffectNode> {
+    private fun inBranches(method: MethodRef, perCall: List<Pair<Int?, List<EffectNode>>>, hasOwnEffects: Boolean, createdAt: Int?): List<EffectNode> {
         if (perCall.isEmpty()) return emptyList()
         if (functions == null) return perCall.flatMap { it.second }
         val firstLine = perCall.firstNotNullOfOrNull { it.first }
@@ -103,8 +117,8 @@ class EffectsWalker(
         }
         val chainOf = chains(function.body)
         val raw = perCall.map { (line, nodes) -> (line?.let { chainOf[it] }.orEmpty()) to nodes }
-        val outer = raw.map { it.first }.reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
-        val relative = if (method != graph.sourceMethodOf(method)) raw.map { (chain, nodes) -> chain.drop(outer.size) to nodes } else raw
+        // A lambda body: the conditions that start before the lambda is written are around its level already.
+        val relative = if (createdAt != null) raw.map { (chain, nodes) -> chain.dropWhile { it.line < createdAt } to nodes } else raw
         return nest(relative)
     }
 
@@ -137,7 +151,7 @@ class EffectsWalker(
      * A call on an interface or abstract class: each production implementation, as an alternative. Test
      * implementations (fakes) are counted in the note but not followed: their effects never happen in production.
      */
-    private fun implementations(call: MethodRef, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
+    private fun implementations(call: MethodRef, splice: Splice?, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
         val all = graph.projectClasses().filter { cls ->
             !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) && call.methodName in graph.declaredMethodsOf(cls)
         }.sortedBy { it.value }
@@ -151,7 +165,7 @@ class EffectsWalker(
             else -> "1 of ${all.size} implementations; ${production.size} in production, $tests in tests"
         }
         return production.mapNotNull { impl ->
-            val children = walk(MethodRef(impl, call.methodName), emptyList(), depth + 1, inside)
+            val children = walk(MethodRef(impl, call.methodName), splice, depth + 1, inside)
             if (children.isEmpty()) null else EffectNode.Implementation(call, MethodRef(impl, call.methodName), note, children)
         }
     }

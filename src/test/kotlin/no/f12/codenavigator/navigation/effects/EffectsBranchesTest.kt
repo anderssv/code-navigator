@@ -23,6 +23,14 @@ class EffectsBranchesTest {
             fun <T> inTransaction(block: () -> T): T { val r = block(); conn.commit(); return r }
         }
         class Orders(private val conn: Connection, private val tx: Tx) {
+            fun upsert(existing: String?) {
+                tx.inTransaction {
+                    when (existing) {
+                        null -> conn.prepareStatement("insert").executeUpdate()
+                        else -> conn.prepareStatement("update").executeUpdate()
+                    }
+                }
+            }
             fun save(signed: Boolean, lines: List<String>) {
                 tx.inTransaction {
                     conn.prepareStatement("insert into orders").executeUpdate()
@@ -39,12 +47,12 @@ class EffectsBranchesTest {
         }
     """.trimIndent()
 
-    private fun effects(withSource: Boolean): String {
+    private fun effects(withSource: Boolean, method: String = "save"): String {
         val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to source))
         val graph = CallGraphBuilder.build(listOf(classes)).data
         val functions = if (withSource) BranchScanner.scan(listOf(File(dir, "src/A.kt"))) else emptyList()
         val walker = EffectsWalker(graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), EffectKinds.builtIn(), functions = functions)
-        return EffectsFormatter.text(walker.walk(MethodRef(ClassName("p.Orders"), "save")))
+        return EffectsFormatter.text(walker.walk(MethodRef(ClassName("p.Orders"), method)))
             .lines().joinToString("\n") { it.replace(Regex("""\s+\S+\.kt:\d+$"""), "").replace(Regex("""\s+:\d+$"""), "") }
     }
 
@@ -72,5 +80,21 @@ class EffectsBranchesTest {
 
         assertEquals(6, text.lines().count { it.matches(Regex("""\d+\. .*""")) })
         assertEquals(true, text.lines().last().startsWith("No source for"), text)
+    }
+
+    @Test
+    fun `a when inside a lambda keeps its heading`() {
+        assertEquals(
+            """
+            1. inTransaction { }
+            2.   when (existing)
+            3.     null ->
+            4.       DB write  PreparedStatement.executeUpdate  (Orders.upsert)
+            5.     else ->
+            6.       DB write  PreparedStatement.executeUpdate  (Orders.upsert)
+            7.   DB commit  Connection.commit  (Tx.inTransaction)
+            """.trimIndent(),
+            effects(withSource = true, method = "upsert"),
+        )
     }
 }

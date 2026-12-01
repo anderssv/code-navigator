@@ -1,5 +1,47 @@
 # Plan — Completed
 
+### ~~`cnavEffects`: a method's side effects in order~~ — DONE (unreleased after 0.4.1)
+**Value: high** · **Complexity: high** · DONE · Source: field feedback 2026-12 (about 40 reviews)
+
+Agreed design (2026-12-01). For a method: its side effects in execution order, with the structure around them. cnav
+reports the order; the reader judges it (no "after commit" verdicts).
+
+```
+1. withNewTransaction { }                          Service.kt:40
+2.   DB write   UserRepository.insert → ExposedUserRepository.insert (1 of 2; other in tests)
+3.   if (signed)                                   :52
+4.     HTTP     SigningClient.sign  POST /sign     Service.kt:55
+5. HTTP         AuditClient.log                    Service.kt:61
+```
+- Walk: calls in bytecode order within each method, depth-first into project methods and lambda bodies;
+  `--maxdepth` (default ~10), `--scope=prod`. Input like impact: `--pattern`, `--file/--line`, `--changed-since`.
+- Levels: each lambda an effect is reached through is a level named by the function it was passed to
+  (`withNewTransaction { }`, `retry { }`, `launch { }`); levels without effects are dropped. No transaction
+  semantics. Method annotations shown on the method's line (`@Transactional`).
+- Branches: from source by default (the `--branches` scanner): effects under `if/when` conditions, loops marked
+  `(in loop)`; bytecode order marked "(branch not known)" without source.
+- Built-in kinds, matched on library owner+method: DB write (Exposed, JDBC, JPA, Spring Data, jOOQ), DB read (off;
+  `--include-reads`), commit/rollback, HTTP out (Ktor client, OkHttp, java HttpClient, RestTemplate/WebClient; path
+  when a string constant), event/message (Kafka, Spring events, Azure Service Bus/Event Hubs). Project's own in
+  `cnav-config.json` `effects: { "Signing": ["*.SignatureService.sign"] }`.
+- Interfaces: follow production implementations only, "(1 of 2 implementations; the other is in tests)"; several
+  production ones shown as alternatives; none in the project: "(implementation not in the project)".
+- Output: text/LLM/JSON (kind, call, file:line, depth, path, enclosing levels); "none found" lists what was looked
+  for. Core orchestrator, Gradle task, Maven goal.
+- Impact: one line per changed method with effects (`effects: 3 (2 DB writes, 1 HTTP) — cnavEffects …`),
+  `--only=effects`.
+- Not in v1: judging order, effects in other projects, a transaction opened in one method and closed in another.
+
+Build order: (1) ordered walk + levels + recognisers in core, (2) branches from source, (3) interfaces,
+(4) tasks + config, (5) impact line.
+
+**Done**: all five steps. Field-checked on a large service's user creation: writes inside the runner's transaction
+(through an interface, a `withContext` inside it, and `when` branches), commit after them, rollback under `catch`,
+then the event's HTTP POST after the transaction. Deviation: a project interface with no production implementation
+is not shown (most such interfaces have no effects; listing them buried the real ones). Left: inline wrappers leave
+no level; a project's own wrapper kinds can't be configured as levels (they are found by lambda anyway).
+
+
 ### ~~Architecture metrics: wrong numbers and disagreeing tasks~~ — DONE (unreleased after 0.3.0)
 **Value: high** · **Complexity: medium** · DONE · Source: review 2026-11 (architecture, dsm, both rounds) + field tests
 
