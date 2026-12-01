@@ -1,0 +1,64 @@
+package no.f12.codenavigator.navigation.effects
+
+import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
+
+/** A kind of side effect and the library calls that are one: owner class prefix (or exact class) and method names. */
+data class EffectKind(val name: String, val matchers: List<Matcher>) {
+
+    /** [ownerPrefix] matches dotted class names by prefix; [methods] by name, or by prefix when ending in `*`. */
+    data class Matcher(val ownerPrefix: String, val methods: List<String>) {
+        fun matches(call: MethodRef): Boolean = call.className.value.startsWith(ownerPrefix) &&
+            methods.any { m -> if (m.endsWith("*")) call.methodName.startsWith(m.dropLast(1)) else call.methodName == m }
+    }
+
+    fun matches(call: MethodRef): Boolean = matchers.any { it.matches(call) }
+}
+
+class EffectKinds(val kinds: List<EffectKind>) {
+
+    fun match(call: MethodRef): EffectKind? = kinds.firstOrNull { it.matches(call) }
+
+    companion object {
+        private fun m(owner: String, vararg methods: String) = EffectKind.Matcher(owner, methods.toList())
+
+        private val DB_WRITE = EffectKind("DB write", listOf(
+            m("java.sql.", "execute", "executeUpdate", "executeLargeUpdate", "executeBatch", "executeLargeBatch"),
+            m("org.jetbrains.exposed.", "insert", "insertAndGetId", "insertIgnore", "update", "deleteWhere", "deleteAll", "deleteIgnoreWhere", "upsert", "batchInsert", "batchUpsert", "replace", "batchReplace"),
+            m("jakarta.persistence.EntityManager", "persist", "merge", "remove"),
+            m("javax.persistence.EntityManager", "persist", "merge", "remove"),
+            m("org.springframework.data.repository.", "save*", "delete*"),
+            m("org.springframework.jdbc.core.", "update", "batchUpdate", "execute"),
+            m("org.jooq.Insert", "execute"), m("org.jooq.Update", "execute"), m("org.jooq.Delete", "execute"), m("org.jooq.Merge", "execute"),
+        ))
+        private val DB_READ = EffectKind("DB read", listOf(
+            m("java.sql.", "executeQuery"),
+            m("org.jetbrains.exposed.", "select", "selectAll", "selectBatched"),
+            m("jakarta.persistence.EntityManager", "find", "createQuery", "createNativeQuery"),
+            m("javax.persistence.EntityManager", "find", "createQuery", "createNativeQuery"),
+            m("org.springframework.data.repository.", "find*", "exists*", "count"),
+            m("org.springframework.jdbc.core.", "query*"),
+        ))
+        private val DB_COMMIT = EffectKind("DB commit", listOf(
+            m("java.sql.Connection", "commit", "rollback"),
+            m("org.jetbrains.exposed.", "commit", "rollback"),
+        ))
+        private val HTTP = EffectKind("HTTP", listOf(
+            m("java.net.http.HttpClient", "send", "sendAsync"),
+            m("io.ktor.client.", "request", "get", "post", "put", "delete", "patch", "head", "options", "submitForm", "submitFormWithBinaryData", "execute"),
+            m("okhttp3.Call", "execute", "enqueue"),
+            m("org.springframework.web.client.RestTemplate", "exchange", "execute", "getFor*", "postFor*", "put", "patchFor*", "delete"),
+            m("org.springframework.web.client.RestClient", "retrieve", "exchange"),
+            m("org.springframework.web.reactive.function.client.", "retrieve", "exchangeTo*"),
+        ))
+        private val EVENT = EffectKind("Event", listOf(
+            m("org.apache.kafka.clients.producer.", "send"),
+            m("org.springframework.context.ApplicationEventPublisher", "publishEvent"),
+            m("org.springframework.kafka.core.KafkaTemplate", "send*"),
+            m("com.azure.messaging.servicebus.", "send*", "scheduleMessage*"),
+            m("com.azure.messaging.eventhubs.", "send*"),
+        ))
+
+        fun builtIn(includeReads: Boolean = false): EffectKinds =
+            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, HTTP, EVENT))
+    }
+}

@@ -1,0 +1,105 @@
+package no.f12.codenavigator.navigation.effects
+
+import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
+import no.f12.codenavigator.navigation.types.ClassName
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Handle
+import org.objectweb.asm.Label
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import java.io.File
+
+/**
+ * One call in a method body, in instruction order. [lambdaBodies]: lambdas created for this call (it takes a function
+ * parameter), as the methods holding their bodies. [invokesFunction]: a call of a function value (`block(x)`), where
+ * a lambda passed into this method runs. [strings]: string constants loaded since the previous call.
+ */
+data class OrderedCall(
+    val callee: MethodRef,
+    val line: Int?,
+    val lambdaBodies: List<MethodRef>,
+    val strings: List<String>,
+    val invokesFunction: Boolean,
+)
+
+/** Every project method's calls in the order they appear in its bytecode: what the call graph's sets don't keep. */
+class OrderedCalls(private val byMethod: Map<MethodRef, List<OrderedCall>>, private val declared: Map<ClassName, Set<String>>) {
+
+    fun of(method: MethodRef): List<OrderedCall> = byMethod[method].orEmpty()
+
+    /** The method that runs a lambda of class [cls]: invokeSuspend for a suspend lambda, else invoke. */
+    fun bodyOf(cls: ClassName): MethodRef? = declared[cls]?.let { methods ->
+        listOf("invokeSuspend", "invoke").firstOrNull { it in methods }?.let { MethodRef(cls, it) }
+    }
+
+    companion object {
+        private const val FUNCTION_PREFIX = "kotlin/jvm/functions/Function"
+
+        fun scan(classDirectories: List<File>, project: Set<ClassName>): OrderedCalls {
+            val raw = mutableMapOf<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>()
+            val declared = mutableMapOf<ClassName, MutableSet<String>>()
+            for (dir in classDirectories.filter { it.isDirectory }) {
+                dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { scanClass(it, raw, declared) }
+            }
+            // Lambda classes (`new Foo$bar$1`) become their body method once every class is known.
+            val lookup = OrderedCalls(emptyMap(), declared)
+            val resolved = raw.mapValues { (_, list) ->
+                list.map { (call, types) -> if (types.isEmpty()) call else call.copy(lambdaBodies = call.lambdaBodies + types.mapNotNull(lookup::bodyOf)) }
+            }
+            return OrderedCalls(resolved, declared)
+        }
+
+        private fun scanClass(
+            file: File,
+            raw: MutableMap<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>,
+            declared: MutableMap<ClassName, MutableSet<String>>,
+        ) {
+            val reader = runCatching { ClassReader(file.readBytes()) }.getOrNull() ?: return
+            val owner = ClassName.fromInternal(reader.className)
+            reader.accept(object : ClassVisitor(Opcodes.ASM9) {
+                override fun visitMethod(access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?): MethodVisitor {
+                    declared.getOrPut(owner) { mutableSetOf() }.add(name)
+                    val method = MethodRef(owner, name)
+                    val calls = mutableListOf<Pair<OrderedCall, List<ClassName>>>()
+                    raw[method] = calls
+                    return object : MethodVisitor(Opcodes.ASM9) {
+                        private var line: Int? = null
+                        private val lambdaMethods = mutableListOf<MethodRef>()
+                        private val lambdaTypes = mutableListOf<ClassName>()
+                        private val strings = mutableListOf<String>()
+
+                        override fun visitLineNumber(l: Int, start: Label) { line = l }
+
+                        override fun visitLdcInsn(value: Any?) { if (value is String) strings += value }
+
+                        override fun visitInvokeDynamicInsn(n: String?, d: String?, bsm: Handle?, vararg args: Any?) {
+                            args.filterIsInstance<Handle>().firstOrNull()?.let { lambdaMethods += MethodRef(ClassName.fromInternal(it.owner), it.name) }
+                        }
+
+                        override fun visitMethodInsn(opcode: Int, calleeOwner: String, calleeName: String, calleeDescriptor: String, isInterface: Boolean) {
+                            val cls = ClassName.fromInternal(calleeOwner)
+                            if (calleeName == "<init>" && cls.isSynthetic() && cls != owner) {
+                                lambdaTypes += cls
+                                return
+                            }
+                            val takesFunction = "Lkotlin/jvm/functions/Function" in calleeDescriptor || "Lkotlin/coroutines/" in calleeDescriptor.substringBefore(')')
+                            val bodies = if (takesFunction) lambdaMethods.toList() else emptyList()
+                            val types = if (takesFunction) lambdaTypes.toList() else emptyList()
+                            val call = OrderedCall(
+                                callee = MethodRef(cls, calleeName),
+                                line = line,
+                                lambdaBodies = bodies,
+                                strings = strings.toList(),
+                                invokesFunction = calleeOwner.startsWith(FUNCTION_PREFIX) && calleeName == "invoke",
+                            )
+                            calls += call to types
+                            if (takesFunction) { lambdaMethods.clear(); lambdaTypes.clear() }
+                            strings.clear()
+                        }
+                    }
+                }
+            }, ClassReader.SKIP_FRAMES)
+        }
+    }
+}
