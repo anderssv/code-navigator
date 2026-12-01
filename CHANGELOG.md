@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 ### Added
 - **`cnavEffects` / `mvn cnav:effects`**: a method's side effects in the order they happen (database writes, commits and rollbacks, outgoing HTTP calls with their path, events and messages, and the project's own kinds from `cnav-config.json` `effects`), with the lambdas they run in as named levels (`withNewTransaction { }`), the `if`/`when`/`try`/loops from the source around them, and calls through interfaces followed into production implementations. A project wrapper's own effects keep their place around the lambda's, so a commit after the body shows after it, also when the wrapper is an interface and runs the body inside another lambda (`withContext { block(tx) }`). Lambdas passed to Java functional interfaces (`Supplier`, `Runnable`) count as levels too. cnav reports the order; the reader judges it. `--pattern`, `--file`/`--line` or `--changed-since` like impact; `--include-reads`; `--scope=prod` by default.
