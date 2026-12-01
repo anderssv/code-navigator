@@ -145,6 +145,7 @@ cnavHelp                 List every task and its options; task=<goal> documents 
 cnavAgentHelp            Show workflow guidance for AI coding agents
     [--section=<name>] [--topic=<name>] [--task=<goal>]
 cnavConfigHelp           Show configuration reference for all parameters
+cnavVersion              Show the installed version and every task with its options (for agents checking what exists)
 
 ## Feedback
 
@@ -2124,6 +2125,17 @@ JSON output (--format=json):
     "implementors": []}]
 
 Related: cnavFindInterfaces, cnavClassDetail
+```
+
+## version
+
+```
+## cnavVersion
+
+Show the installed version and every task with its options (for agents checking what exists).
+
+Examples:
+  ./gradlew cnavVersion --format=llm
 ```
 
 ## volatility

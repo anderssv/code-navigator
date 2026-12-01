@@ -35,6 +35,11 @@ repositories {
     mavenCentral()
 }
 
+// The version cnavVersion reports (VersionText.installed).
+tasks.jar {
+    manifest { attributes("Implementation-Version" to project.version) }
+}
+
 dependencies {
     implementation("org.ow2.asm:asm:9.9.1")
     implementation("org.jetbrains.kotlin:kotlin-metadata-jvm:2.2.0")

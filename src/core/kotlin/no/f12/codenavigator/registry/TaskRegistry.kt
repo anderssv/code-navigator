@@ -825,6 +825,17 @@ object TaskRegistry {
         ),
     )
 
+    val VERSION = TaskDef(
+        goal = "version",
+        description = "Show the installed version and every task with its options (for agents checking what exists)",
+        params = FORMAT_PARAMS,
+        requiresCompilation = false,
+        category = TaskCategory.HELP,
+        examples = listOf(
+            UsageExample(listOf(FORMAT to "llm")),
+        ),
+    )
+
     val CHANGED_SINCE = TaskDef(
         goal = "changed-since",
         description = "Show blast radius of changes since a git ref (changed classes and their callers)",
@@ -1272,6 +1283,7 @@ object TaskRegistry {
         HELP,
         AGENT_HELP,
         CONFIG_HELP,
+        VERSION,
     )
 
     /** Every task that rewrites source files. */

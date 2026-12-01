@@ -136,6 +136,21 @@ dead or test-only.
 
 ## 4. Features
 
+### `cnavEffects`: a method's side effects in order
+**Value: high** · **Complexity: high** · ACTIVE (design first) · Source: field feedback 2026-12 (about 40 reviews)
+
+For a method, the side effects along its call tree in execution order: database writes, transaction start/commit,
+events published, outgoing HTTP calls. Reviewers missed "signed after commit" unless they traced it by hand. Needs
+per-library recognisers (like the ambient blocklist) and ordering through transaction lambdas. Agree the output and
+recognisers on a concrete case before building.
+
+### Endpoint callers across projects
+**Value: medium** · **Complexity: medium** · FUTURE · Source: field feedback 2026-12
+
+Who calls an endpoint from other projects in a workspace: match each project's outgoing HTTP calls (paths in string
+constants and client calls) against another project's Ktor routes. Would replace a text-search script. Shares the
+"outgoing HTTP call" recogniser with `cnavEffects`.
+
 ### Shared `--granularity=package|file|class` across structural (`cnavDsm`) and change-based (`cnavChangeCoupling`) coupling, plus a combined "belongs together" view
 **Value: high** · **Complexity: medium** · ACTIVE · Source: internal (design discussion)
 

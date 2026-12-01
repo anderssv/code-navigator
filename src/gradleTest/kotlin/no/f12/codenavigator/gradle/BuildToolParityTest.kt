@@ -23,8 +23,8 @@ class BuildToolParityTest {
     private val repoRoot = File(System.getProperty("cnav.repoRoot") ?: ".")
     private val version = System.getProperty("cnav.version") ?: error("cnav.version not set: run ./gradlew parityTest")
 
-    /** Tasks whose output is about the build tool itself or that write files elsewhere. */
-    private val notComparable = setOf("help", "agent-help", "config-help", "setup")
+    /** Tasks whose output is about the build tool or plugin itself (version: a jar under Maven, classes under TestKit). */
+    private val notComparable = setOf("help", "agent-help", "config-help", "setup", "version")
 
     private fun copyFixture(dir: File): File {
         val source = File(repoRoot, "test-project-maven")

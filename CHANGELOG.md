@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **`cnavVersion` / `mvn cnav:version`**: the installed version and every task with its options (type and default in JSON), generated from the task registry, so an agent can check whether a task or option exists before using it instead of parsing `tasks --all` or the help. `--format=llm` gives one line per task.
+
 ## 0.4.1
 
 ### Fixed

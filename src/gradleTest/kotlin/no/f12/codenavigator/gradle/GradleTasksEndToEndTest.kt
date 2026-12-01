@@ -142,4 +142,13 @@ class GradleTasksEndToEndTest {
         assertTrue("Greeter().salute()" in File(project, "app/src/main/kotlin/app/Main.kt").readText())
         gradle("compileKotlin").build()
     }
+
+    @Test
+    fun `version lists the tasks with their options`() {
+        setUp()
+
+        val run = gradle("cnavVersion", "--format=llm").build()
+
+        assertTrue("code-navigator " in run.text() && "cnavImpact " in run.text() && "--changed-since" in run.text(), run.text())
+    }
 }

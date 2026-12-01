@@ -143,6 +143,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
 
         internal val TASK_CLASSES: Map<String, Class<out DefaultTask>> = mapOf(
             "list-classes" to ListClassesTask::class.java,
+            "version" to VersionTask::class.java,
             "impact" to ImpactTask::class.java,
             "find-class" to FindClassTask::class.java,
             "find-symbol" to FindSymbolTask::class.java,

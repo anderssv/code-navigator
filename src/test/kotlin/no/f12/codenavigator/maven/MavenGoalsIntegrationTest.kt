@@ -296,4 +296,14 @@ class MavenGoalsIntegrationTest {
         assertTrue("reason: String" in File(project, "src/main/kotlin/com/example/services/AuditService.kt").readText(), run.output)
         compile(pom)
     }
+
+    @Test
+    fun `version reports the installed version and the tasks`() {
+        val pom = File(freshProject(), "pom.xml")
+
+        val run = mvn(pom, goal("version"), "-Dformat=llm")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue("code-navigator $version" in run.output && "cnav:impact " in run.output, run.output)
+    }
 }

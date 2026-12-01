@@ -665,10 +665,10 @@ class UsageExampleTest {
 class TaskRegistryTest {
 
     @Test
-    fun `contains all 59 goals`() {
+    fun `contains all 60 goals`() {
         val goals = TaskRegistry.ALL_TASKS.map { it.goal }.toSet()
 
-        assertEquals(59, goals.size)
+        assertEquals(60, goals.size)
         assertTrue(goals.contains("find-class"))
         assertTrue(goals.contains("hotspots"))
         assertTrue(goals.contains("complexity"))
@@ -692,6 +692,7 @@ class TaskRegistryTest {
         assertTrue(goals.contains("test-alignment"))
         assertTrue(goals.contains("find-declaration"))
         assertTrue(goals.contains("call-paths"))
+        assertTrue(goals.contains("version"))
     }
 
     @Test
@@ -702,7 +703,7 @@ class TaskRegistryTest {
             val gradleName = task.taskName(BuildTool.GRADLE)
             assertNotNull(gradleName, "Goal '${task.goal}' should resolve to a Gradle task name")
         }
-        assertEquals(59, registryGoals.size)
+        assertEquals(60, registryGoals.size)
     }
 
     @Test
