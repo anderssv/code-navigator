@@ -26,12 +26,19 @@ sealed interface EffectNode {
     }
 }
 
-/** [withoutSource]: methods with effects whose branches couldn't be read, so their effects are in bytecode order. */
+/** A port followed into a production [implementation] that calls libraries with no recognised effect: [calls]. */
+data class UnrecognisedPort(val port: MethodRef, val implementation: MethodRef, val calls: List<MethodRef>)
+
+/**
+ * [withoutSource]: methods with effects whose branches couldn't be read, so their effects are in bytecode order.
+ * [unrecognisedPorts]: likely domain effects (signing, SMS) to declare in cnav-config.json.
+ */
 data class EffectsResult(
     val root: MethodRef,
     val nodes: List<EffectNode>,
     val sourceFiles: Map<MethodRef, String?>,
     val withoutSource: List<MethodRef> = emptyList(),
+    val unrecognisedPorts: List<UnrecognisedPort> = emptyList(),
 )
 
 /**
@@ -51,9 +58,10 @@ class EffectsWalker(
 
     private val files = mutableMapOf<MethodRef, String?>()
     private val withoutSource = linkedSetOf<MethodRef>()
+    private val unrecognised = linkedMapOf<MethodRef, UnrecognisedPort>()
 
     fun walk(root: MethodRef): EffectsResult =
-        EffectsResult(root, walk(root, null, 0, emptySet()), files.toMap(), withoutSource.toList())
+        EffectsResult(root, walk(root, null, 0, emptySet()), files.toMap(), withoutSource.toList(), unrecognised.values.toList())
 
     /** Lambdas passed into the function being walked: their effects go where it calls them ([used] once it did). */
     private class Splice(val bodies: List<MethodRef>, val createdAt: Int?) { var used = false }
@@ -165,9 +173,50 @@ class EffectsWalker(
             else -> "1 of ${all.size} implementations; ${production.size} in production, $tests in tests"
         }
         return production.mapNotNull { impl ->
-            val children = walk(MethodRef(impl, call.methodName), splice, depth + 1, inside)
-            if (children.isEmpty()) null else EffectNode.Implementation(call, MethodRef(impl, call.methodName), note, children)
+            val implementation = MethodRef(impl, call.methodName)
+            val children = walk(implementation, splice, depth + 1, inside)
+            if (children.isEmpty()) {
+                externalCalls(implementation).takeIf { it.isNotEmpty() }?.let { unrecognised.putIfAbsent(implementation, UnrecognisedPort(call, implementation, it)) }
+                null
+            } else EffectNode.Implementation(call, implementation, note, children)
         }
+    }
+
+    /** Everything recognised, reads included: a port that only reads is not a missed effect. */
+    private val allKinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + kinds.kinds)
+
+    /** Library calls a method makes (through project methods and lambdas) that are neither a known kind nor plumbing. */
+    private fun externalCalls(method: MethodRef): List<MethodRef> {
+        val found = linkedSetOf<MethodRef>()
+        val seen = mutableSetOf<MethodRef>()
+        fun visit(m: MethodRef, depth: Int) {
+            if (!seen.add(m) || depth > 4) return
+            for (call in calls.of(m)) {
+                call.lambdaBodies.forEach { visit(it, depth + 1) }
+                val target = projectMethod(call.callee)
+                when {
+                    target != null -> visit(target, depth + 1)
+                    call.callee.className in graph.projectClasses() -> {}
+                    allKinds.match(call.callee) != null -> {}
+                    PLUMBING.any { call.callee.className.value.startsWith(it) } -> {}
+                    call.callee.methodName == "<init>" -> {}
+                    else -> found += call.callee
+                }
+            }
+        }
+        visit(method, 0)
+        return found.toList()
+    }
+
+    private companion object {
+        /** Language, collections, logging, serialisation, database plumbing: never an effect on their own. */
+        val PLUMBING = listOf(
+            "java.lang.", "java.util.", "java.time.", "java.math.", "java.io.", "java.nio.", "java.text.",
+            "kotlin.", "kotlinx.coroutines.", "kotlinx.serialization.", "org.slf4j.", "io.github.oshai.", "mu.",
+            "org.apache.logging.", "ch.qos.logback.", "com.fasterxml.jackson.", "io.ktor.server.", "io.ktor.http.",
+            // Database libraries: their effects are matched first (as kinds); the rest is statements and result rows.
+            "java.sql.", "javax.sql.", "org.jetbrains.exposed.", "com.zaxxer.hikari.",
+        )
     }
 
     /** The project method a call runs: declared on the called class or inherited from a project supertype. */

@@ -57,7 +57,8 @@ object ChangeImpactOrchestrator {
             changedClasses = typeClasses,
             routes = KtorRoutes.scan(classDirectories, graph).takeUnless { it.isEmpty },
         )
-        return ChangeImpactOutput(impact.copy(effects = effectCounts(graph, classDirectories, impact.changed, projectDir)), targetText, skipped, notes)
+        val inScope = impact.changed.filter { config.scope.matchesSourceSet(graph.sourceSetOf(it.className) ?: SourceSet.MAIN) }.toSet()
+        return ChangeImpactOutput(impact.copy(effects = effectCounts(graph, classDirectories, inScope, projectDir)), targetText, skipped, notes)
     }
 
     /** How many effects of each kind every changed method has, without branches: the order is cnavEffects' job. */

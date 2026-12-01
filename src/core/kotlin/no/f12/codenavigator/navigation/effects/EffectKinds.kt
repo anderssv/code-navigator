@@ -41,8 +41,12 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("org.springframework.jdbc.core.", "query*"),
         ))
         private val DB_COMMIT = EffectKind("DB commit", listOf(
-            m("java.sql.Connection", "commit", "rollback"),
-            m("org.jetbrains.exposed.", "commit", "rollback"),
+            m("java.sql.Connection", "commit"),
+            m("org.jetbrains.exposed.", "commit"),
+        ))
+        private val DB_ROLLBACK = EffectKind("DB rollback", listOf(
+            m("java.sql.Connection", "rollback"),
+            m("org.jetbrains.exposed.", "rollback"),
         ))
         private val HTTP = EffectKind("HTTP", listOf(
             m("java.net.http.HttpClient", "send", "sendAsync"),
@@ -74,6 +78,6 @@ class EffectKinds(val kinds: List<EffectKind>) {
         }
 
         fun builtIn(includeReads: Boolean = false): EffectKinds =
-            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, HTTP, EVENT))
+            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, EVENT))
     }
 }

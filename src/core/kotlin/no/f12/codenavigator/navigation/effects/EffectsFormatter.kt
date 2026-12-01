@@ -12,7 +12,7 @@ object EffectsFormatter {
         no.f12.codenavigator.config.OutputFormat.JSON -> json(output)
         else -> output.results.joinToString("\n\n") { result ->
             val header = "Effects of ${result.root.qualifiedName}"
-            if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})."
+            if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})." + (portsNote(result)?.let { "\n$it" } ?: "")
             else "$header\n${text(result)}"
         }
     }
@@ -26,7 +26,13 @@ object EffectsFormatter {
         }
         return jsonObject(
             "methods" to JsonRaw(jsonArray(output.results) { r ->
-                jsonObject("method" to r.root.qualifiedName, "effects" to JsonRaw(jsonArray(r.nodes, ::node)), "withoutSource" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(r.withoutSource.map { it.qualifiedName })))
+                jsonObject(
+                    "method" to r.root.qualifiedName, "effects" to JsonRaw(jsonArray(r.nodes, ::node)),
+                    "withoutSource" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(r.withoutSource.map { it.qualifiedName })),
+                    "unrecognisedPorts" to JsonRaw(jsonArray(r.unrecognisedPorts) { p ->
+                        jsonObject("port" to p.port.qualifiedName, "implementation" to p.implementation.qualifiedName, "calls" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(p.calls.map { it.qualifiedName })))
+                    }),
+                )
             }),
             "lookedFor" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(output.kinds)),
         )
@@ -61,6 +67,17 @@ object EffectsFormatter {
         val note = if (result.withoutSource.isEmpty()) emptyList() else listOf(
             "No source for ${result.withoutSource.joinToString(", ") { short(it) }}: their effects are in bytecode order, branches not known.",
         )
-        return (numbered + note).joinToString("\n")
+        return (numbered + note + listOfNotNull(portsNote(result))).joinToString("\n")
+    }
+
+    /** Ports into libraries cnav doesn't know: likely domain effects (signing, SMS) to declare. */
+    fun portsNote(result: EffectsResult): String? {
+        if (result.unrecognisedPorts.isEmpty()) return null
+        fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
+        return "Ports into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
+            result.unrecognisedPorts.joinToString("; ") { p ->
+                val calls = p.calls.take(3).joinToString(", ") { short(it) } + if (p.calls.size > 3) ", …" else ""
+                "${short(p.port)} → ${short(p.implementation)} (calls $calls)"
+            }
     }
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+- **`cnavImpact --only=effects` (and the effects lines) ignored `--scope`**: changed test methods were counted with `--scope=prod`.
+- **A rollback was labelled "DB commit"**; it is now its own kind, "DB rollback".
+
+### Added
+- **`cnavEffects` names likely domain effects it doesn't recognise**: ports (interfaces) followed into a production implementation that calls a library with no known kind (an HSM, an SMS gateway), e.g. `JwsSigner.signJws → HsmJwsSigner.signJws (calls Signature.getInstance, …)`, with a pointer to declaring them in `cnav-config.json`. Reads, the database libraries' own plumbing, logging and serialisation don't count. Also in JSON (`unrecognisedPorts`).
+
 ## 0.5.0
 
 ### Added

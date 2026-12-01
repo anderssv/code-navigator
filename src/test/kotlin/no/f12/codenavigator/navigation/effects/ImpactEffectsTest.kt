@@ -39,4 +39,16 @@ class ImpactEffectsTest {
         assertTrue("Effects (" in text && "p.Orders.approve: 1 DB write, 1 DB commit" in text, text)
         assertEquals("p.Orders.approve: 1 DB write, 1 DB commit", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
     }
+
+    @Test
+    fun `with scope prod, changed test methods are left out`() {
+        val main = KotlinSnippet.compile(File(dir, "main"), mapOf("A.kt" to source))
+        val test = KotlinSnippet.compile(File(dir, "test"), mapOf("T.kt" to "package p\nclass OrdersTest { fun seed(c: java.sql.Connection) { c.commit() } }\n"), classpath = listOf(main))
+        val impact = ChangeImpactOrchestrator.run(
+            ChangeImpactConfig.parse(mapOf("pattern" to "Orders.approve,OrdersTest.seed", "scope" to "prod")),
+            listOf(main to SourceSet.MAIN, test to SourceSet.TEST), File(dir, "cache"), dir,
+        ).impact!!
+
+        assertEquals("p.Orders.approve: 1 DB write, 1 DB commit", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
+    }
 }

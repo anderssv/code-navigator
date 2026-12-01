@@ -68,7 +68,7 @@ class EffectsBranchesTest {
             6. if (signed)
             7.   DB write  PreparedStatement.executeUpdate  (Orders.save)
             8. else
-            9.   DB commit  Connection.rollback  (Orders.save)
+            9.   DB rollback  Connection.rollback  (Orders.save)
             """.trimIndent(),
             effects(withSource = true),
         )
