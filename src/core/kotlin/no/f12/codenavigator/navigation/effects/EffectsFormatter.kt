@@ -14,6 +14,10 @@ object EffectsFormatter {
                     lines += "$indent${node.name} { }  ${where(node.inMethod, node.line)}"
                     render(node.children, "$indent  ")
                 }
+                is EffectNode.Implementation -> {
+                    lines += "$indent${short(node.call)} → ${short(node.implementation)}  (${node.note})"
+                    render(node.children, "$indent  ")
+                }
                 is EffectNode.Condition -> {
                     lines += "$indent${node.label}  :${node.line}"
                     render(node.children, "$indent  ")

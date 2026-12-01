@@ -17,6 +17,9 @@ sealed interface EffectNode {
     /** Effects that run only under a condition or in a loop (`if (signed)`, `else`, `for (x in xs)`), from the source. */
     data class Condition(val label: String, val line: Int, val children: List<EffectNode>) : EffectNode
 
+    /** A call through an interface or abstract class, followed into one production [implementation]. */
+    data class Implementation(val call: MethodRef, val implementation: MethodRef, val note: String, val children: List<EffectNode>) : EffectNode
+
     data class Level(val function: MethodRef, val inMethod: MethodRef, val line: Int?, val children: List<EffectNode>) : EffectNode {
         /** As written in the source: without the `${'$'}default` bridge or a value-class `-hash` the compiler adds. */
         val name: String get() = function.methodName.removeSuffix("${'$'}default").substringBefore('-')
@@ -74,6 +77,7 @@ class EffectsWalker(
                     else call.lambdaBodies.flatMap { walk(it, emptyList(), depth + 1, inside) }
                     if (children.isEmpty()) emptyList() else listOf(EffectNode.Level(call.callee, shown, call.line, children))
                 }
+                calls.isAbstract(call.callee.className) -> implementations(call.callee, depth, inside)
                 else -> projectMethod(call.callee)?.let { walk(it, emptyList(), depth + 1, inside) }.orEmpty()
             }
             if (nodes.isNotEmpty()) perCall += call.line to nodes
@@ -127,6 +131,29 @@ class EffectsWalker(
             i = j
         }
         return out
+    }
+
+    /**
+     * A call on an interface or abstract class: each production implementation, as an alternative. Test
+     * implementations (fakes) are counted in the note but not followed: their effects never happen in production.
+     */
+    private fun implementations(call: MethodRef, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
+        val all = graph.projectClasses().filter { cls ->
+            !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) && call.methodName in graph.declaredMethodsOf(cls)
+        }.sortedBy { it.value }
+        val production = all.filter { graph.sourceSetOf(it) != no.f12.codenavigator.navigation.types.SourceSet.TEST }
+        val tests = all.size - production.size
+        val note = when {
+            production.size == 1 && tests == 0 -> "the only implementation"
+            production.size == 1 && tests == 1 -> "1 of 2 implementations; the other is in tests"
+            production.size == 1 -> "1 of ${all.size} implementations; the others are in tests"
+            tests == 0 -> "1 of ${all.size} implementations"
+            else -> "1 of ${all.size} implementations; ${production.size} in production, $tests in tests"
+        }
+        return production.mapNotNull { impl ->
+            val children = walk(MethodRef(impl, call.methodName), emptyList(), depth + 1, inside)
+            if (children.isEmpty()) null else EffectNode.Implementation(call, MethodRef(impl, call.methodName), note, children)
+        }
     }
 
     /** The project method a call runs: declared on the called class or inherited from a project supertype. */

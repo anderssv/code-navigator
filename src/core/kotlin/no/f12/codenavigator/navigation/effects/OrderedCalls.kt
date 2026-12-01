@@ -24,7 +24,14 @@ data class OrderedCall(
 )
 
 /** Every project method's calls in the order they appear in its bytecode: what the call graph's sets don't keep. */
-class OrderedCalls(private val byMethod: Map<MethodRef, List<OrderedCall>>, private val declared: Map<ClassName, Set<String>>) {
+class OrderedCalls(
+    private val byMethod: Map<MethodRef, List<OrderedCall>>,
+    private val declared: Map<ClassName, Set<String>>,
+    private val abstractTypes: Set<ClassName> = emptySet(),
+) {
+
+    /** An interface or abstract class: a call on it runs an implementation. */
+    fun isAbstract(cls: ClassName): Boolean = cls in abstractTypes
 
     fun of(method: MethodRef): List<OrderedCall> = byMethod[method].orEmpty()
 
@@ -39,24 +46,27 @@ class OrderedCalls(private val byMethod: Map<MethodRef, List<OrderedCall>>, priv
         fun scan(classDirectories: List<File>, project: Set<ClassName>): OrderedCalls {
             val raw = mutableMapOf<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>()
             val declared = mutableMapOf<ClassName, MutableSet<String>>()
+            val abstractTypes = mutableSetOf<ClassName>()
             for (dir in classDirectories.filter { it.isDirectory }) {
-                dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { scanClass(it, raw, declared) }
+                dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { scanClass(it, raw, declared, abstractTypes) }
             }
             // Lambda classes (`new Foo$bar$1`) become their body method once every class is known.
             val lookup = OrderedCalls(emptyMap(), declared)
             val resolved = raw.mapValues { (_, list) ->
                 list.map { (call, types) -> if (types.isEmpty()) call else call.copy(lambdaBodies = call.lambdaBodies + types.mapNotNull(lookup::bodyOf)) }
             }
-            return OrderedCalls(resolved, declared)
+            return OrderedCalls(resolved, declared, abstractTypes)
         }
 
         private fun scanClass(
             file: File,
             raw: MutableMap<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>,
             declared: MutableMap<ClassName, MutableSet<String>>,
+            abstractTypes: MutableSet<ClassName>,
         ) {
             val reader = runCatching { ClassReader(file.readBytes()) }.getOrNull() ?: return
             val owner = ClassName.fromInternal(reader.className)
+            if (reader.access and (Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT) != 0) abstractTypes += owner
             reader.accept(object : ClassVisitor(Opcodes.ASM9) {
                 override fun visitMethod(access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?): MethodVisitor {
                     declared.getOrPut(owner) { mutableSetOf() }.add(name)
