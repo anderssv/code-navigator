@@ -68,17 +68,26 @@ object ChangeImpactOrchestrator {
                 (projectDir?.let { no.f12.codenavigator.navigation.effects.EffectKinds.fromConfig(it).kinds } ?: emptyList()),
         )
         val calls = no.f12.codenavigator.navigation.effects.OrderedCalls.scan(classDirectories, graph.projectClasses())
-        return changed.filterNot { it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }.associateWith { method ->
-            no.f12.codenavigator.navigation.effects.EffectsWalker(graph, calls, kinds).walk(method).nodes.effectKinds().groupingBy { it }.eachCount()
+        // A changed lambda or anonymous class body belongs to the function it is written in, which is walked instead.
+        return changed.map { graph.sourceMethodOf(it) }.distinct()
+            .filterNot { it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }.associateWith { method ->
+            // Each effect once, however many paths reach it.
+            no.f12.codenavigator.navigation.effects.EffectsWalker(graph, calls, kinds).walk(method).nodes.effects().distinct().groupingBy { it.kind }.eachCount()
         }.filterValues { it.isNotEmpty() }
     }
 
-    private fun List<no.f12.codenavigator.navigation.effects.EffectNode>.effectKinds(): List<String> = flatMap { node ->
-        when (node) {
-            is no.f12.codenavigator.navigation.effects.EffectNode.Effect -> listOf(node.kind)
-            is no.f12.codenavigator.navigation.effects.EffectNode.Level -> node.children.effectKinds()
-            is no.f12.codenavigator.navigation.effects.EffectNode.Condition -> node.children.effectKinds()
-            is no.f12.codenavigator.navigation.effects.EffectNode.Implementation -> node.children.effectKinds()
+    private fun List<no.f12.codenavigator.navigation.effects.EffectNode>.effects(
+        seen: MutableSet<List<no.f12.codenavigator.navigation.effects.EffectNode>> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap()),
+    ): List<no.f12.codenavigator.navigation.effects.EffectNode.Effect> {
+        if (!seen.add(this)) return emptyList()
+        return flatMap { node ->
+            when (node) {
+                is no.f12.codenavigator.navigation.effects.EffectNode.Effect -> listOf(node)
+                is no.f12.codenavigator.navigation.effects.EffectNode.Level -> node.children.effects(seen)
+                is no.f12.codenavigator.navigation.effects.EffectNode.Condition -> node.children.effects(seen)
+                is no.f12.codenavigator.navigation.effects.EffectNode.Implementation -> node.children.effects(seen)
+                is no.f12.codenavigator.navigation.effects.EffectNode.ShownAbove -> node.nodes.effects(seen)
+            }
         }
     }
 

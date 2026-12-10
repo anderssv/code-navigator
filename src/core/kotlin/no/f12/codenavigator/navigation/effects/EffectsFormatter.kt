@@ -22,6 +22,7 @@ object EffectsFormatter {
             is EffectNode.Effect -> jsonObject("type" to "effect", "kind" to n.kind, "call" to n.call.qualifiedName, "in" to n.inMethod.qualifiedName, "line" to n.line, "detail" to n.detail)
             is EffectNode.Level -> jsonObject("type" to "level", "function" to n.name, "in" to n.inMethod.qualifiedName, "line" to n.line, "children" to JsonRaw(jsonArray(n.children, ::node)))
             is EffectNode.Condition -> jsonObject("type" to "condition", "label" to n.label, "line" to n.line, "children" to JsonRaw(jsonArray(n.children, ::node)))
+            is EffectNode.ShownAbove -> jsonObject("type" to "shownAbove", "method" to n.method.qualifiedName)
             is EffectNode.Implementation -> jsonObject("type" to "implementation", "call" to n.call.qualifiedName, "implementation" to n.implementation.qualifiedName, "note" to n.note, "children" to JsonRaw(jsonArray(n.children, ::node)))
         }
         return jsonObject(
@@ -52,6 +53,7 @@ object EffectsFormatter {
                     lines += "$indent${short(node.call)} → ${short(node.implementation)}  (${node.note})"
                     render(node.children, "$indent  ")
                 }
+                is EffectNode.ShownAbove -> lines += "$indent${short(node.method)}  (effects shown above)"
                 is EffectNode.Condition -> {
                     lines += "$indent${node.label}  :${node.line}"
                     render(node.children, "$indent  ")
@@ -67,7 +69,8 @@ object EffectsFormatter {
         val note = if (result.withoutSource.isEmpty()) emptyList() else listOf(
             "No source for ${result.withoutSource.joinToString(", ") { short(it) }}: their effects are in bytecode order, branches not known.",
         )
-        return (numbered + note + listOfNotNull(portsNote(result))).joinToString("\n")
+        val cut = if (result.truncated) listOf("Cut short: the walk hit its work limit, so effects after this point are missing. Narrow the pattern or lower maxdepth.") else emptyList()
+        return (numbered + note + cut + listOfNotNull(portsNote(result))).joinToString("\n")
     }
 
     /** Ports into libraries cnav doesn't know: likely domain effects (signing, SMS) to declare. */

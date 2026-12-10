@@ -51,4 +51,14 @@ class ImpactEffectsTest {
 
         assertEquals("p.Orders.approve: 1 DB write, 1 DB commit", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
     }
+
+    @Test
+    fun `a changed lambda counts towards the function it is written in`() {
+        val src = "package p\nclass Jobs(private val c: java.sql.Connection) {\n    fun all() { c.commit(); Thread(object : Runnable { override fun run() { c.rollback() } }).start() }\n}\n"
+        val classes = KotlinSnippet.compile(File(dir, "lambda"), mapOf("L.kt" to src))
+        val changed = listOf("Jobs.all", "Jobs\$all\$1.run").joinToString(",")
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to changed)), listOf(classes to SourceSet.MAIN), File(dir, "cache2"), dir).impact!!
+
+        assertEquals(listOf("p.Jobs.all"), ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects").lines().map { it.substringBefore(':') })
+    }
 }

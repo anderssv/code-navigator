@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- **`cnavImpact` and `cnavEffects` could run forever** on code with many interfaces (reported on a large Ktor service: 100% CPU, no output after 15 minutes). Every call through an interface re-walked each implementation and everything below it, so the work grew exponentially. Each method is now walked once per run and repeated occurrences say "(effects shown above)"; a work limit stops the walk with a "Cut short" note instead of hanging. Impact's effect counts count each effect once.
+- **Impact listed effects for lambda and anonymous-class bodies** (`OtpServiceClientImpl$probeAll$2$1$1.invokeSuspend`) next to the function they are written in; they now count towards that function.
+
 ## 0.5.1
 
 ### Fixed

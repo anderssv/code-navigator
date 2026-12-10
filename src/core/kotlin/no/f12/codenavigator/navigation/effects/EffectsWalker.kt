@@ -7,6 +7,7 @@ import no.f12.codenavigator.navigation.branches.CallSite
 import no.f12.codenavigator.navigation.branches.FunctionBranches
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
+import no.f12.codenavigator.navigation.types.ClassName
 
 /** What a method does to the outside world, in order: effects, and the lambda levels they run inside. */
 sealed interface EffectNode {
@@ -16,6 +17,9 @@ sealed interface EffectNode {
     /** A lambda passed to [function], called from [inMethod] at [line], with the effects that run inside it. */
     /** Effects that run only under a condition or in a loop (`if (signed)`, `else`, `for (x in xs)`), from the source. */
     data class Condition(val label: String, val line: Int, val children: List<EffectNode>) : EffectNode
+
+    /** [method]'s effects again, already listed above: [nodes] for counting, not printed a second time. */
+    data class ShownAbove(val method: MethodRef, val nodes: List<EffectNode>) : EffectNode
 
     /** A call through an interface or abstract class, followed into one production [implementation]. */
     data class Implementation(val call: MethodRef, val implementation: MethodRef, val note: String, val children: List<EffectNode>) : EffectNode
@@ -39,6 +43,8 @@ data class EffectsResult(
     val sourceFiles: Map<MethodRef, String?>,
     val withoutSource: List<MethodRef> = emptyList(),
     val unrecognisedPorts: List<UnrecognisedPort> = emptyList(),
+    /** The work budget ran out: effects past that point are missing. */
+    val truncated: Boolean = false,
 )
 
 /**
@@ -60,8 +66,20 @@ class EffectsWalker(
     private val withoutSource = linkedSetOf<MethodRef>()
     private val unrecognised = linkedMapOf<MethodRef, UnrecognisedPort>()
 
-    fun walk(root: MethodRef): EffectsResult =
-        EffectsResult(root, walk(root, null, 0, emptySet()), files.toMap(), withoutSource.toList(), unrecognised.values.toList())
+    /**
+     * A method's effects are the same wherever it is reached from, so each is walked once per walker. Without this,
+     * every call through an interface re-walked its implementations, and those theirs: exponential on real code.
+     * Keyed with the lambda's line, since that decides which conditions are inside the body.
+     */
+    private val memo = mutableMapOf<Pair<MethodRef, Int?>, List<EffectNode>>()
+    private val implementationsOf = mutableMapOf<ClassName, List<ClassName>>()
+    private var budget = MAX_STEPS
+    private var truncated = false
+
+    fun walk(root: MethodRef): EffectsResult {
+        val nodes = walk(root, null, 0, emptySet())
+        return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated)
+    }
 
     /** Lambdas passed into the function being walked: their effects go where it calls them ([used] once it did). */
     private class Splice(val bodies: List<MethodRef>, val createdAt: Int?) { var used = false }
@@ -69,6 +87,13 @@ class EffectsWalker(
     /** [createdAt]: for a lambda body, the line its lambda is written on, to tell conditions around it from inside it. */
     private fun walk(method: MethodRef, splice: Splice?, depth: Int, stack: Set<MethodRef>, createdAt: Int? = null): List<EffectNode> {
         if (method in stack || depth > maxDepth) return emptyList()
+        // A splice makes the result depend on the caller's lambdas: only walks without one are shared.
+        if (splice == null) memo[method to createdAt]?.let { return if (it.isEmpty()) it else listOf(EffectNode.ShownAbove(graph.sourceMethodOf(method), it)) }
+        if (--budget < 0) { truncated = true; return emptyList() }
+        return walkUncached(method, splice, depth, stack, createdAt).also { if (splice == null) memo[method to createdAt] = it }
+    }
+
+    private fun walkUncached(method: MethodRef, splice: Splice?, depth: Int, stack: Set<MethodRef>, createdAt: Int?): List<EffectNode> {
         val inside = stack + method
         val shown = graph.sourceMethodOf(method)
         files[shown] = graph.sourceFileOf(method.className)
@@ -160,9 +185,9 @@ class EffectsWalker(
      * implementations (fakes) are counted in the note but not followed: their effects never happen in production.
      */
     private fun implementations(call: MethodRef, splice: Splice?, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
-        val all = graph.projectClasses().filter { cls ->
-            !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) && call.methodName in graph.declaredMethodsOf(cls)
-        }.sortedBy { it.value }
+        val all = implementationsOf.getOrPut(call.className) {
+            graph.projectClasses().filter { cls -> !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) }.sortedBy { it.value }
+        }.filter { call.methodName in graph.declaredMethodsOf(it) }
         val production = all.filter { graph.sourceSetOf(it) != no.f12.codenavigator.navigation.types.SourceSet.TEST }
         val tests = all.size - production.size
         val note = when {
@@ -209,6 +234,9 @@ class EffectsWalker(
     }
 
     private companion object {
+        /** Method walks per run before giving up: far above what a real use case needs once results are shared. */
+        const val MAX_STEPS = 200_000
+
         /** Language, collections, logging, serialisation, database plumbing: never an effect on their own. */
         val PLUMBING = listOf(
             "java.lang.", "java.util.", "java.time.", "java.math.", "java.io.", "java.nio.", "java.text.",
