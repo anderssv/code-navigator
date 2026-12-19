@@ -46,6 +46,13 @@ data class CallSite(
     val property: Boolean = false,
 ) : BranchItem
 
+/** The body of a lambda written here. `return@label` inside it leaves only the lambda, so it is a scope of its own. */
+data class LambdaBody(override val line: Int, val endLine: Int, val children: List<BranchItem>) : BranchItem
+
+/** These items with lambda bodies replaced by what is in them, for readers that don't care about lambda scopes. */
+fun List<BranchItem>.throughLambdas(): List<BranchItem> =
+    if (none { it is LambdaBody }) this else flatMap { if (it is LambdaBody) it.children.throughLambdas() else listOf(it) }
+
 data class Exit(
     val kind: ExitKind,
     /** Source text, shortened (e.g. `throw ForbiddenException("…")`). */

@@ -113,6 +113,32 @@ object TaskDocs {
             related = listOf("impact", "find-callees"),
         ),
 
+        "decisions" to TaskDoc(
+            details = listOf(
+                "Where a use case is decided: one entry point's tree with only its branches (conditions as written) and the calls that cross a ring, each in the arm it runs in. Everything else is collapsed, so a method without either prints one line.",
+                "IN is a call towards the core, OUT one away from it, PORT one out through an interface that the outermost ring implements; the tree stops at a port. Rings are those of {t:rings}, with its corrections in cnav-config.json.",
+                "Code after a branch that returns or throws runs only when that branch didn't: it is shown under 'otherwise', as the other arm.",
+                "A function that registers Ktor routes is split into one tree per endpoint, headed by its verb and path.",
+            ),
+            whenToUse = listOf(
+                "Is this controller or route deciding something the core should decide?",
+                "What choices does this use case make, and in which layer?",
+            ),
+            interpretation = listOf(
+                "cnav marks branches and directions; whether a decision is in the wrong place is for the reader. Look for branches in the outermost ring whose arms call IN: a condition that works something out (amount > 100_000) is a likelier leak than one that reads an answer (result is Approved).",
+                "Checks of the request itself (missing parameter, token, content type) also look like that, and usually belong where they are.",
+                "'(branch not known)' lists calls that no call in the source matched (function references, object expressions). 'unknown from here' means the tree goes on where cnav can't follow.",
+            ),
+            schema = listOf(
+                """{"entryPoints": [{"method": "a.OrderRoutesKt.register", "endpoints": ["POST /orders"], "ring": 2, "outermost": true, "sourceFile": "OrderRoutes.kt", "line": 12, "tree": [{"type": "call|choice|otherwise|exit|branchNotKnown", "direction": "IN|OUT|PORT|INSIDE", "call": "a.OrderService.submit", "ring": 1, "line": 14, "implementations": [...], "cut": null, "label": "if (amount > 100_000)", "text": "return", "children": [...]}]}], "ringsFound": true, "notes": [...]}""",
+            ),
+            caveats = listOf(
+                "Kotlin source only. Property getters with logic, 'break' and 'continue', and 'require'/'check' are not shown as branches.",
+                "A class in the wrong ring gets wrong marks: check {t:rings} when a direction looks odd.",
+            ),
+            related = listOf("rings", "effects", "find-callees"),
+        ),
+
         "impact" to TaskDoc(
             details = listOf(
                 "Change impact of a class or method you are about to change: every method that calls it, directly or through other methods and through interfaces the class implements, up to depth levels. For a class, also every place that only holds it as a type (fields, signatures).",

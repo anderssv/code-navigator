@@ -73,6 +73,7 @@ src/
 - **`annotation/`**: `AnnotationExtractor`, `AnnotationQueryBuilder`, `AnnotationQueryConfig`, `AnnotationQueryFormatter`
 - **`relations/callgraph/`**: `CallGraphBuilder` (ASM → `CallGraph`; `AnonymousBodies` links a lambda/object class's construction to its body), `CallGraphCache`, `CallGraphConfig`, `CallTreeBuilder` (→ `CallTreeNode`), `CallTreeFormatter`, `CallPathFinder`/`CallPathFormatter`/`CallPathConfig`/`CallPathOrchestrator` (call-paths), `FindUsagesConfig`, `UsageFormatter`, `UsageScanner`
 - **`branches/`** (`branches=true` on find-callees and call-paths): `BranchScanner` (Kotlin PSI → compiler-free `FunctionBranches`; needs the PSI worker in Gradle), `BranchCodec` (crosses the worker boundary), `BranchPlacer` (bytecode callees into branches), `BranchFormatter`, `BranchAnnotator` (call trees and paths)
+- **`decisions/`** (`cnavDecisions`): `DecisionTreeBuilder` (source outline first, each call site claims its compiled call by name and line; rings give the direction), `DecisionsOrchestrator`, `DecisionsFormatter`
 - **`relations/hierarchy/`**: `TypeHierarchyBuilder`, `TypeHierarchyConfig`, `TypeHierarchyFormatter`
 - **`relations/implementors/`**: `FindInterfaceImplsConfig`, `InterfaceFormatter`, `InterfaceRegistry`, `InterfaceRegistryCache`
 - **`classinfo/`**: `ClassDetailExtractor`, `ClassDetailFormatter`, `ClassDetailScanner`, `ClassFilter`, `ClassIndexCache`, `ClassInfoExtractor`, `ClassScanner`, `FindClassConfig`, `FindClassDetailConfig`, `ListClassesConfig`

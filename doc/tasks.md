@@ -94,6 +94,8 @@ cnavAmbient              Detect domain (ring-0) classes reading ambient input di
     [--domain=<regex>] [--categories=clock,random,env,io] [--detail=true] [--exclude=<regex>] [--fail-on-violation] [--max-violations=<N>] [--scope=all|prod|test]
 cnavEffects              A method's side effects in the order they happen (DB writes, commits, HTTP calls, events, the project's own), with the lambdas, branches and loops they run in
     [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--changed-since=<git-ref>] [--maxdepth=<N>] [--include-reads] [--scope=all|prod|test]
+cnavDecisions            Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in
+    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--maxdepth=<N>]
 
 ## Git history (no compilation needed)
 
@@ -850,6 +852,46 @@ Notes:
 - Use --exclude=<regex> for generated packages and --exclude-annotated=<a>,<b> for entry points the presets do not know.
 
 Related: cnavSafeDelete, cnavFindUsages
+```
+
+## decisions
+
+```
+## cnavDecisions
+
+Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in. Needs compiled classes.
+Where a use case is decided: one entry point's tree with only its branches (conditions as written) and the calls that cross a ring, each in the arm it runs in. Everything else is collapsed, so a method without either prints one line.
+IN is a call towards the core, OUT one away from it, PORT one out through an interface that the outermost ring implements; the tree stops at a port. Rings are those of cnavRings, with its corrections in cnav-config.json.
+Code after a branch that returns or throws runs only when that branch didn't: it is shown under 'otherwise', as the other arm.
+A function that registers Ktor routes is split into one tree per endpoint, headed by its verb and path.
+
+Use it when asking:
+- Is this controller or route deciding something the core should decide?
+- What choices does this use case make, and in which layer?
+
+Parameters:
+  --pattern=<Class|Class.method>  (optional) The entry point (Class.method), or a class for all its methods. Or give file + line
+  --file=<path>  (optional) Source file of the declaration (with line): find usages from a position, e.g. from a diff or stack trace, without the class name
+  --line=<N>  (optional) Line in file: the method or class declared or running there
+  --maxdepth=<N>  (optional, default: 10) How deep to follow project methods
+
+Examples:
+  ./gradlew cnavDecisions --pattern=OrderController.submit
+  ./gradlew cnavDecisions --pattern=OrderRoutesKt --format=llm
+
+JSON output (--format=json):
+  {"entryPoints": [{"method": "a.OrderRoutesKt.register", "endpoints": ["POST /orders"], "ring": 2, "outermost": true, "sourceFile": "OrderRoutes.kt", "line": 12, "tree": [{"type": "call|choice|otherwise|exit|branchNotKnown", "direction": "IN|OUT|PORT|INSIDE", "call": "a.OrderService.submit", "ring": 1, "line": 14, "implementations": [...], "cut": null, "label": "if (amount > 100_000)", "text": "return", "children": [...]}]}], "ringsFound": true, "notes": [...]}
+
+Reading the results:
+- cnav marks branches and directions; whether a decision is in the wrong place is for the reader. Look for branches in the outermost ring whose arms call IN: a condition that works something out (amount > 100_000) is a likelier leak than one that reads an answer (result is Approved).
+- Checks of the request itself (missing parameter, token, content type) also look like that, and usually belong where they are.
+- '(branch not known)' lists calls that no call in the source matched (function references, object expressions). 'unknown from here' means the tree goes on where cnav can't follow.
+
+Notes:
+- Kotlin source only. Property getters with logic, 'break' and 'continue', and 'require'/'check' are not shown as branches.
+- A class in the wrong ring gets wrong marks: check cnavRings when a direction looks odd.
+
+Related: cnavRings, cnavEffects, cnavFindCallees
 ```
 
 ## distance

@@ -843,6 +843,21 @@ object TaskRegistry {
         ),
     )
 
+    val DECISIONS_PATTERN = IMPACT_PATTERN.copy(description = "The entry point (Class.method), or a class for all its methods. Or give file + line")
+    val DECISIONS_MAXDEPTH = EFFECTS_MAXDEPTH
+
+    val DECISIONS = TaskDef(
+        goal = "decisions",
+        description = "Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in",
+        params = FORMAT_PARAMS + listOf(DECISIONS_PATTERN, POSITION_FILE, POSITION_LINE, DECISIONS_MAXDEPTH),
+        requiresCompilation = true,
+        category = TaskCategory.NAVIGATION,
+        examples = listOf(
+            UsageExample(listOf(DECISIONS_PATTERN to "OrderController.submit")),
+            UsageExample(listOf(DECISIONS_PATTERN to "OrderRoutesKt", FORMAT to "llm")),
+        ),
+    )
+
     val VERSION = TaskDef(
         goal = "version",
         description = "Show the installed version and every task with its options (for agents checking what exists)",
@@ -1303,6 +1318,7 @@ object TaskRegistry {
         CONFIG_HELP,
         VERSION,
         EFFECTS,
+        DECISIONS,
     )
 
     /** Every task that rewrites source files. */

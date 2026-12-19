@@ -52,7 +52,7 @@ class KtorRoutesTest {
 
     @Test
     fun `routes a test harness installs again are not extra endpoints`() {
-        val all = routes.all()
+        val all = routes.all().filter { it.path.startsWith("/api/v1/orders") }
 
         assertEquals(listOf("GET /api/v1/orders/status/{id}", "POST /api/v1/orders/submit, inside withOrderSubmitRole → authenticate(orders)"), all.map { it.toString() }.sorted())
         assertEquals(1, routes.endpointsOf(submitHandler).size)

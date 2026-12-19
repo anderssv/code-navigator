@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtIfExpression
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
@@ -144,6 +145,7 @@ object BranchScanner {
                     selector(element, out)
                 }
                 is KtCallExpression -> call(element, out)
+                is KtLambdaExpression -> lambda(element, out)
                 else -> visitChildren(element, out)
             }
         }
@@ -172,7 +174,11 @@ object BranchScanner {
                 }
             }
             if (callee is KtNameReferenceExpression) out += CallSite(callee.getReferencedName(), line(callee))
-            for (lambda in call.lambdaArguments) visit(lambda.getLambdaExpression()?.bodyExpression, out)
+            for (argument in call.lambdaArguments) argument.getLambdaExpression()?.let { lambda(it, out) }
+        }
+
+        private fun lambda(lambda: KtLambdaExpression, out: MutableList<BranchItem>) {
+            out += LambdaBody(line(lambda), lines.line(lambda.textRange.endOffset - 1), items(lambda.bodyExpression))
         }
 
         private fun ifChain(first: KtIfExpression, out: MutableList<BranchItem>) {

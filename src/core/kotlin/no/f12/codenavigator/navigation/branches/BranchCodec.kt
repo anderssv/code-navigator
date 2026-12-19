@@ -10,6 +10,7 @@ object BranchCodec {
     private const val BRANCH = "B"
     private const val CALL = "C"
     private const val EXIT = "E"
+    private const val LAMBDA = "L"
 
     fun encode(functions: List<FunctionBranches>): String = buildString {
         for (fn in functions) {
@@ -27,6 +28,10 @@ object BranchCodec {
                     appendLine(record(BRANCH, depth, item.line, item.kind.name, item.label))
                     encodeItems(item.children, depth + 1)
                 }
+                is LambdaBody -> {
+                    appendLine(record(LAMBDA, depth, item.line, item.endLine))
+                    encodeItems(item.children, depth + 1)
+                }
             }
         }
     }
@@ -42,7 +47,8 @@ object BranchCodec {
             while (stack.size > depth + 1) {
                 val children = stack.removeLast()
                 val fields = pending.removeLast()
-                stack.last() += Branch(BranchKind.valueOf(fields[3]), fields[4], fields[2].toInt(), children)
+                stack.last() += if (fields[0] == LAMBDA) LambdaBody(fields[2].toInt(), fields[3].toInt(), children)
+                else Branch(BranchKind.valueOf(fields[3]), fields[4], fields[2].toInt(), children)
             }
         }
 
@@ -67,7 +73,7 @@ object BranchCodec {
             when (fields[0]) {
                 CALL -> stack.last() += CallSite(fields[3], fields[2].toInt(), property = fields[4] == "P")
                 EXIT -> stack.last() += Exit(ExitKind.valueOf(fields[3]), fields[4], fields[2].toInt())
-                BRANCH -> {
+                BRANCH, LAMBDA -> {
                     pending += fields
                     stack += mutableListOf<BranchItem>()
                 }

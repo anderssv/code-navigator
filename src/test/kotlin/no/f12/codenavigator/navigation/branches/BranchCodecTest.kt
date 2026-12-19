@@ -41,4 +41,20 @@ class BranchCodecTest {
     fun `empty list`() {
         assertEquals(emptyList(), BranchCodec.decode(BranchCodec.encode(emptyList())))
     }
+
+    @Test
+    fun `lambda bodies survive the round trip, nested in branches and followed by more items`() {
+        val functions = listOf(
+            FunctionBranches(
+                "p.A", "handle", 1, 9,
+                listOf(
+                    CallSite("post", 2),
+                    LambdaBody(2, 7, listOf(Branch(BranchKind.IF, "if (a)", 3, listOf(LambdaBody(4, 5, listOf(CallSite("x", 4))))), CallSite("save", 6))),
+                    CallSite("after", 8),
+                ),
+            ),
+        )
+
+        assertEquals(functions, BranchCodec.decode(BranchCodec.encode(functions)))
+    }
 }

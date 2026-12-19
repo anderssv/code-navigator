@@ -393,6 +393,16 @@ Improve the default `--mode=package` to detect ring subpackages by their depende
 
 In emergent mode, report violations where a domain class (ring 0) within a package depends on an adapter class (ring 2) — upward dependencies within a package. Currently SCC collapse makes this hard to detect (cycles hide direction). May need pre-SCC edge analysis.
 
+### `cnavDecisions` follow-ups
+**Value: high** · **Complexity: medium** · ACTIVE · Source: internal (leaked business decisions)
+
+The first slice shows an entry point's branches and ring crossings. Left, in order:
+- **Classify outer-ring branches:** does the condition read an answer (`is`, null, enum) or work something out (comparison, arithmetic), and do the arms call IN or stay outside? Worked out + arms IN is the strongest sign of a leaked decision. Say "unknown" for a plain variable that can't be traced.
+- **Noise:** request checks (missing parameter, content type), token checks and feature flags look the same; they need a filter or an agreed place.
+- **`changed-since`:** walk up from changed methods to the entry points and print those trees.
+- **Not shown as branches yet:** property getters with logic, `break`/`continue`, `require`/`check`, Java source.
+- **No blocking rule** before the strongest category has been tried on two or three real projects.
+
 ### `branches` follow-ups
 **Value: medium** · **Complexity: medium** · FUTURE · Source: internal
 

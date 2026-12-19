@@ -105,6 +105,9 @@ class CodeNavigatorPlugin : Plugin<Project> {
                 if (this is RenameParamTask) {
                     psiClasspath.from(psiConfig)
                 }
+                if (this is DecisionsTask) {
+                    psiClasspath.from(psiConfig)
+                }
                 if (this is EffectsTask) {
                     psiClasspath.from(psiConfig)
                 }
@@ -148,6 +151,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
             "list-classes" to ListClassesTask::class.java,
             "version" to VersionTask::class.java,
             "effects" to EffectsTask::class.java,
+            "decisions" to DecisionsTask::class.java,
             "impact" to ImpactTask::class.java,
             "find-class" to FindClassTask::class.java,
             "find-symbol" to FindSymbolTask::class.java,

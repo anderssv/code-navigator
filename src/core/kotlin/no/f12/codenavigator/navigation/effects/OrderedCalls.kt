@@ -33,6 +33,8 @@ class OrderedCalls(
     /** An interface or abstract class: a call on it runs an implementation. */
     fun isAbstract(cls: ClassName): Boolean = cls in abstractTypes
 
+    fun methods(): Set<MethodRef> = byMethod.keys
+
     fun of(method: MethodRef): List<OrderedCall> = byMethod[method].orEmpty()
 
     /** The method that runs a lambda of class [cls]: invokeSuspend for a suspend lambda, else invoke. */

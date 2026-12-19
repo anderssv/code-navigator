@@ -5,6 +5,7 @@ import no.f12.codenavigator.navigation.branches.BranchItem
 import no.f12.codenavigator.navigation.branches.BranchPlacer
 import no.f12.codenavigator.navigation.branches.CallSite
 import no.f12.codenavigator.navigation.branches.FunctionBranches
+import no.f12.codenavigator.navigation.branches.throughLambdas
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 import no.f12.codenavigator.navigation.types.ClassName
@@ -157,7 +158,7 @@ class EffectsWalker(
 
     /** For each line with a call: the branches around it, outermost first. */
     private fun chains(items: List<BranchItem>, around: List<Branch> = emptyList(), into: MutableMap<Int, List<Branch>> = mutableMapOf()): Map<Int, List<Branch>> {
-        for (item in items) when (item) {
+        for (item in items.throughLambdas()) when (item) {
             is CallSite -> into.putIfAbsent(item.line, around)
             is Branch -> chains(item.children, around + item, into)
             else -> {}

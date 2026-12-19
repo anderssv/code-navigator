@@ -160,4 +160,13 @@ class GradleTasksEndToEndTest {
 
         assertTrue("Effects of com.example.services.AuditService.auditUser" in run.text(), run.text())
     }
+
+    @Test
+    fun `decisions shows an entry point's branches from source in the worker`() {
+        setUp()
+
+        val run = gradle("cnavDecisions", "--pattern=UserRoute.handleReset", "--format=llm").build()
+
+        assertTrue("com.example.routes.UserRoute.handleReset" in run.text() && "if (repository.findById(userId) == null)" in run.text(), run.text())
+    }
 }

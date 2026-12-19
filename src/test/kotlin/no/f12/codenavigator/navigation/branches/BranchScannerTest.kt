@@ -15,10 +15,11 @@ class BranchScannerTest {
         return render(function.body)
     }
 
-    private fun render(items: List<BranchItem>, indent: String = ""): String = items.joinToString("\n") { item ->
+    private fun render(items: List<BranchItem>, indent: String = ""): String = items.throughLambdas().joinToString("\n") { item ->
         when (item) {
             is CallSite -> "$indent${if (item.property) "prop" else "call"} ${item.name}"
             is Exit -> "$indent${item.text}"
+            is LambdaBody -> error("flattened")
             is Branch -> if (item.children.isEmpty()) "$indent${item.label}" else "$indent${item.label}\n${render(item.children, "$indent  ")}"
         }
     }
@@ -471,5 +472,27 @@ class BranchScannerTest {
         ).single().body.last() as Branch).label
 
         assertEquals("if (order.customer.isPremium() && order.total > settings.premiumThreshold && featur…)", label)
+    }
+
+    @Test
+    fun `a lambda body keeps its own scope and lines, trailing or in parentheses`() {
+        val body = BranchScanner.scanSource(
+            "A.kt",
+            """
+            fun handle() {
+                post {
+                    if (a) return@post
+                    save()
+                }
+                run({ other() })
+                after()
+            }
+            """.trimIndent(),
+        ).single().body
+
+        val lambdas = body.filterIsInstance<LambdaBody>()
+        assertEquals(listOf(2 to 5, 6 to 6), lambdas.map { it.line to it.endLine })
+        assertEquals(listOf("save"), lambdas.first().children.filterIsInstance<CallSite>().map { it.name })
+        assertEquals(listOf("post", "run", "after"), body.filterIsInstance<CallSite>().map { it.name })
     }
 }

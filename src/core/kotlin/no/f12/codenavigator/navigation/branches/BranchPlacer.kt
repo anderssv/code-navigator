@@ -45,8 +45,9 @@ object BranchPlacer {
     private fun placeItems(items: List<BranchItem>, callees: Collection<MethodRef>, placed: MutableSet<MethodRef>): List<PlacedItem> {
         val out = mutableListOf<PlacedItem>()
         val seenHere = mutableSetOf<MethodRef>()
-        for (item in items) {
+        for (item in items.throughLambdas()) {
             when (item) {
+                is LambdaBody -> {}
                 is CallSite -> callees.filter { matches(item, it) }.sortedBy { it.qualifiedName }.forEach { callee ->
                     placed += callee
                     if (seenHere.add(callee)) out += PlacedCall(callee, item.line)
@@ -91,8 +92,9 @@ object BranchPlacer {
     fun conditionsFor(function: FunctionBranches, callee: MethodRef): List<List<String>>? {
         val chains = mutableListOf<List<String>>()
         fun walk(items: List<BranchItem>, chain: List<String>) {
-            for (item in items) {
+            for (item in items.throughLambdas()) {
                 when (item) {
+                    is LambdaBody -> {}
                     is CallSite -> if (matches(item, callee)) chains += chain
                     is Branch -> walk(item.children, chain + item.label)
                     is Exit -> {}
@@ -107,10 +109,10 @@ object BranchPlacer {
      * The name in the source: without lambda and `$default` suffixes, the `$<module>` the compiler appends to `internal`
      * functions, and the `-<hash>` it appends to functions taking or returning a value class.
      */
-    private fun sourceName(methodName: String): String =
+    internal fun sourceName(methodName: String): String =
         methodName.replace(LAMBDA_SUFFIX, "").removeSuffix(DEFAULT_SUFFIX).substringBefore('$').substringBefore('-')
 
-    private fun matches(site: CallSite, callee: MethodRef): Boolean {
+    internal fun matches(site: CallSite, callee: MethodRef): Boolean {
         val method = if (callee.methodName.startsWith("<")) callee.methodName else sourceName(callee.methodName)
         if (method == "<init>") return !site.property && site.name == callee.className.value.substringAfterLast('.').substringAfterLast('$')
         if (!site.property) return method == site.name

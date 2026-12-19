@@ -318,4 +318,16 @@ class MavenGoalsIntegrationTest {
         assertEquals(0, run.exitCode, run.output)
         assertTrue("Effects of com.example.services.AuditService.auditUser" in run.output, run.output)
     }
+
+    @Test
+    fun `decisions shows an entry point's branches from source`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+
+        val run = mvn(pom, goal("decisions"), "-Dpattern=UserRoute.handleReset", "-Dformat=llm")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue("com.example.routes.UserRoute.handleReset" in run.output && "if (repository.findById(userId) == null)" in run.output, run.output)
+    }
 }
