@@ -37,6 +37,9 @@ class DecisionsMojo : AbstractMojo() {
     @Parameter(property = "maxdepth")
     private var maxdepth: String? = null
 
+    @Parameter(property = "only")
+    private var only: String? = null
+
     override fun execute() {
         project.checkStaleness(log)
         val config = try {
@@ -63,5 +66,6 @@ class DecisionsMojo : AbstractMojo() {
         file?.let { put("file", it) }
         line?.let { put("line", it) }
         maxdepth?.let { put("maxdepth", it) }
+        only?.let { put("only", it) }
     }
 }

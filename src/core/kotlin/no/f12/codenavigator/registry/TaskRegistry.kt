@@ -845,16 +845,17 @@ object TaskRegistry {
 
     val DECISIONS_PATTERN = IMPACT_PATTERN.copy(description = "The entry point (Class.method), or a class for all its methods. Or give file + line")
     val DECISIONS_MAXDEPTH = EFFECTS_MAXDEPTH
+    val DECISIONS_ONLY = ParamDef("only", "candidates", "Print only the branches worth a look, without the trees", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
 
     val DECISIONS = TaskDef(
         goal = "decisions",
         description = "Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in",
-        params = FORMAT_PARAMS + listOf(DECISIONS_PATTERN, POSITION_FILE, POSITION_LINE, DECISIONS_MAXDEPTH),
+        params = FORMAT_PARAMS + listOf(DECISIONS_PATTERN, POSITION_FILE, POSITION_LINE, DECISIONS_MAXDEPTH, DECISIONS_ONLY),
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         examples = listOf(
             UsageExample(listOf(DECISIONS_PATTERN to "OrderController.submit")),
-            UsageExample(listOf(DECISIONS_PATTERN to "OrderRoutesKt", FORMAT to "llm")),
+            UsageExample(listOf(DECISIONS_PATTERN to "AppKt", DECISIONS_ONLY to "candidates")),
         ),
     )
 

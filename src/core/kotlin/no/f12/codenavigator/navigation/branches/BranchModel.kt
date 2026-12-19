@@ -25,6 +25,21 @@ enum class BranchKind {
 
 enum class ExitKind { RETURN, THROW }
 
+/** What a condition does, from weakest to strongest when several are combined. */
+enum class ConditionKind {
+    /** Looks at something already decided: `r is Approved`, `x == null`, `user.isAdmin`. */
+    READS_ANSWER,
+
+    /** A value whose origin isn't visible here, such as a parameter. */
+    UNKNOWN,
+
+    /** Decides for itself: `amount > 100_000`, `type == "PREMIUM"`. */
+    WORKS_OUT,
+}
+
+/** [answeredBy]: the functions whose result is the answer, so a reader with the call targets can look further. */
+data class Condition(val kind: ConditionKind, val answeredBy: List<String> = emptyList())
+
 /** One thing inside a function body, in source order. */
 sealed interface BranchItem {
     val line: Int
@@ -36,6 +51,8 @@ data class Branch(
     val label: String,
     override val line: Int,
     val children: List<BranchItem>,
+    /** Null for `try`, loops and `else`. */
+    val condition: Condition? = null,
 ) : BranchItem
 
 /** A call or property access by simple [name] (`repo.delete(id)` → `delete`, `user.isAdmin` → `isAdmin`, `Foo()` → `Foo`). */
@@ -71,4 +88,6 @@ data class FunctionBranches(
     val startLine: Int,
     val endLine: Int,
     val body: List<BranchItem>,
+    /** What a function that is one expression does, read as a condition. Null for longer functions. */
+    val result: Condition? = null,
 )

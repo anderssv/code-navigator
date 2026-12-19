@@ -41,22 +41,27 @@ class DecisionTreeTest {
     """.trimIndent()
 
     private val rings = Rings(
-        ringOf = listOf("Controller", "WebHelper", "JdbcRepo", "AKt", "Circle").associate { ClassName("p.$it") to 2 } +
+        ringOf = listOf("Controller", "WebHelper", "WebHelper2", "JdbcThing", "Transport", "JdbcRepo", "AKt", "Circle").associate { ClassName("p.$it") to 2 } +
             listOf("Repo", "Service", "Handler", "Other", "Core", "Waiter").associate { ClassName("p.$it") to 1 } +
             listOf("Result", "Result\$Approved", "Result\$Review").associate { ClassName("p.$it") to 0 },
         ports = setOf(ClassName("p.Repo")),
     )
 
-    private fun tree(body: String, root: String = "Controller.handle", maxDepth: Int = 10, extra: String = ""): String {
+    private fun nodes(body: String, root: String = "Controller.handle", maxDepth: Int = 10, extra: String = ""): List<DecisionNode> {
         val controller = "class Controller(private val service: Service, private val helper: WebHelper, private val handler: Handler) {\n$body\n}"
         val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to shared + "\n" + controller + "\n" + extra))
         val graph = CallGraphBuilder.build(listOf(classes)).data
         val builder = DecisionTreeBuilder(
             graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), BranchScanner.scan(listOf(File(dir, "src/A.kt"))), rings, maxDepth,
         )
-        val nodes = builder.tree(MethodRef(ClassName("p." + root.substringBefore('.')), root.substringAfter('.')))
-        return DecisionsFormatter.lines(nodes).joinToString("\n") { it.replace(Regex("""  :\d+$"""), "") }
+        return builder.tree(MethodRef(ClassName("p." + root.substringBefore('.')), root.substringAfter('.')))
     }
+
+    private fun tree(body: String, root: String = "Controller.handle", maxDepth: Int = 10, extra: String = ""): String =
+        DecisionsFormatter.lines(nodes(body, root, maxDepth, extra)).joinToString("\n") { it.replace(Regex("""  ← .*$"""), "").replace(Regex("""  :\d+$"""), "") }
+
+    private fun candidates(body: String, root: String = "Controller.handle", extra: String = ""): List<Pair<Candidate, String>> =
+        nodes(body, root, extra = extra).candidates().map { it.candidate!! to it.label }
 
     private fun assertTree(expected: String, actual: String) = assertEquals(expected.trimIndent(), actual)
 
@@ -258,6 +263,77 @@ class DecisionTreeTest {
         tree(
             "suspend fun handle(w: Waiter) { w.twice(1) }",
             extra = "class Waiter { suspend fun pause(): Int = kotlin.coroutines.suspendCoroutine { }\n suspend fun twice(n: Int): Int { val a = pause()\n if (n > 1) println(a)\n return a + pause() } }",
+        ),
+    )
+
+    private val leaked = listOf(Candidate.LEAKED_DECISION to "if (amount > 100_000)")
+
+    @Test
+    fun `working something out to choose an inward call is a leaked decision`() {
+        assertEquals(leaked, candidates("fun handle(amount: Int) { if (amount > 100_000) service.review(amount) else service.approve(amount) }"))
+        assertEquals(leaked, candidates("fun handle(amount: Int) {\n if (amount > 100_000) return\n service.approve(amount)\n }"))
+        assertEquals(leaked, candidates("fun handle(amount: Int) { if (amount > 100_000) helper.viaHelper(amount) }"))
+    }
+
+    @Test
+    fun `working something out without calling inwards may be a hidden rule`() =
+        assertEquals(listOf(Candidate.HIDDEN_RULE to "if (amount > 100_000)"), candidates("fun handle(amount: Int) { if (amount > 100_000) println(1) else println(2) }"))
+
+    @Test
+    fun `branching on an answer between two inward calls is a sandwich`() {
+        assertEquals(
+            listOf(Candidate.SANDWICH to "if (service.submit(amount) is Result.Review)"),
+            candidates("fun handle(amount: Int) { if (service.submit(amount) is Result.Review) service.review(amount) }"),
+        )
+        assertEquals(
+            listOf(Candidate.SANDWICH to "if (r == Result.Review)"),
+            candidates("fun handle(amount: Int) {\n val r = service.submit(amount)\n if (r == Result.Review) return service.review(1)\n service.review(amount)\n }"),
+        )
+    }
+
+    @Test
+    fun `reading an answer to pick a response, or a request to pick a call, is nothing`() {
+        assertEquals(emptyList(), candidates("fun handle(amount: Int) { when (service.submit(amount)) { is Result.Approved -> println(1)\n else -> println(2) } }"))
+        assertEquals(emptyList(), candidates("fun handle(s: String?) { if (s == null) return\n service.approve(1) }"))
+    }
+
+    @Test
+    fun `a condition that can't be traced is not called anything, but says so when its arms call inwards`() {
+        assertEquals(listOf(Candidate.UNTRACED to "if (big)"), candidates("fun handle(big: Boolean) { if (big) service.review(1) }"))
+        assertEquals(emptyList(), candidates("fun handle(big: Boolean) { if (big) println(1) }"))
+        assertEquals(emptyList(), candidates("fun handle(big: Boolean) {\n if (big) return\n service.review(1)\n }"))
+    }
+
+    @Test
+    fun `an outer helper's answer is judged by what the helper does`() {
+        val helper = "class WebHelper2 { fun isBig(a: Int) = a > 100_000\n fun odd(a: Int): Boolean { println(a)\n return a % 2 == 1 } }"
+
+        assertEquals(listOf(Candidate.LEAKED_DECISION to "if (h.isBig(a))"), candidates("fun handle(h: WebHelper2, a: Int) { if (h.isBig(a)) service.review(a) }", extra = helper))
+        assertEquals(listOf(Candidate.UNTRACED to "if (h.odd(a))"), candidates("fun handle(h: WebHelper2, a: Int) { if (h.odd(a)) service.review(a) }", extra = helper))
+    }
+
+    @Test
+    fun `the core decides, so its branches are never candidates`() =
+        assertEquals(emptyList(), candidates("", root = "Service.submit"))
+
+    @Test
+    fun `an else-if chain is one candidate, by its strongest condition`() = assertEquals(
+        leaked,
+        candidates("fun handle(s: String?, amount: Int) { if (s == null) println(1) else if (amount > 100_000) service.review(1) else service.approve(1) }").map { it.first to "if (amount > 100_000)" },
+    )
+
+    @Test
+    fun `a gate that stops on an answer and otherwise carries on is not a sandwich`() =
+        assertEquals(emptyList(), candidates("fun handle(amount: Int) {\n val r = service.submit(amount)\n if (r == Result.Review) return\n service.review(amount)\n }"))
+
+    @Test
+    fun `an outer class the core calls is not judged, only the way in`() = assertEquals(
+        emptyList(),
+        candidates(
+            "", root = "JdbcThing.start",
+            extra = "class JdbcThing(val core: Core) { fun start() { core.go(1) } }\n" +
+                "class Core(val out: Transport) { fun go(n: Int) { out.send(n) }\n fun ping() {} }\n" +
+                "class Transport(val core: Core) { fun send(n: Int) { if (n > 5) core.ping() } }",
         ),
     )
 }

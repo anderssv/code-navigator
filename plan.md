@@ -396,12 +396,12 @@ In emergent mode, report violations where a domain class (ring 0) within a packa
 ### `cnavDecisions` follow-ups
 **Value: high** · **Complexity: medium** · ACTIVE · Source: internal (leaked business decisions)
 
-The first slice shows an entry point's branches and ring crossings. Left, in order:
-- **Classify outer-ring branches:** does the condition read an answer (`is`, null, enum) or work something out (comparison, arithmetic), and do the arms call IN or stay outside? Worked out + arms IN is the strongest sign of a leaked decision. Say "unknown" for a plain variable that can't be traced.
-- **Noise:** request checks (missing parameter, content type), token checks and feature flags look the same; they need a filter or an agreed place.
+Shows an entry point's branches and ring crossings, and marks candidates for leaked decisions. Left, in order:
+- **Noise:** "valid or not" before one inward call shows as a sandwich, and request format checks as hidden rules; they need a filter or an agreed place. Token checks and not-found gates are already left out.
+- **Helpers:** a condition behind a helper of several statements is "not traced", and a rule in an outer helper that calls nothing inwards is collapsed.
 - **`changed-since`:** walk up from changed methods to the entry points and print those trees.
 - **Not shown as branches yet:** property getters with logic, `break`/`continue`, `require`/`check`, Java source.
-- **No blocking rule** before the strongest category has been tried on two or three real projects.
+- **Blocking rule:** tried on three real projects, "leaked decision?" gave 6 hits, 4 of them worth moving and 2 form parsing. A rule needs a way to accept a hit first (a ratchet or a list in `cnav-config.json`).
 
 ### `branches` follow-ups
 **Value: medium** · **Complexity: medium** · FUTURE · Source: internal

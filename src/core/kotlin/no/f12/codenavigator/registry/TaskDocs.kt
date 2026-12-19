@@ -119,20 +119,23 @@ object TaskDocs {
                 "IN is a call towards the core, OUT one away from it, PORT one out through an interface that the outermost ring implements; the tree stops at a port. Rings are those of {t:rings}, with its corrections in cnav-config.json.",
                 "Code after a branch that returns or throws runs only when that branch didn't: it is shown under 'otherwise', as the other arm.",
                 "A function that registers Ktor routes is split into one tree per endpoint, headed by its verb and path.",
+                "Branches in the outermost ring, on the way in, are marked when they look like the core's business, by what the condition does and where its arms lead: 'leaked decision?' works something out (amount > 100_000) and then calls IN; 'hidden rule?' works something out and calls nothing inwards; 'sandwich?' calls IN, branches on the answer and calls IN again from an arm; 'condition not traced' calls IN on a value whose origin isn't visible. They are listed at the end, strongest first, with sandwiches only counted (they are common where pages are rendered); {p:only=candidates} prints just that list.",
             ),
             whenToUse = listOf(
                 "Is this controller or route deciding something the core should decide?",
                 "What choices does this use case make, and in which layer?",
             ),
             interpretation = listOf(
-                "cnav marks branches and directions; whether a decision is in the wrong place is for the reader. Look for branches in the outermost ring whose arms call IN: a condition that works something out (amount > 100_000) is a likelier leak than one that reads an answer (result is Approved).",
-                "Checks of the request itself (missing parameter, token, content type) also look like that, and usually belong where they are.",
+                "A mark is a question, not a verdict: read the code before moving anything. 'leaked decision?' is the strongest, the others are for reflection. Parsing a form or a protocol field is a common false hit.",
+                "Checks of the request itself (a length, a format, a content type) also work something out, and often belong where they are. 'Valid or not' before one inward call shows as a sandwich.",
+                "Not marked: an answer that only picks a response, a gate that stops on an answer and otherwise carries on, and anything in an outer class the core calls.",
                 "'(branch not known)' lists calls that no call in the source matched (function references, object expressions). 'unknown from here' means the tree goes on where cnav can't follow.",
             ),
             schema = listOf(
-                """{"entryPoints": [{"method": "a.OrderRoutesKt.register", "endpoints": ["POST /orders"], "ring": 2, "outermost": true, "sourceFile": "OrderRoutes.kt", "line": 12, "tree": [{"type": "call|choice|otherwise|exit|branchNotKnown", "direction": "IN|OUT|PORT|INSIDE", "call": "a.OrderService.submit", "ring": 1, "line": 14, "implementations": [...], "cut": null, "label": "if (amount > 100_000)", "text": "return", "children": [...]}]}], "ringsFound": true, "notes": [...]}""",
+                """{"entryPoints": [{"method": "a.OrderRoutesKt.register", "endpoints": ["POST /orders"], "ring": 2, "outermost": true, "sourceFile": "OrderRoutes.kt", "line": 12, "tree": [{"type": "call|choice|otherwise|exit|branchNotKnown", "direction": "IN|OUT|PORT|INSIDE", "call": "a.OrderService.submit", "ring": 1, "line": 14, "implementations": [...], "cut": null, "label": "if (amount > 100_000)", "condition": "READS_ANSWER|UNKNOWN|WORKS_OUT", "candidate": "LEAKED_DECISION|HIDDEN_RULE|SANDWICH|UNTRACED", "text": "return", "children": [...]}]}], "candidates": [{"candidate": "LEAKED_DECISION", "sourceFile": "OrderRoutes.kt", "line": 14, "label": "if (amount > 100_000)"}], "ringsFound": true, "notes": [...]}""",
             ),
             caveats = listOf(
+                "Conditions are read from their shape, without types: a condition behind a helper is judged only when the helper is a single expression. A rule in an outer helper that calls nothing inwards is collapsed, so it isn't listed.",
                 "Kotlin source only. Property getters with logic, 'break' and 'continue', and 'require'/'check' are not shown as branches.",
                 "A class in the wrong ring gets wrong marks: check {t:rings} when a direction looks odd.",
             ),

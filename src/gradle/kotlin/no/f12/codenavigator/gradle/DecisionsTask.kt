@@ -41,11 +41,16 @@ abstract class DecisionsTask @Inject constructor(
     @get:Internal
     var maxdepth: String? = null
 
+    @Option(option = "only", description = "Print only the branches worth a look (candidates), without the trees")
+    @get:Internal
+    var only: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
         pattern?.let { put("pattern", it) }
         file?.let { put("file", it) }
         line?.let { put("line", it) }
         maxdepth?.let { put("maxdepth", it) }
+        only?.let { put("only", it) }
     }
 
     @TaskAction

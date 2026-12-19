@@ -9,6 +9,7 @@ data class DecisionsConfig(
     val pattern: String?,
     val positions: List<Pair<String, Int>>,
     val maxDepth: Int,
+    val onlyCandidates: Boolean,
     val format: OutputFormat,
 ) {
     companion object {
@@ -22,10 +23,13 @@ data class DecisionsConfig(
             }
             val maxDepth = task.parse(TaskRegistry.DECISIONS_MAXDEPTH, properties)
             require(maxDepth > 0) { "'${TaskRegistry.DECISIONS_MAXDEPTH.name}' must be 1 or more, got $maxDepth" }
+            val only = task.parse(TaskRegistry.DECISIONS_ONLY, properties)
+            require(only == null || only == "candidates") { "'${TaskRegistry.DECISIONS_ONLY.name}' must be candidates, got $only" }
             return DecisionsConfig(
                 pattern = pattern,
                 positions = file?.let { ChangeImpactConfig.positionsOf(it, line) }.orEmpty(),
                 maxDepth = maxDepth,
+                onlyCandidates = only != null,
                 format = ParamDef.parseFormat(properties),
             )
         }

@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **`cnavDecisions` / `mvn cnav:decisions`**: where a use case is decided. One entry point's tree with only its branches and the calls that cross a ring (IN towards the core, OUT away from it, PORT through an interface the outermost ring implements), each in the arm it runs in. Code after a branch that returns or throws is shown as the other arm (`otherwise`), and functions that register Ktor routes are split into one tree per endpoint. Kotlin source only; nothing is judged.
+- **`cnavDecisions` / `mvn cnav:decisions`**: where a use case is decided. One entry point's tree with only its branches and the calls that cross a ring (IN towards the core, OUT away from it, PORT through an interface the outermost ring implements), each in the arm it runs in. Code after a branch that returns or throws is shown as the other arm (`otherwise`), and functions that register Ktor routes are split into one tree per endpoint. Branches in the outermost ring that look like the core's business are marked as candidates (`leaked decision?`, `hidden rule?`, `sandwich?`, `condition not traced`) by what the condition does and where its arms lead; `--only=candidates` prints just those. Kotlin source only.
 
 ## 0.5.2
 
@@ -208,9 +208,6 @@
   - When the build compiled first, the mtime comparison is no longer reported: the compiler's up-to-date check is authoritative, and the comparison only gave false alarms (e.g. a checkout touching sources the compiler rightly skipped). Maven goals already compiled first (`@Execute`) and now follow the same rule.
 
 ## Unreleased
-
-### Added
-- **`cnavDecisions` / `mvn cnav:decisions`**: where a use case is decided. One entry point's tree with only its branches and the calls that cross a ring (IN towards the core, OUT away from it, PORT through an interface the outermost ring implements), each in the arm it runs in. Code after a branch that returns or throws is shown as the other arm (`otherwise`), and functions that register Ktor routes are split into one tree per endpoint. Kotlin source only; nothing is judged.
 
 ## 0.4.1
 

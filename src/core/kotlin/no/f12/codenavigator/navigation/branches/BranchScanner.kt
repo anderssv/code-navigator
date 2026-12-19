@@ -91,11 +91,12 @@ object BranchScanner {
 
     private fun function(fn: KtNamedFunction, className: String, lines: LineIndex): FunctionBranches? {
         val name = fn.name ?: return null
-        val body = fn.bodyExpression?.let { Walker(lines).items(it) } ?: emptyList()
-        return FunctionBranches(className, name, lines.line(fn.textRange.startOffset), lines.line(fn.textRange.endOffset), body)
+        val conditions = ConditionReader(fn)
+        val body = fn.bodyExpression?.let { Walker(lines, conditions).items(it) } ?: emptyList()
+        return FunctionBranches(className, name, lines.line(fn.textRange.startOffset), lines.line(fn.textRange.endOffset), body, conditions.result())
     }
 
-    private class Walker(private val lines: LineIndex) {
+    private class Walker(private val lines: LineIndex, private val conditions: ConditionReader) {
 
         fun items(element: PsiElement?): List<BranchItem> = mutableListOf<BranchItem>().also { visit(element, it) }
 
@@ -131,14 +132,14 @@ object BranchScanner {
                 }
                 is KtBinaryExpression -> if (element.operationToken == KtTokens.ELVIS) {
                     visit(element.left, out)
-                    out += Branch(BranchKind.ELVIS, "if (${condition(element.left)} == null)", line(element.operationReference), items(element.right))
+                    out += Branch(BranchKind.ELVIS, "if (${condition(element.left)} == null)", line(element.operationReference), items(element.right), conditions.nullCheck(element.left))
                 } else {
                     visitChildren(element, out)
                 }
                 is KtSafeQualifiedExpression -> {
                     visit(element.receiverExpression, out)
                     val selector = mutableListOf<BranchItem>().also { selector(element, it) }
-                    out += Branch(BranchKind.SAFE_CALL, "if (${condition(element.receiverExpression)} != null)", line(element.operationTokenNode.psi), selector)
+                    out += Branch(BranchKind.SAFE_CALL, "if (${condition(element.receiverExpression)} != null)", line(element.operationTokenNode.psi), selector, conditions.nullCheck(element.receiverExpression))
                 }
                 is KtDotQualifiedExpression -> {
                     visit(element.receiverExpression, out)
@@ -183,12 +184,12 @@ object BranchScanner {
 
         private fun ifChain(first: KtIfExpression, out: MutableList<BranchItem>) {
             visit(first.condition, out)
-            out += Branch(BranchKind.IF, "if (${condition(first.condition)})", line(first), items(first.then))
+            out += Branch(BranchKind.IF, "if (${condition(first.condition)})", line(first), items(first.then), conditions.read(first.condition))
             var elseExpr: KtExpression? = first.`else`
             while (elseExpr != null) {
                 if (elseExpr is KtIfExpression) {
                     val arm = items(elseExpr.condition) + items(elseExpr.then)
-                    out += Branch(BranchKind.IF, "else if (${condition(elseExpr.condition)})", line(elseExpr), arm)
+                    out += Branch(BranchKind.IF, "else if (${condition(elseExpr.condition)})", line(elseExpr), arm, conditions.read(elseExpr.condition))
                     elseExpr = elseExpr.`else`
                 } else {
                     out += Branch(BranchKind.ELSE, "else", line(elseExpr), items(elseExpr))
@@ -206,7 +207,7 @@ object BranchScanner {
                 val children = entry.conditions.flatMap { items(it) } + items(entry.expression ?: entry)
                 Branch(BranchKind.WHEN_ENTRY, entryLabel, line(entry), children)
             }
-            out += Branch(BranchKind.WHEN, label, line(expr), entries)
+            out += Branch(BranchKind.WHEN, label, line(expr), entries, conditions.whenEntries(expr))
         }
 
         private fun tryExpression(expr: KtTryExpression, out: MutableList<BranchItem>) {

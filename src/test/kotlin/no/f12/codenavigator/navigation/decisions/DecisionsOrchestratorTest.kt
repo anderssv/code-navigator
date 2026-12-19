@@ -53,7 +53,7 @@ class DecisionsOrchestratorTest {
         assertEquals(
             """
             p.OrderPage.submit  [ring 1, outermost]  A.kt:13
-              if (amount > 100_000)  :13
+              if (amount > 100_000)  :13  ← leaked decision?
                 IN    OrderService.review  [ring 0]  :13
                   PORT  Orders.save → JdbcOrders  :9
                 return service.review(amount)  :13
@@ -61,6 +61,8 @@ class DecisionsOrchestratorTest {
                 IN    OrderService.approve  [ring 0]  :14
                   PORT  Orders.save → JdbcOrders  :8
 
+            Candidates to look at (outermost ring only):
+              leaked decision?  A.kt:13  if (amount > 100_000)  (works something out, then calls IN)
             ${DecisionsFormatter.LEGEND}
             """.trimIndent(),
             output("pattern" to "OrderPage.submit"),
@@ -102,6 +104,7 @@ class DecisionsOrchestratorTest {
 
         assertEquals("p.OrderPage.submit", entry["method"])
         assertEquals("choice" to "if (amount > 100_000)", choice["type"] to choice["label"])
+        assertEquals("LEAKED_DECISION" to "WORKS_OUT", choice["candidate"] to choice["condition"])
         val (call, exit) = (choice["children"] as List<*>).map { it as Map<*, *> }
         assertEquals("IN" to "p.OrderService.review", call["direction"] to call["call"])
         assertEquals("exit", exit["type"])
@@ -141,5 +144,45 @@ class DecisionsOrchestratorTest {
     fun `a target is required`() {
         assertFailsWith<IllegalArgumentException> { DecisionsConfig.parse(emptyMap()) }
         assertFailsWith<IllegalArgumentException> { DecisionsConfig.parse(mapOf("pattern" to "A.b", "maxdepth" to "0")) }
+    }
+
+    @Test
+    fun `only candidates prints just the list, or that there are none`() {
+        assertEquals(
+            "leaked decision?  A.kt:13  if (amount > 100_000)  (works something out, then calls IN)",
+            output("pattern" to "OrderPage", "only" to "candidates"),
+        )
+        assertEquals("No candidates.", output("pattern" to "OrderPage.quiet", "only" to "candidates"))
+        assertFailsWith<IllegalArgumentException> { DecisionsConfig.parse(mapOf("pattern" to "A.b", "only" to "trees")) }
+    }
+
+    @Test
+    fun `only candidates without rings says why there are none`() =
+        assertEquals(DecisionsFormatter.NO_RINGS, output("pattern" to "Plain.run", "only" to "candidates", code = "package p\nclass Plain { fun run(a: Int) { if (a > 1) println(a) } }"))
+
+    private val sandwiches = """
+        package p
+        import java.sql.Connection
+        interface Orders { fun save(amount: Int) }
+        class JdbcOrders(private val conn: Connection) : Orders { override fun save(amount: Int) { conn.commit() } }
+        class OrderService(private val orders: Orders) {
+            fun known(id: Int): Boolean { orders.save(id); return true }
+            fun approve(amount: Int) { orders.save(amount) }
+        }
+        class OrderPage(private val service: OrderService, private val conn: Connection) {
+            fun one(id: Int) { if (service.known(id)) service.approve(id) }
+            fun two(id: Int) { if (!service.known(id)) service.approve(id) }
+            fun close() = conn.close()
+        }
+    """.trimIndent()
+
+    @Test
+    fun `sandwiches are counted in the list, marked in the tree and complete in JSON`() {
+        val count = "2 sandwiches (calls IN, branches on an answer, calls IN again): a weak sign, marked in the trees and listed in JSON."
+
+        assertEquals(count, output("pattern" to "OrderPage", "only" to "candidates", code = sandwiches))
+        val text = output("pattern" to "OrderPage", code = sandwiches)
+        assertTrue("if (service.known(id))  :10  ← sandwich?" in text && "Candidates to look at (outermost ring only):\n  $count" in text, text)
+        assertEquals(2, Regex("\"candidate\":\"SANDWICH\"").findAll(output("pattern" to "OrderPage", "only" to "candidates", "format" to "json", code = sandwiches)).count())
     }
 }

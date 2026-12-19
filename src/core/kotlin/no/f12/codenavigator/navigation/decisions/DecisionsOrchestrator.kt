@@ -34,6 +34,7 @@ data class DecisionsOutput(
     val ringsFound: Boolean,
     val notes: List<String>,
     val skippedFileWarning: String?,
+    val onlyCandidates: Boolean = false,
 )
 
 /** Shared by DecisionsTask (Gradle) and DecisionsMojo (Maven). */
@@ -67,7 +68,7 @@ object DecisionsOrchestrator {
             val own = tree(emptyList(), graph.lineNumberOf(method), builder.tree(method))
             if (own.nodes.isEmpty() && handlers.isNotEmpty()) handlers else listOf(own) + handlers
         }
-        return DecisionsOutput(trees, target, rings.outermost != null, notes, skipped)
+        return DecisionsOutput(trees, target, rings.outermost != null, notes, skipped, config.onlyCandidates)
     }
 
     private fun rings(taggedDirs: List<Pair<File, SourceSet>>, projectDir: File, cacheDir: File): Rings {

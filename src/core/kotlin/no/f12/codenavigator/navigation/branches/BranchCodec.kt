@@ -14,7 +14,7 @@ object BranchCodec {
 
     fun encode(functions: List<FunctionBranches>): String = buildString {
         for (fn in functions) {
-            appendLine(record(FUNCTION, fn.className, fn.name, fn.startLine, fn.endLine))
+            appendLine(record(FUNCTION, fn.className, fn.name, fn.startLine, fn.endLine, *condition(fn.result)))
             encodeItems(fn.body, 0)
         }
     }
@@ -25,7 +25,7 @@ object BranchCodec {
                 is CallSite -> appendLine(record(CALL, depth, item.line, item.name, if (item.property) "P" else "-"))
                 is Exit -> appendLine(record(EXIT, depth, item.line, item.kind.name, item.text))
                 is Branch -> {
-                    appendLine(record(BRANCH, depth, item.line, item.kind.name, item.label))
+                    appendLine(record(BRANCH, depth, item.line, item.kind.name, item.label, *condition(item.condition)))
                     encodeItems(item.children, depth + 1)
                 }
                 is LambdaBody -> {
@@ -48,14 +48,14 @@ object BranchCodec {
                 val children = stack.removeLast()
                 val fields = pending.removeLast()
                 stack.last() += if (fields[0] == LAMBDA) LambdaBody(fields[2].toInt(), fields[3].toInt(), children)
-                else Branch(BranchKind.valueOf(fields[3]), fields[4], fields[2].toInt(), children)
+                else Branch(BranchKind.valueOf(fields[3]), fields[4], fields[2].toInt(), children, conditionAt(fields, 5))
             }
         }
 
         fun finishFunction() {
             val h = header ?: return
             closeTo(0)
-            functions += FunctionBranches(h[1], h[2], h[3].toInt(), h[4].toInt(), stack.firstOrNull().orEmpty())
+            functions += FunctionBranches(h[1], h[2], h[3].toInt(), h[4].toInt(), stack.firstOrNull().orEmpty(), conditionAt(h, 5))
         }
 
         for (line in text.lineSequence().filter { it.isNotEmpty() }) {
@@ -82,6 +82,12 @@ object BranchCodec {
         finishFunction()
         return functions
     }
+
+    private fun condition(condition: Condition?): Array<Any> =
+        if (condition == null) emptyArray() else arrayOf(condition.kind.name, *condition.answeredBy.toTypedArray())
+
+    private fun conditionAt(fields: List<String>, index: Int): Condition? =
+        fields.getOrNull(index)?.let { Condition(ConditionKind.valueOf(it), fields.drop(index + 1)) }
 
     private fun record(vararg fields: Any): String = fields.joinToString("\t") { escape(it.toString()) }
 
