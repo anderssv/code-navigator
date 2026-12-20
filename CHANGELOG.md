@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.5
+
 ### Added
 - **`cnavEffectsObserved`** (`mvn cnav:effects-observed`): joins the static effects of every method with what a test run saw them do (OpenTelemetry Java agent spans: JDBC statements as DB read/write, HTTP and other client calls, attributed to the nearest instrumented project method) and which methods ran (JaCoCo XML). Lists effectful methods no test runs, and effects seen in a run that the static walk doesn't know.
 
