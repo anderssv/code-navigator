@@ -95,17 +95,22 @@ class BuildToolParityTest {
         val mavenDir = copyFixture(File(work, "m"))
         run(mavenDir, listOf(File(repoRoot, "mvnw").path, "-q", "test-compile"))
 
+        val timings = StringBuilder()
         val gradle = mutableMapOf<String, String?>()
         for (goal in goals) {
+            val started = System.nanoTime()
             val args = listOf(no.f12.codenavigator.registry.TaskDef.goalToGradleTaskName(goal.goal)) +
                 options(goal.goal).map { (k, v) -> if (v == null) "--$k" else "--$k=$v" }
             val result = GradleRunner.create().withProjectDir(gradleDir).withPluginClasspath().withArguments(args + "-q").run()
             gradle[goal.goal] = blocks(result.output).singleOrNull()?.let { normalize(it, gradleDir, gradle = true) } ?: "NO OUTPUT:\n${result.output.takeLast(600)}"
+            timings.appendLine("gradle ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
         }
         val maven = goals.associate { goal ->
             val args = listOf(File(repoRoot, "mvnw").path, "-q", "-o", "no.f12:code-navigator-maven-plugin:$version:${goal.goal}") +
                 options(goal.goal).map { (k, v) -> "-D$k" + (v?.let { "=$it" } ?: "") }
+            val started = System.nanoTime()
             val out = run(mavenDir, args)
+            timings.appendLine("maven ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
             goal.goal to (blocks(out).singleOrNull()?.let { normalize(it, mavenDir, gradle = false) } ?: "NO OUTPUT:\n${out.takeLast(600)}")
         }
 
@@ -116,6 +121,7 @@ class BuildToolParityTest {
                 File(dir, "$g.maven.json").writeText(maven[g] ?: "")
             }
         }
+        File(repoRoot, "build/parity/timings.txt").writeText(timings.toString())
         assertEquals(emptyList(), differing, "outputs differ (see build/parity/): $differing")
     }
 }

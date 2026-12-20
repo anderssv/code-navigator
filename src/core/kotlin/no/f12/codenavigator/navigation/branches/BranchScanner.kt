@@ -40,6 +40,9 @@ object BranchScanner {
     private const val MAX_CONDITION = 80
     private const val MAX_EXIT = 70
 
+    /** Standard-library calls whose lambda runs only on one outcome (a failure, an empty value, a success). */
+    private val ONE_OUTCOME_LAMBDAS = setOf("getOrElse", "onFailure", "onSuccess", "recover", "recoverCatching", "orElse", "orElseGet", "ifPresent", "ifEmpty", "ifBlank")
+
     fun scan(files: List<File>): List<FunctionBranches> {
         val kotlinFiles = files.filter { it.isFile && it.extension == "kt" }
         if (kotlinFiles.isEmpty()) return emptyList()
@@ -175,7 +178,12 @@ object BranchScanner {
                 }
             }
             if (callee is KtNameReferenceExpression) out += CallSite(callee.getReferencedName(), line(callee))
-            for (argument in call.lambdaArguments) argument.getLambdaExpression()?.let { lambda(it, out) }
+            for (argument in call.lambdaArguments) argument.getLambdaExpression()?.let { lambda ->
+                val name = (callee as? KtNameReferenceExpression)?.getReferencedName()
+                if (name in ONE_OUTCOME_LAMBDAS) {
+                    out += Branch(BranchKind.CONDITIONAL_LAMBDA, "$name { }", line(lambda), listOf(LambdaBody(line(lambda), lines.line(lambda.textRange.endOffset - 1), items(lambda.bodyExpression))))
+                } else lambda(lambda, out)
+            }
         }
 
         private fun lambda(lambda: KtLambdaExpression, out: MutableList<BranchItem>) {

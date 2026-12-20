@@ -4,6 +4,10 @@
 
 ### Fixed
 - **Impact was inflated by constructors**: every constructor calls its parent's, so changing one class's constructor (or `toString`/`equals`/`hashCode`, which `Any` also has) reported every other constructor or stringification in the project as impacted. On a field project a plain data class reported 529 impacted methods and 23 endpoints; a `HEAD~20` range went from 722 impacted methods to 55.
+- **`cnavEffects` merged overloads of one name**: with `save(Int)` and `save(String)` in a class, the last one's body was used for both, so writes were lost and the second call printed "(effects shown above)". Overloads are now told apart by their signature, also in the cycle guard, so an overload calling another overload is followed.
+- **`cnavEffects` put `if (a) f() else g()` on one line under the `if` only**; each call now goes to the arm it is written in.
+- **`getOrElse { }`, `onFailure { }`, `onSuccess { }`, `recover { }`, `orElse { }` and the like are branches in `cnavEffects`/`cnavBranches`/`cnavDecisions`** (they were shown as if the lambda always ran).
+- **`--maxdepth` printed "No effects found" without saying why**; it now says calls below the limit were not followed.
 - **`cnavImpact --scope=prod` listed test methods under Changed**, and a changed lambda or anonymous body was listed as its own entry; it is now the function it is written in.
 
 ## 0.5.3

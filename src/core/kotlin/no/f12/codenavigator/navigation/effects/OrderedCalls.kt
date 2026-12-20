@@ -21,6 +21,8 @@ data class OrderedCall(
     val lambdaBodies: List<MethodRef>,
     val strings: List<String>,
     val invokesFunction: Boolean,
+    /** The callee's JVM descriptor: tells overloads of one name apart. */
+    val descriptor: String = "",
 )
 
 /** Every project method's calls in the order they appear in its bytecode: what the call graph's sets don't keep. */
@@ -28,6 +30,7 @@ class OrderedCalls(
     private val byMethod: Map<MethodRef, List<OrderedCall>>,
     private val declared: Map<ClassName, Set<String>>,
     private val abstractTypes: Set<ClassName> = emptySet(),
+    private val byDescriptor: Map<Pair<MethodRef, String>, List<OrderedCall>> = emptyMap(),
 ) {
 
     /** An interface or abstract class: a call on it runs an implementation. */
@@ -35,7 +38,9 @@ class OrderedCalls(
 
     fun methods(): Set<MethodRef> = byMethod.keys
 
-    fun of(method: MethodRef): List<OrderedCall> = byMethod[method].orEmpty()
+    /** One overload when its [descriptor] is known, else the calls of all overloads of the name. */
+    fun of(method: MethodRef, descriptor: String? = null): List<OrderedCall> =
+        descriptor?.let { byDescriptor[method to it] } ?: byMethod[method].orEmpty()
 
     /** The method that runs a lambda of class [cls]: invokeSuspend for a suspend lambda, else invoke. */
     fun bodyOf(cls: ClassName): MethodRef? = declared[cls]?.let { methods ->
@@ -46,23 +51,24 @@ class OrderedCalls(
         private const val FUNCTION_PREFIX = "kotlin/jvm/functions/Function"
 
         fun scan(classDirectories: List<File>, project: Set<ClassName>): OrderedCalls {
-            val raw = mutableMapOf<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>()
+            val raw = mutableMapOf<MethodRef, MutableList<Pair<OrderedCall, List<ClassName>>>>()
+            val rawByDescriptor = mutableMapOf<Pair<MethodRef, String>, List<Pair<OrderedCall, List<ClassName>>>>()
             val declared = mutableMapOf<ClassName, MutableSet<String>>()
             val abstractTypes = mutableSetOf<ClassName>()
             for (dir in classDirectories.filter { it.isDirectory }) {
-                dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { scanClass(it, raw, declared, abstractTypes) }
+                dir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { scanClass(it, raw, rawByDescriptor, declared, abstractTypes) }
             }
             // Lambda classes (`new Foo$bar$1`) become their body method once every class is known.
             val lookup = OrderedCalls(emptyMap(), declared)
-            val resolved = raw.mapValues { (_, list) ->
+            fun resolve(list: List<Pair<OrderedCall, List<ClassName>>>) =
                 list.map { (call, types) -> if (types.isEmpty()) call else call.copy(lambdaBodies = call.lambdaBodies + types.mapNotNull(lookup::bodyOf)) }
-            }
-            return OrderedCalls(resolved, declared, abstractTypes)
+            return OrderedCalls(raw.mapValues { resolve(it.value) }, declared, abstractTypes, rawByDescriptor.mapValues { resolve(it.value) })
         }
 
         private fun scanClass(
             file: File,
-            raw: MutableMap<MethodRef, List<Pair<OrderedCall, List<ClassName>>>>,
+            raw: MutableMap<MethodRef, MutableList<Pair<OrderedCall, List<ClassName>>>>,
+            rawByDescriptor: MutableMap<Pair<MethodRef, String>, List<Pair<OrderedCall, List<ClassName>>>>,
             declared: MutableMap<ClassName, MutableSet<String>>,
             abstractTypes: MutableSet<ClassName>,
         ) {
@@ -74,7 +80,8 @@ class OrderedCalls(
                     declared.getOrPut(owner) { mutableSetOf() }.add(name)
                     val method = MethodRef(owner, name)
                     val calls = mutableListOf<Pair<OrderedCall, List<ClassName>>>()
-                    raw[method] = calls
+                    rawByDescriptor[method to descriptor] = calls
+                    val all = raw.getOrPut(method) { mutableListOf() }
                     return object : MethodVisitor(Opcodes.ASM9) {
                         private var line: Int? = null
                         /** Lambdas made so far and not yet passed on: body method and the interface it implements. */
@@ -110,8 +117,10 @@ class OrderedCalls(
                                 lambdaBodies = bodies,
                                 strings = strings.toList(),
                                 invokesFunction = calleeOwner.startsWith(FUNCTION_PREFIX) && calleeName == "invoke",
+                                descriptor = calleeDescriptor,
                             )
                             calls += call to types
+                            all += call to types
                             lambdaMethods.removeAll(passed)
                             if (takesFunction) lambdaTypes.clear()
                             strings.clear()

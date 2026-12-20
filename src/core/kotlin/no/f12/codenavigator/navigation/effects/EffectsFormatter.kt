@@ -12,7 +12,8 @@ object EffectsFormatter {
         no.f12.codenavigator.config.OutputFormat.JSON -> json(output)
         else -> output.results.joinToString("\n\n") { result ->
             val header = "Effects of ${result.root.qualifiedName}"
-            if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})." + (portsNote(result)?.let { "\n$it" } ?: "")
+            if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})." +
+                (cutNotes(result) + listOfNotNull(portsNote(result))).joinToString("") { "\n$it" }
             else "$header\n${text(result)}"
         }
     }
@@ -69,9 +70,13 @@ object EffectsFormatter {
         val note = if (result.withoutSource.isEmpty()) emptyList() else listOf(
             "No source for ${result.withoutSource.joinToString(", ") { short(it) }}: their effects are in bytecode order, branches not known.",
         )
-        val cut = if (result.truncated) listOf("Cut short: the walk hit its work limit, so effects after this point are missing. Narrow the pattern or lower maxdepth.") else emptyList()
-        return (numbered + note + cut + listOfNotNull(portsNote(result))).joinToString("\n")
+        return (numbered + note + cutNotes(result) + listOfNotNull(portsNote(result))).joinToString("\n")
     }
+
+    private fun cutNotes(result: EffectsResult): List<String> = listOfNotNull(
+        "Cut short: the walk hit its work limit, so effects after this point are missing. Narrow the pattern.".takeIf { result.truncated },
+        "Cut short: calls below the depth limit were not followed, so effects there are missing. Raise maxdepth.".takeIf { result.cutAtDepth },
+    )
 
     /** Ports into libraries cnav doesn't know: likely domain effects (signing, SMS) to declare. */
     fun portsNote(result: EffectsResult): String? {

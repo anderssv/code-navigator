@@ -46,6 +46,8 @@ data class EffectsResult(
     val unrecognisedPorts: List<UnrecognisedPort> = emptyList(),
     /** The work budget ran out: effects past that point are missing. */
     val truncated: Boolean = false,
+    /** Calls below the depth limit were not followed: effects there are missing. */
+    val cutAtDepth: Boolean = false,
 )
 
 /**
@@ -72,50 +74,55 @@ class EffectsWalker(
      * every call through an interface re-walked its implementations, and those theirs: exponential on real code.
      * Keyed with the lambda's line, since that decides which conditions are inside the body.
      */
-    private val memo = mutableMapOf<Pair<MethodRef, Int?>, List<EffectNode>>()
+    private val memo = mutableMapOf<Triple<MethodRef, String?, Int?>, List<EffectNode>>()
     private val implementationsOf = mutableMapOf<ClassName, List<ClassName>>()
     private var budget = MAX_STEPS
     private var truncated = false
+    private var cutAtDepth = false
 
     fun walk(root: MethodRef): EffectsResult {
-        val nodes = walk(root, null, 0, emptySet())
-        return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated)
+        val nodes = walk(root, null, null, 0, emptySet())
+        return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated, cutAtDepth)
     }
 
     /** Lambdas passed into the function being walked: their effects go where it calls them ([used] once it did). */
+    /** A method being walked: its [descriptor] (null when unknown) tells overloads of one name apart. */
+    private data class Key(val method: MethodRef, val descriptor: String?)
+
     private class Splice(val bodies: List<MethodRef>, val createdAt: Int?) { var used = false }
 
     /** [createdAt]: for a lambda body, the line its lambda is written on, to tell conditions around it from inside it. */
-    private fun walk(method: MethodRef, splice: Splice?, depth: Int, stack: Set<MethodRef>, createdAt: Int? = null): List<EffectNode> {
-        if (method in stack || depth > maxDepth) return emptyList()
+    private fun walk(method: MethodRef, descriptor: String?, splice: Splice?, depth: Int, stack: Set<Key>, createdAt: Int? = null): List<EffectNode> {
+        if (Key(method, descriptor) in stack) return emptyList()
+        if (depth > maxDepth) { if (calls.of(method, descriptor).isNotEmpty()) cutAtDepth = true; return emptyList() }
         // A splice makes the result depend on the caller's lambdas: only walks without one are shared.
-        if (splice == null) memo[method to createdAt]?.let { return if (it.isEmpty()) it else listOf(EffectNode.ShownAbove(graph.sourceMethodOf(method), it)) }
+        if (splice == null) memo[Triple(method, descriptor, createdAt)]?.let { return if (it.isEmpty()) it else listOf(EffectNode.ShownAbove(graph.sourceMethodOf(method), it)) }
         if (--budget < 0) { truncated = true; return emptyList() }
-        return walkUncached(method, splice, depth, stack, createdAt).also { if (splice == null) memo[method to createdAt] = it }
+        return walkUncached(method, descriptor, splice, depth, stack, createdAt).also { if (splice == null) memo[Triple(method, descriptor, createdAt)] = it }
     }
 
-    private fun walkUncached(method: MethodRef, splice: Splice?, depth: Int, stack: Set<MethodRef>, createdAt: Int?): List<EffectNode> {
-        val inside = stack + method
+    private fun walkUncached(method: MethodRef, descriptor: String?, splice: Splice?, depth: Int, stack: Set<Key>, createdAt: Int?): List<EffectNode> {
+        val inside = stack + Key(method, descriptor)
         val shown = graph.sourceMethodOf(method)
         files[shown] = graph.sourceFileOf(method.className)
-        val perCall = mutableListOf<Pair<Int?, List<EffectNode>>>()
-        val ordered = calls.of(method)
+        val perCall = mutableListOf<Placed>()
+        val ordered = calls.of(method, descriptor)
         for ((index, call) in ordered.withIndex()) {
             val kind = kinds.match(call.callee)
             val nodes: List<EffectNode> = when {
                 kind != null -> listOf(EffectNode.Effect(kind.name, call.callee, shown, call.line, detail(kind, ordered, index)))
                 call.invokesFunction && splice != null -> {
                     splice.used = true
-                    splice.bodies.flatMap { walk(it, null, depth + 1, inside, splice.createdAt) }
+                    splice.bodies.flatMap { walk(it, null, null, depth + 1, inside, splice.createdAt) }
                 }
                 call.lambdaBodies.isNotEmpty() -> {
                     val children = intoFunctionTaking(call, splice, depth, inside)
                     if (children.isEmpty()) emptyList() else listOf(EffectNode.Level(call.callee, shown, call.line, children))
                 }
-                calls.isAbstract(call.callee.className) -> implementations(call.callee, null, depth, inside)
-                else -> projectMethod(call.callee)?.let { walk(it, null, depth + 1, inside) }.orEmpty()
+                calls.isAbstract(call.callee.className) -> implementations(call.callee, call.descriptor, null, depth, inside)
+                else -> projectMethod(call.callee)?.let { walk(it, call.descriptor, null, depth + 1, inside) }.orEmpty()
             }
-            if (nodes.isNotEmpty()) perCall += call.line to nodes
+            if (nodes.isNotEmpty()) perCall += Placed(call.line, call.callee.methodName, nodes)
         }
         return inBranches(method, perCall, hasOwnEffects = ordered.any { kinds.match(it.callee) != null }, createdAt)
     }
@@ -126,40 +133,54 @@ class EffectsWalker(
      * function can't be seen into: the lambdas' own effects, with the enclosing [splice] still in reach, since a
      * lambda written here can call the function value this method was given (`withContext { block(tx) }`).
      */
-    private fun intoFunctionTaking(call: OrderedCall, splice: Splice?, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
+    private fun intoFunctionTaking(call: OrderedCall, splice: Splice?, depth: Int, inside: Set<Key>): List<EffectNode> {
         val own = Splice(call.lambdaBodies, call.line)
         val nodes = when {
-            calls.isAbstract(call.callee.className) -> implementations(call.callee, own, depth, inside)
-            else -> projectMethod(call.callee)?.let { walk(it, own, depth + 1, inside) }
-                ?: return call.lambdaBodies.flatMap { walk(it, splice, depth + 1, inside, call.line) }
+            calls.isAbstract(call.callee.className) -> implementations(call.callee, call.descriptor, own, depth, inside)
+            else -> projectMethod(call.callee)?.let { walk(it, call.descriptor, own, depth + 1, inside) }
+                ?: return call.lambdaBodies.flatMap { walk(it, null, splice, depth + 1, inside, call.line) }
         }
-        return if (own.used) nodes else nodes + call.lambdaBodies.flatMap { walk(it, null, depth + 1, inside, call.line) }
+        return if (own.used) nodes else nodes + call.lambdaBodies.flatMap { walk(it, null, null, depth + 1, inside, call.line) }
     }
 
     /**
      * Nests each call's effects under the branches its line is in, from the source. In a lambda body, the branches
      * around the whole lambda are left out: they are already around its level.
      */
-    private fun inBranches(method: MethodRef, perCall: List<Pair<Int?, List<EffectNode>>>, hasOwnEffects: Boolean, createdAt: Int?): List<EffectNode> {
+    /** A call that has effects: its [name] and [line] place it in the source. */
+    private class Placed(val line: Int?, val name: String, val nodes: List<EffectNode>)
+
+    private fun inBranches(method: MethodRef, perCall: List<Placed>, hasOwnEffects: Boolean, createdAt: Int?): List<EffectNode> {
         if (perCall.isEmpty()) return emptyList()
-        if (functions == null) return perCall.flatMap { it.second }
-        val firstLine = perCall.firstNotNullOfOrNull { it.first }
+        if (functions == null) return perCall.flatMap { it.nodes }
+        val firstLine = perCall.firstNotNullOfOrNull { it.line }
         val function = BranchPlacer.functionFor(method, firstLine, functions)
         if (function == null) {
             if (hasOwnEffects) withoutSource += graph.sourceMethodOf(method)
-            return perCall.flatMap { it.second }
+            return perCall.flatMap { it.nodes }
         }
-        val chainOf = chains(function.body)
-        val raw = perCall.map { (line, nodes) -> (line?.let { chainOf[it] }.orEmpty()) to nodes }
+        val sitesOn = chains(function.body)
+        // Several calls on one line (`if (a) f() else g()`): the n-th call of a name is the n-th site of that name.
+        val taken = mutableMapOf<Pair<Int, String>, Int>()
+        val raw = perCall.map { call ->
+            val sites = call.line?.let { sitesOn[it] }.orEmpty()
+            val chain = call.line?.let { line ->
+                val base = call.name.substringBefore('-')
+                val matching = sites.filter { it.first == base || it.first == call.name }
+                val n = taken.merge(line to base, 1, Int::plus)!! - 1
+                (matching.getOrNull(n) ?: matching.lastOrNull() ?: sites.firstOrNull())?.second
+            }.orEmpty()
+            chain to call.nodes
+        }
         // A lambda body: the conditions that start before the lambda is written are around its level already.
         val relative = if (createdAt != null) raw.map { (chain, nodes) -> chain.dropWhile { it.line < createdAt } to nodes } else raw
         return nest(relative)
     }
 
-    /** For each line with a call: the branches around it, outermost first. */
-    private fun chains(items: List<BranchItem>, around: List<Branch> = emptyList(), into: MutableMap<Int, List<Branch>> = mutableMapOf()): Map<Int, List<Branch>> {
+    /** For each line with a call: its call sites in source order, with the branches around each, outermost first. */
+    private fun chains(items: List<BranchItem>, around: List<Branch> = emptyList(), into: MutableMap<Int, MutableList<Pair<String, List<Branch>>>> = mutableMapOf()): Map<Int, List<Pair<String, List<Branch>>>> {
         for (item in items.throughLambdas()) when (item) {
-            is CallSite -> into.putIfAbsent(item.line, around)
+            is CallSite -> into.getOrPut(item.line) { mutableListOf() } += item.name to around
             is Branch -> chains(item.children, around + item, into)
             else -> {}
         }
@@ -185,7 +206,7 @@ class EffectsWalker(
      * A call on an interface or abstract class: each production implementation, as an alternative. Test
      * implementations (fakes) are counted in the note but not followed: their effects never happen in production.
      */
-    private fun implementations(call: MethodRef, splice: Splice?, depth: Int, inside: Set<MethodRef>): List<EffectNode> {
+    private fun implementations(call: MethodRef, descriptor: String, splice: Splice?, depth: Int, inside: Set<Key>): List<EffectNode> {
         val all = implementationsOf.getOrPut(call.className) {
             graph.projectClasses().filter { cls -> !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) }.sortedBy { it.value }
         }.filter { call.methodName in graph.declaredMethodsOf(it) }
@@ -200,9 +221,9 @@ class EffectsWalker(
         }
         return production.mapNotNull { impl ->
             val implementation = MethodRef(impl, call.methodName)
-            val children = walk(implementation, splice, depth + 1, inside)
+            val children = walk(implementation, descriptor, splice, depth + 1, inside)
             if (children.isEmpty()) {
-                externalCalls(implementation).takeIf { it.isNotEmpty() }?.let { unrecognised.putIfAbsent(implementation, UnrecognisedPort(call, implementation, it)) }
+                externalCalls(implementation, descriptor).takeIf { it.isNotEmpty() }?.let { unrecognised.putIfAbsent(implementation, UnrecognisedPort(call, implementation, it)) }
                 null
             } else EffectNode.Implementation(call, implementation, note, children)
         }
@@ -212,16 +233,16 @@ class EffectsWalker(
     private val allKinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + kinds.kinds)
 
     /** Library calls a method makes (through project methods and lambdas) that are neither a known kind nor plumbing. */
-    private fun externalCalls(method: MethodRef): List<MethodRef> {
+    private fun externalCalls(method: MethodRef, descriptor: String?): List<MethodRef> {
         val found = linkedSetOf<MethodRef>()
-        val seen = mutableSetOf<MethodRef>()
-        fun visit(m: MethodRef, depth: Int) {
-            if (!seen.add(m) || depth > 4) return
-            for (call in calls.of(m)) {
-                call.lambdaBodies.forEach { visit(it, depth + 1) }
+        val seen = mutableSetOf<Key>()
+        fun visit(m: MethodRef, d: String?, depth: Int) {
+            if (!seen.add(Key(m, d)) || depth > 4) return
+            for (call in calls.of(m, d)) {
+                call.lambdaBodies.forEach { visit(it, null, depth + 1) }
                 val target = projectMethod(call.callee)
                 when {
-                    target != null -> visit(target, depth + 1)
+                    target != null -> visit(target, call.descriptor, depth + 1)
                     call.callee.className in graph.projectClasses() -> {}
                     allKinds.match(call.callee) != null -> {}
                     PLUMBING.any { call.callee.className.value.startsWith(it) } -> {}
@@ -230,7 +251,7 @@ class EffectsWalker(
                 }
             }
         }
-        visit(method, 0)
+        visit(method, descriptor, 0)
         return found.toList()
     }
 

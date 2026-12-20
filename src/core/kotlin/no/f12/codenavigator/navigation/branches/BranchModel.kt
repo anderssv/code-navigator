@@ -21,6 +21,9 @@ enum class BranchKind {
 
     /** Body of `for`, `while` or `do … while`. */
     LOOP,
+
+    /** The lambda of `getOrElse`, `onFailure` and the like: it runs only on one outcome of the call. */
+    CONDITIONAL_LAMBDA,
 }
 
 enum class ExitKind { RETURN, THROW }
