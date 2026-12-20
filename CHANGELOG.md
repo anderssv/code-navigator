@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.6
+
 ### Fixed
 - **`cnavImpact --only=<section>` with nothing to list** prints `none` in text instead of an empty output; JSON is still `[]`.
 - **`cnavCycles` header** says when packages outside the common prefix are shown in full (`no.bankid` next to a stripped `no.bankid.skranken`), instead of leaving it to look like a bug.
