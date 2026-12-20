@@ -149,3 +149,23 @@ class InterfaceRegistryTest {
         assertTrue(ClassName("com.example.domain.UserRepository") in interfaces)
     }
 }
+
+class InterfaceRegistryTransitiveTest {
+
+    @kotlin.test.Test
+    fun `a class implementing a project interface that extends a library interface has that library interface`() {
+        val signer = ClassName("lib.Signer")
+        val provider = ClassName("p.Provider")
+        val azure = ClassName("p.Azure")
+        val registry = InterfaceRegistry(
+            mapOf(
+                signer to listOf(ImplementorInfo(provider, "Provider.kt")),
+                provider to listOf(ImplementorInfo(azure, "Azure.kt")),
+            ),
+        )
+
+        val external = registry.externalInterfacesOf(setOf(provider, azure))
+
+        assertEquals(setOf(signer), external[azure])
+    }
+}

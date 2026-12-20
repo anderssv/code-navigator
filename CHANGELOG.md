@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+- **`cnavEffects` missed common remote calls**: Azure Key Vault, storage and credential calls ("Remote call"), SFTP/FTP ("File transfer"), ktor's `submitForm` (a call with default arguments is the call: `submitForm$default`) and Nimbus' `HTTPRequest.send`.
+- **The "no recognised effect" note** now also names concrete classes that call a client-like library (`…Client`, `…Sender`, `…Connection`), lists the calls that matter first (`getTokenSync`, not `getExpiresAt`), and leaves out logging (logstash) and reactor plumbing. It reads "Calls into libraries with no recognised effect".
+- **`Class.method` patterns now find** Kotlin's mangled names (`changeStatus` for `changeStatus-V0zP6H0`), a companion's methods on the outer class (`Well.load`, `Well.Companion.load`) and nested classes written with a dot (`Outer.Inner.go`).
+- **A changed line inside a lambda or anonymous object resolved to the enclosing function** when the lambda inlined library code (its line numbers run past the end of the file); `cnavImpact --changed-since` then missed its endpoints, such as an `options { }` route handler.
+- **`cnavImpact`: a changed `main` or handler is listed as an entry point**, and effect counts are always in the same kind order.
+- **`cnavDead`: fewer false positives**: a class implementing a project interface that extends a library interface (`interface P : JWSSigner`) counts as implementing the library one; a method called only from a static initializer is alive; a class used only in `is`, `as` or `catch` is used (these references are not shown as callees).
+
 ## 0.5.4
 
 ### Fixed

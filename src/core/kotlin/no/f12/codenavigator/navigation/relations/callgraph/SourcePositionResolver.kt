@@ -21,7 +21,14 @@ object SourcePositionResolver {
         data class None(val reason: String) : Target
     }
 
-    internal data class MethodLines(val owner: String, val name: String, val first: Int, val last: Int)
+    internal data class MethodLines(val owner: String, val name: String, val lines: List<Int>) {
+        val first: Int get() = lines.min()
+        val last: Int get() = lines.max()
+
+        /** Inlined library code gets line numbers past the end of the file: they say nothing about where this method is. */
+        fun within(lineCount: Int?): MethodLines? =
+            if (lineCount == null) this else lines.filter { it <= lineCount }.takeIf { it.isNotEmpty() }?.let { copy(lines = it) }
+    }
 
     internal data class ClassLines(val owner: String, val packageDir: String, val fileName: String, val methods: List<MethodLines>)
 
@@ -42,7 +49,7 @@ object SourcePositionResolver {
             require(topLevel.isNotEmpty()) {
                 "No compiled classes come from $file. Check the path (relative paths are matched by package directory and file name) and that it is compiled."
             }
-            val methods = matching.flatMap { it.methods }
+            val methods = matching.flatMap { it.methods }.mapNotNull { it.within(sourceLines?.size) }
             val text = sourceLines?.getOrNull(line - 1)?.trim()
             if (text != null && (text.isEmpty() || text.startsWith("import ") || text.startsWith("package ") || text.startsWith("//") || text.startsWith("/*") || text.startsWith("*"))) {
                 return Target.None(OUTSIDE)
@@ -94,13 +101,10 @@ object SourcePositionResolver {
                 if (access and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_BRIDGE) != 0) return null
                 if (name == "<clinit>" || name.contains('$')) return null
                 return object : MethodVisitor(Opcodes.ASM9) {
-                    var first = Int.MAX_VALUE
-                    var last = Int.MIN_VALUE
-                    override fun visitLineNumber(line: Int, start: Label?) {
-                        first = minOf(first, line); last = maxOf(last, line)
-                    }
+                    val lines = mutableSetOf<Int>()
+                    override fun visitLineNumber(line: Int, start: Label?) { lines += line }
                     override fun visitEnd() {
-                        if (first != Int.MAX_VALUE) methods += MethodLines(owner, name, first, last)
+                        if (lines.isNotEmpty()) methods += MethodLines(owner, name, lines.sorted())
                     }
                 }
             }

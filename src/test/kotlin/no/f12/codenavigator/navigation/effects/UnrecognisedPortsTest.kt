@@ -41,8 +41,26 @@ class UnrecognisedPortsTest {
 
         assertEquals(listOf("p.JwsSigner.signJws → p.HsmJwsSigner.signJws"), result.unrecognisedPorts.map { "${it.port.qualifiedName} → ${it.implementation.qualifiedName}" })
         assertEquals(
-            "Ports into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
-                "JwsSigner.signJws → HsmJwsSigner.signJws (calls Signature.getInstance, Signature.initSign, Signature.update, …)",
+            "Calls into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
+                "JwsSigner.signJws → HsmJwsSigner.signJws (calls Signature.initSign, Signature.update, Signature.sign, …)",
+            EffectsFormatter.text(result).lines().last(),
+        )
+    }
+
+    @Test
+    fun `a concrete class calling a client library is named, with the client call first`() {
+        val src = """
+            package p
+            class Notifier { fun notify(u: java.net.URL) { val c = u.openConnection(); c.connect() } }
+            class Approve(private val n: Notifier) { fun run() { n.notify(java.net.URL("http://x")) } }
+        """.trimIndent()
+        val classes = KotlinSnippet.compile(File(dir, "c"), mapOf("A.kt" to src))
+        val graph = CallGraphBuilder.build(listOf(classes)).data
+        val result = EffectsWalker(graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), EffectKinds.builtIn())
+            .walk(MethodRef(ClassName("p.Approve"), "run"))
+
+        assertEquals(
+            "Calls into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): Notifier.notify (calls URLConnection.connect, URL.openConnection)",
             EffectsFormatter.text(result).lines().last(),
         )
     }

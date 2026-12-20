@@ -8,8 +8,10 @@ data class EffectKind(val name: String, val matchers: List<Matcher>, val globs: 
 
     /** [ownerPrefix] matches dotted class names by prefix; [methods] by name, or by prefix when ending in `*`. */
     data class Matcher(val ownerPrefix: String, val methods: List<String>) {
-        fun matches(call: MethodRef): Boolean = call.className.value.startsWith(ownerPrefix) &&
-            methods.any { m -> if (m.endsWith("*")) call.methodName.startsWith(m.dropLast(1)) else call.methodName == m }
+        /** `submitForm$default` is a call of `submitForm` with its default arguments. */
+        fun matches(call: MethodRef): Boolean = call.className.value.startsWith(ownerPrefix) && call.methodName.removeSuffix("\$default").let { name ->
+            methods.any { m -> if (m.endsWith("*")) name.startsWith(m.dropLast(1)) else name == m }
+        }
     }
 
     fun matches(call: MethodRef): Boolean =
@@ -52,9 +54,24 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("java.net.http.HttpClient", "send", "sendAsync"),
             m("io.ktor.client.", "request", "get", "post", "put", "delete", "patch", "head", "options", "submitForm", "submitFormWithBinaryData", "execute"),
             m("okhttp3.Call", "execute", "enqueue"),
+            m("com.nimbusds.oauth2.sdk.http.HTTPRequest", "send"),
             m("org.springframework.web.client.RestTemplate", "exchange", "execute", "getFor*", "postFor*", "put", "patchFor*", "delete"),
             m("org.springframework.web.client.RestClient", "retrieve", "exchange"),
             m("org.springframework.web.reactive.function.client.", "retrieve", "exchangeTo*"),
+        ))
+        private val REMOTE = EffectKind("Remote call", listOf(
+            m("com.azure.security.keyvault.", "sign*", "verify*", "encrypt*", "decrypt*", "wrapKey*", "unwrapKey*", "getKey*", "getSecret*", "setSecret*", "getCertificate*"),
+            m("com.azure.storage.", "upload*", "delete*", "download*", "listBlobs*", "setMetadata*", "create*"),
+            m("com.azure.core.credential.TokenCredential", "getToken*"),
+            m("com.azure.identity.", "getToken*"),
+            m("software.amazon.awssdk.services.", "putObject*", "getObject*", "deleteObject*", "sendMessage*", "publish*", "invoke*", "putItem", "getItem", "updateItem", "deleteItem", "query", "scan"),
+        ))
+        private val FILE_TRANSFER = EffectKind("File transfer", listOf(
+            m("org.apache.sshd.sftp.client.", "write", "put", "open", "remove", "rename", "mkdir", "get"),
+            m("org.apache.sshd.client.", "connect"),
+            m("com.jcraft.jsch.ChannelSftp", "put", "get", "rm", "mkdir", "rename"),
+            m("net.schmizz.sshj.sftp.SFTPClient", "put", "get", "rm", "mkdir", "rename"),
+            m("org.apache.commons.net.ftp.FTPClient", "store*", "retrieve*", "delete*", "makeDirectory"),
         ))
         private val EVENT = EffectKind("Event", listOf(
             m("org.apache.kafka.clients.producer.", "send"),
@@ -78,6 +95,6 @@ class EffectKinds(val kinds: List<EffectKind>) {
         }
 
         fun builtIn(includeReads: Boolean = false): EffectKinds =
-            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, EVENT))
+            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, REMOTE, FILE_TRANSFER, EVENT))
     }
 }

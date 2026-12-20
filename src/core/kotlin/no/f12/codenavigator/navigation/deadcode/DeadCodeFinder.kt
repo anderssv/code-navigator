@@ -174,6 +174,11 @@ object DeadCodeFinder {
         // This handles the case where an intra-class call discovers a method
         // that needs dispatch (e.g. LeafPattern.match -> this.singleMatch ->
         // Argument.singleMatch / Command.singleMatch / Option.singleMatch).
+        // A static initializer runs when its class is first used, though nothing calls it.
+        for (cls in calledTypes.toList()) {
+            val initializer = MethodRef(cls, "<clinit>")
+            if (initializer in projectMethods) calledMethods.add(initializer)
+        }
         val queue = ArrayDeque(calledMethods.filter { it in projectMethods })
         while (queue.isNotEmpty()) {
             val method = queue.removeFirst()

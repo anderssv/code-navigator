@@ -72,6 +72,18 @@ class InterfaceRegistry(
                 }
             }
         }
+        // Through project interfaces: a class implementing `interface Provider : lib.Signer` is a lib.Signer too.
+        var changed = true
+        while (changed) {
+            changed = false
+            interfaceToImplementors.forEach { (interfaceName, implementors) ->
+                val inherited = result[interfaceName] ?: return@forEach
+                if (interfaceName !in projectClasses) return@forEach
+                for (impl in implementors) {
+                    if (impl.className in projectClasses && result.getOrPut(impl.className) { mutableSetOf() }.addAll(inherited)) changed = true
+                }
+            }
+        }
         return result
     }
 

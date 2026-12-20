@@ -120,7 +120,9 @@ class EffectsWalker(
                     if (children.isEmpty()) emptyList() else listOf(EffectNode.Level(call.callee, shown, call.line, children))
                 }
                 calls.isAbstract(call.callee.className) -> implementations(call.callee, call.descriptor, null, depth, inside)
-                else -> projectMethod(call.callee)?.let { walk(it, call.descriptor, null, depth + 1, inside) }.orEmpty()
+                else -> projectMethod(call.callee)?.let { target ->
+                    walk(target, call.descriptor, null, depth + 1, inside).also { if (it.isEmpty()) noteConcrete(target, call) }
+                }.orEmpty()
             }
             if (nodes.isNotEmpty()) perCall += Placed(call.line, call.callee.methodName, nodes)
         }
@@ -229,6 +231,18 @@ class EffectsWalker(
         }
     }
 
+    /**
+     * A project class (not a port) whose method has no recognised effect but calls a client-like library class
+     * (`…Client`, `…Sender`, `…Connection`): likely an effect cnav doesn't know, such as an SFTP upload.
+     */
+    private fun noteConcrete(target: MethodRef, call: OrderedCall) {
+        if (target in unrecognised || graph.sourceSetOf(target.className) == no.f12.codenavigator.navigation.types.SourceSet.TEST) return
+        externalCalls(target, call.descriptor).takeIf { found -> found.any { clientLike(it) } }
+            ?.let { unrecognised.putIfAbsent(target, UnrecognisedPort(target, target, it)) }
+    }
+
+    private fun clientLike(call: MethodRef): Boolean = CLIENT_LIKE.containsMatchIn(call.className.value.substringAfterLast('.'))
+
     /** Everything recognised, reads included: a port that only reads is not a missed effect. */
     private val allKinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + kinds.kinds)
 
@@ -252,18 +266,23 @@ class EffectsWalker(
             }
         }
         visit(method, descriptor, 0)
-        return found.toList()
+        // What matters first: a call on a client, not a getter on a value (`getTokenSync`, not `getExpiresAt`).
+        fun score(c: MethodRef) = (if (clientLike(c)) 2 else 0) + (if (ACCESSOR_LIKE.containsMatchIn(c.methodName)) 0 else 1)
+        return found.sortedByDescending(::score)
     }
 
     private companion object {
         /** Method walks per run before giving up: far above what a real use case needs once results are shared. */
         const val MAX_STEPS = 200_000
 
+        val CLIENT_LIKE = Regex("(Client|Sender|Publisher|Gateway|Credential|Credentials|Template|Connection|Channel|Transport|Uploader)$")
+        val ACCESSOR_LIKE = Regex("^(get|set|is|add|with|to|as)[A-Z]|^<")
+
         /** Language, collections, logging, serialisation, database plumbing: never an effect on their own. */
         val PLUMBING = listOf(
             "java.lang.", "java.util.", "java.time.", "java.math.", "java.io.", "java.nio.", "java.text.",
             "kotlin.", "kotlinx.coroutines.", "kotlinx.serialization.", "org.slf4j.", "io.github.oshai.", "mu.",
-            "org.apache.logging.", "ch.qos.logback.", "com.fasterxml.jackson.", "io.ktor.server.", "io.ktor.http.",
+            "org.apache.logging.", "ch.qos.logback.", "net.logstash.", "reactor.core.", "com.fasterxml.jackson.", "io.ktor.server.", "io.ktor.http.",
             // Database libraries: their effects are matched first (as kinds); the rest is statements and result rows.
             "java.sql.", "javax.sql.", "org.jetbrains.exposed.", "com.zaxxer.hikari.",
         )

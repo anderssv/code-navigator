@@ -40,6 +40,7 @@ data class ChangeImpact(
 object ChangeImpactAnalyzer {
 
     private const val FIELD = "<field>"
+    private const val NOT_CALLED = "nothing in the project calls it"
     private val OBJECT_METHODS = setOf("toString", "equals", "hashCode")
     private val ACCESSOR = Regex("""^(get|set|is)[A-Z].*""")
 
@@ -59,7 +60,7 @@ object ChangeImpactAnalyzer {
         if (method.methodName == "main") return "main"
         // Tests calling a prod method (testApplication { module() }) don't make it any less of an entry point.
         if (method in cut || isPlumbing(method) || callersOf(method).any { graph.sourceSetOf(it.className) != SourceSet.TEST }) return null
-        return "nothing in the project calls it"
+        return NOT_CALLED
     }
 
     fun analyze(
@@ -138,7 +139,12 @@ object ChangeImpactAnalyzer {
                 )
             }.sortedWith(compareBy({ it.method.className.toString() }, { it.method.methodName }))
 
-        val entryPoints = impacted.filter { it.entryReason != null }
+        // A changed main or handler is an entry point of the change too, though it is not "impacted" by itself.
+        val changedEntries = seeds.map { graph.sourceMethodOf(it) }.distinct().mapNotNull { m ->
+            val reason = entryReason(m, graph, methodAnnotations, cutSources, ::callersOf)?.takeUnless { it == NOT_CALLED }
+            reason?.let { ImpactedMethod(m, 0, graph.sourceFileOf(m.className).takeIf { f -> f.isNotEmpty() && f != "<unknown>" }, graph.lineNumberOf(m), graph.sourceSetOf(m.className), it) }
+        }
+        val entryPoints = (changedEntries + impacted.filter { it.entryReason != null }).distinctBy { it.method }
         val tests = impacted.filter { it.sourceSet == SourceSet.TEST || graph.hasTestAnnotations(it.method.className) }
             .mapTo(sortedSetOf(compareBy { it.toString() })) { graph.sourceMethodOf(it.method).className }
 

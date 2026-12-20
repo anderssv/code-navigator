@@ -83,10 +83,11 @@ object EffectsFormatter {
     fun portsNote(result: EffectsResult): String? {
         if (result.unrecognisedPorts.isEmpty()) return null
         fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
-        return "Ports into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
+        return "Calls into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
             result.unrecognisedPorts.joinToString("; ") { p ->
                 val calls = p.calls.take(3).joinToString(", ") { short(it) } + if (p.calls.size > 3) ", …" else ""
-                "${short(p.port)} → ${short(p.implementation)} (calls $calls)"
+                val who = if (p.port == p.implementation) short(p.implementation) else "${short(p.port)} → ${short(p.implementation)}"
+                "$who (calls $calls)"
             }
     }
 }

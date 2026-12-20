@@ -29,6 +29,8 @@ data class CallGraphConfig(
                 add { ref: MethodRef -> !ref.isGenerated(treatLambdaBodyAsGenerated = inCalleeRole, treatInitializersAsGenerated = inCalleeRole) }
                 // Field reads on compiler-made classes are coroutine/lambda bookkeeping (label, result, captured values).
                 add { ref: MethodRef -> !(ref.methodName.startsWith("<field:") && ref.className.isSynthetic()) }
+                // `is`, `as`, `catch` and `X::class` name a class without calling it: they keep it alive, they are not callees.
+                add { ref: MethodRef -> ref.methodName != "<class-literal>" }
             }
             if (scope != Scope.ALL) add { ref: MethodRef -> scope.matchesSourceSet(graph.sourceSetOf(ref.className) ?: SourceSet.MAIN) }
         }

@@ -50,3 +50,31 @@ class ImpactNoiseTest {
         assertFalse(impact.impacted.any { it.method.className.value == "p.Other" }, impact.impacted.toString())
     }
 }
+
+class ImpactEntryPointsTest {
+
+    @TempDir lateinit var dir: File
+
+    @Test
+    fun `a changed main is still an entry point of the change`() {
+        val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to "package p\nfun helper() = 1\nfun main() { helper() }\n"))
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "AKt.main")), listOf(classes to SourceSet.MAIN), File(dir, "c"), dir).impact!!
+
+        assertEquals(listOf("p.AKt.main"), impact.entryPoints.map { it.method.qualifiedName })
+    }
+}
+
+class ImpactEffectOrderTest {
+
+    @TempDir lateinit var dir: File
+
+    @Test
+    fun `effect counts are in the same kind order on every line`() {
+        val src = "package p\nclass A(private val c: java.sql.Connection) {\n    fun one() { c.commit(); c.prepareStatement(\"x\").executeUpdate() }\n    fun two() { c.prepareStatement(\"x\").executeUpdate(); c.commit() }\n}\n"
+        val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to src))
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "A.one,A.two")), listOf(classes to SourceSet.MAIN), File(dir, "c"), dir).impact!!
+
+        val kinds = impact.effects.values.map { it.keys.toList() }.distinct()
+        assertEquals(1, kinds.size, kinds.toString())
+    }
+}

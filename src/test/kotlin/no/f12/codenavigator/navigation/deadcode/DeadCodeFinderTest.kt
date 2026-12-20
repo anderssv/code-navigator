@@ -126,6 +126,19 @@ class DeadCodeFinderTest {
         assertTrue("com.example.Service" !in deadClassNames)
     }
     @Test
+    fun `a method only called from the static initializer of a used class is not dead`() {
+        val graph = testCallGraph(
+            method("com.example.Caller", "handle") to method("com.example.Icons", "get"),
+            method("com.example.Icons", "<clinit>") to method("com.example.Icons", "stroke"),
+            projectClasses = setOf("com.example.Caller", "com.example.Icons"),
+        )
+
+        val dead = findDead(graph)
+
+        assertTrue(dead.none { it.className.value == "com.example.Icons" && it.memberName == "stroke" }, dead.toString())
+    }
+
+    @Test
     fun `self-referencing class with no external callers is dead`() {
         val graph = testCallGraph(
             method("com.example.Recursive", "start") to method("com.example.Recursive", "step"),

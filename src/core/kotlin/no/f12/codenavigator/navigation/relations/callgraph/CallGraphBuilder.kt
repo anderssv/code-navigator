@@ -147,7 +147,8 @@ class CallGraph(
 
     fun projectClassFilter(): (MethodRef) -> Boolean {
         val classes = projectClasses()
-        return { it.className in classes }
+        // A class named by `is`, `as`, `catch` or `X::class` is used, not called: it is no callee.
+        return { it.className in classes && it.methodName != "<class-literal>" }
     }
 
     fun forEachEdge(action: (caller: MethodRef, callee: MethodRef) -> Unit) {
@@ -580,6 +581,19 @@ object CallGraphBuilder {
                                 val syntheticRef = MethodRef(fieldOwner, "<field:$name>")
                                 graph.getOrPut(caller) { mutableSetOf() }.add(syntheticRef)
                             }
+                        }
+
+                        override fun visitTypeInsn(opcode: Int, type: String) {
+                            if (opcode == Opcodes.INSTANCEOF || opcode == Opcodes.CHECKCAST) referenceClass(ClassName.fromInternal(type))
+                        }
+
+                        override fun visitTryCatchBlock(start: org.objectweb.asm.Label?, end: org.objectweb.asm.Label?, handler: org.objectweb.asm.Label?, type: String?) {
+                            if (type != null) referenceClass(ClassName.fromInternal(type))
+                        }
+
+                        /** `is`, `as` and `catch` name a class without calling it: it is still used. */
+                        private fun referenceClass(referenced: ClassName) {
+                            if (referenced != ownerClassName) graph.getOrPut(caller) { mutableSetOf() }.add(MethodRef(referenced, "<class-literal>"))
                         }
 
                         override fun visitLdcInsn(value: Any?) {

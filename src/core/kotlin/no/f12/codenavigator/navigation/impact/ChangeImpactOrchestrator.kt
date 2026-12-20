@@ -74,7 +74,10 @@ object ChangeImpactOrchestrator {
         return changed.map { graph.sourceMethodOf(it) }.distinct()
             .filterNot { it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }.associateWith { method ->
             // Each effect once, however many paths reach it.
-            no.f12.codenavigator.navigation.effects.EffectsWalker(graph, calls, kinds).walk(method).nodes.effects().distinct().groupingBy { it.kind }.eachCount()
+            val counts = no.f12.codenavigator.navigation.effects.EffectsWalker(graph, calls, kinds).walk(method).nodes.effects().distinct().groupingBy { it.kind }.eachCount()
+            // Always in the order of the kinds, not of where they happen to occur.
+            val order = kinds.kinds.map { it.name }.distinct()
+            counts.entries.sortedBy { order.indexOf(it.key).let { i -> if (i < 0) Int.MAX_VALUE else i } }.associate { it.key to it.value }
         }.filterValues { it.isNotEmpty() }
     }
 
@@ -113,10 +116,10 @@ object ChangeImpactOrchestrator {
         val types = mutableSetOf<ClassName>()
         for (target in resolveTargets(pattern, positions, changedSince, classDirectories, projectDir, notes)) {
             when (target) {
-                is Target.Method -> matchClasses(graph, target.classPattern)
-                    .filter { target.name in graph.declaredMethodsOf(it) }
-                    .mapTo(methods) { MethodRef(it, target.name) }
-                is Target.Type -> matchClasses(graph, target.classPattern).forEach { cls ->
+                is Target.Method -> matchClassesLoosely(graph, target.classPattern).forEach { cls ->
+                    graph.declaredMethodsOf(cls).filter { writtenName(it) == target.name || it == target.name }.mapTo(methods) { MethodRef(cls, it) }
+                }
+                is Target.Type -> matchClassesLoosely(graph, target.classPattern).forEach { cls ->
                     types += cls
                     graph.declaredMethodsOf(cls).mapTo(methods) { MethodRef(cls, it) }
                 }
@@ -165,6 +168,20 @@ object ChangeImpactOrchestrator {
             else -> Target.Method(pattern.substringBeforeLast('.'), last)
         }
     }
+
+    /**
+     * The class as written: nested classes with a dot (`Outer.Inner`) and a companion's methods on its outer class
+     * (`Well.load`, `Well.Companion.load`), which the compiler spells `Outer$Inner` and `Well$Companion`.
+     */
+    private fun matchClassesLoosely(graph: CallGraph, pattern: String): List<ClassName> {
+        val dotted = generateSequence(pattern) { p -> p.lastIndexOf('.').takeIf { it > 0 }?.let { p.replaceRange(it, it + 1, "$") } }.take(4)
+        val direct = dotted.flatMap { matchClasses(graph, it) }.toList()
+        val companions = direct.flatMap { matchClasses(graph, "$it\$Companion") }
+        return (direct + companions).distinct().sortedBy { it.toString() }
+    }
+
+    /** `find-UG1cYaw` (a function taking a value class) as written: `find`. */
+    private fun writtenName(name: String): String = name.replace(Regex("-[A-Za-z0-9_]{5,8}$"), "")
 
     /** Exact or simple-name match among project classes (`Person` and `a.b.Person` both find `a.b.Person`). */
     /** An empty pattern (a bare function name) matches every class; the method name narrows it down. */

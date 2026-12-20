@@ -59,3 +59,32 @@ class SourcePositionResolverTest {
         assertTrue(e.message!!.contains("Person.kt:1") && e.message!!.contains("not inside a declaration"), e.message)
     }
 }
+
+class SourcePositionInlinedLinesTest {
+
+    @org.junit.jupiter.api.io.TempDir lateinit var dir: File
+
+    @Test
+    fun `lines of inlined library code do not stretch a method past the file`() {
+        val source = listOf(
+            "package p",
+            "class Svc {",
+            "    fun outer(): Runnable {",
+            "        val r = object : Runnable {",
+            "            override fun run() {",
+            "                repeat(3) { println(it) }",
+            "                println(\"x\")",
+            "            }",
+            "        }",
+            "        println(\"after\")",
+            "        return r",
+            "    }",
+            "}",
+        ).joinToString("\n") + "\n"
+        val classes = no.f12.codenavigator.testsupport.KotlinSnippet.compile(dir, mapOf("A.kt" to source))
+        File(dir, "x/p").mkdirs()
+        File(dir, "x/p/A.kt").writeText(source)
+
+        assertEquals(SourcePositionResolver.Target.Method("p.Svc\$outer\$r\$1", "run"), SourcePositionResolver.resolve(listOf(classes), "x/p/A.kt", 7, dir))
+    }
+}
