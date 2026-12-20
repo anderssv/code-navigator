@@ -130,6 +130,15 @@ class ChangeImpactOrchestratorTest {
     }
 
     @Test
+    fun `only with nothing to list says none in text and stays an empty array in json`() {
+        val impact = run("pattern" to "OrderService.submit").impact!!.copy(effects = emptyMap(), endpoints = emptyList())
+
+        assertEquals("none", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
+        assertEquals("none", ChangeImpactFormatter.format(impact, OutputFormat.LLM, only = "endpoints"))
+        assertEquals("[]", ChangeImpactFormatter.format(impact, OutputFormat.JSON, only = "effects"))
+    }
+
+    @Test
     fun `only prints one section, one per line, for scripts`() {
         val impact = run("pattern" to "OrderService.submit").impact!!
 

@@ -21,7 +21,9 @@ object CyclesFormatter {
 
         return buildString {
             if (displayPrefix.isNotEmpty()) {
-                appendLine("Common prefix: $displayPrefix (stripped for readability)")
+                val outside = details.flatMap { it.packages }.distinct().filter { it != displayPrefix && !it.value.startsWith("$displayPrefix.") }
+                val note = if (outside.isEmpty()) "" else "; packages outside it, such as ${outside.first()}, are shown in full"
+                appendLine("Common prefix: $displayPrefix (stripped for readability$note)")
                 appendLine()
             }
             append(details.joinToString("\n\n") { detail ->

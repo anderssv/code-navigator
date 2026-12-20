@@ -110,7 +110,7 @@ object ChangeImpactFormatter {
             "impacted" -> impact.impacted.map { it.method.qualifiedName }
             "effects" -> effectLines(impact)
             else -> impact.changed.map { it.qualifiedName }.sorted()
-        }.joinToString("\n")
+        }.ifEmpty { listOf("none") }.joinToString("\n")
     }
 
     private fun effectsJson(impact: ChangeImpact) = jsonArray(impact.effects.entries.sortedBy { it.key.qualifiedName }.toList()) { (method, counts) ->

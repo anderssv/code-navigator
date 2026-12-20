@@ -110,6 +110,23 @@ class CyclesFormatterTest {
     }
 
     @Test
+    fun `the prefix header says which packages are outside the prefix and shown in full`() {
+        val details = listOf(
+            CycleDetail(
+                packages = listOf(PackageName("com.example.api"), PackageName("com")),
+                edges = listOf(
+                    CycleEdge(PackageName("com.example.api"), PackageName("com"), setOf(ClassName("com.example.api.A") to ClassName("com.B"))),
+                    CycleEdge(PackageName("com"), PackageName("com.example.api"), setOf(ClassName("com.B") to ClassName("com.example.api.A"))),
+                ),
+            ),
+        )
+
+        val output = CyclesFormatter.format(details, displayPrefix = PackageName("com.example"))
+
+        assertTrue(output.lines().first().contains("packages outside it, such as com, are shown in full"), output)
+    }
+
+    @Test
     fun `shows prefix header when displayPrefix is non-empty`() {
         val details = listOf(
             CycleDetail(
