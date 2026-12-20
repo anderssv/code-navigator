@@ -130,4 +130,10 @@ class ObservedEffectsTest {
         assertTrue("2 methods with effects: 1 seen in the run, 0 run but not seen, 1 not run by any test." in text, text)
         assertTrue("with no instrumented project method above it" in text && "1 DB write" in text.lines().last(), text)
     }
+
+    @Test
+    fun `writes outside SQL are writes`() {
+        fun kind(system: String, operation: String) = ObservedEffects.classify(ObservedSpan("1", null, "x", "x", 3, mapOf("db.system.name" to system, "db.operation.name" to operation)))?.first
+        assertEquals(listOf("DB write", "DB write", "DB read", "DB write", "DB read"), listOf(kind("redis", "SET"), kind("redis", "EVAL"), kind("redis", "GET"), kind("mongodb", "insert"), kind("mongodb", "find")))
+    }
 }

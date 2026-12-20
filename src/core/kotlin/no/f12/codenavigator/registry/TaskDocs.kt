@@ -114,7 +114,7 @@ object TaskDocs {
 
         "effects" to TaskDoc(
             details = listOf(
-                "A method's side effects in the order they happen: database writes, commits and rollbacks, outgoing HTTP calls, events and messages, and the project's own kinds from cnav-config.json (\"effects\": {\"Signing\": [\"*.SignatureService.sign\"]}). Database reads only with {pf:include-reads}.",
+                "A method's side effects in the order they happen: database writes, commits and rollbacks, outgoing HTTP calls, events and messages, mail, file transfers, remote calls, and the project's own kinds from cnav-config.json (\"effects\": {\"Signing\": [\"*.SignatureService.sign\"]}). Database reads only with {pf:include-reads}.",
                 "Follows the method's calls in order, into project methods and lambda bodies, up to {p:maxdepth=10} levels. A lambda passed to a function is a level named after it (withNewTransaction { }, retry { }, launch { }); a project function's own effects keep their place around the lambda's, so a commit after the body shows after it. Calls through an interface follow the production implementations; test fakes are counted, not followed.",
                 "With source, effects are nested under the if/else, when, try/catch and loops they run in. Methods without source keep the bytecode order and are named in a note.",
             ),
@@ -125,13 +125,14 @@ object TaskDocs {
             ),
             interpretation = listOf(
                 "cnav reports the order; whether it is right is for the reader. Levels and conditions show what runs inside what, nothing is judged.",
-                "\"No effects found\" lists the kinds looked for: a library not in the list (or a project wrapper) is not recognised; add it in cnav-config.json.",
+                "\"No effects found\" lists the kinds looked for. A library that does I/O but has no rule is named in a note (\"No effect rule for these libraries\"): declare the calls that change something in cnav-config.json.",
             ),
             schema = listOf(
-                """{"methods": [{"method": "a.OrderService.approve", "effects": [{"type": "level|condition|implementation|effect", "kind": "DB write", "call": "java.sql.PreparedStatement.executeUpdate", "in": "a.Repo.save", "line": 22, "detail": "/api/sign", "children": [...]}], "withoutSource": [...]}], "lookedFor": [...]}""",
+                """{"methods": [{"method": "a.OrderService.approve", "effects": [{"type": "level|condition|implementation|effect", "kind": "DB write", "call": "java.sql.PreparedStatement.executeUpdate", "in": "a.Repo.save", "line": 22, "detail": "/api/sign", "children": [...]}], "withoutSource": [...], "unrecognisedPorts": [...], "librariesWithoutRule": [{"library": "Slack", "in": "a.Notifier.send", "calls": ["com.slack.api.methods.MethodsClient.chatPostMessage"]}]}], "lookedFor": [...]}""",
             ),
             caveats = listOf(
-                "Effects are recognised from library calls; inline functions leave no level (their body is part of the caller). A transaction opened in one method and closed in another isn't paired.",
+                "Effects are recognised from library calls by class and method name. A statement given as a string (JDBC 'execute', CQL, a Redis script) counts as a write. Redis and document stores are database effects.",
+                "Inline functions leave no level (their body is part of the caller). A transaction opened in one method and closed in another isn't paired.",
             ),
             related = listOf("impact", "find-callees"),
         ),

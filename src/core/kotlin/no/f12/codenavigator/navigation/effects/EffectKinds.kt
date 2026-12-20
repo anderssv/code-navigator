@@ -22,6 +22,9 @@ class EffectKinds(val kinds: List<EffectKind>) {
 
     fun match(call: MethodRef): EffectKind? = kinds.firstOrNull { it.matches(call) }
 
+    /** Whether the project's own globs name something in [packagePrefix]. */
+    fun declares(packagePrefix: String): Boolean = kinds.any { kind -> kind.globs.any { it.startsWith(packagePrefix) } }
+
     companion object {
         private fun m(owner: String, vararg methods: String) = EffectKind.Matcher(owner, methods.toList())
 
@@ -30,26 +33,24 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("org.jetbrains.exposed.", "insert", "insertAndGetId", "insertIgnore", "update", "deleteWhere", "deleteAll", "deleteIgnoreWhere", "upsert", "batchInsert", "batchUpsert", "replace", "batchReplace"),
             m("jakarta.persistence.EntityManager", "persist", "merge", "remove"),
             m("javax.persistence.EntityManager", "persist", "merge", "remove"),
-            m("org.springframework.data.repository.", "save*", "delete*"),
             m("org.springframework.jdbc.core.", "update", "batchUpdate", "execute"),
             m("org.jooq.Insert", "execute"), m("org.jooq.Update", "execute"), m("org.jooq.Delete", "execute"), m("org.jooq.Merge", "execute"),
-        ))
+        ) + LibraryEffectRules.DB_WRITE)
         private val DB_READ = EffectKind("DB read", listOf(
             m("java.sql.", "executeQuery"),
             m("org.jetbrains.exposed.", "select", "selectAll", "selectBatched"),
             m("jakarta.persistence.EntityManager", "find", "createQuery", "createNativeQuery"),
             m("javax.persistence.EntityManager", "find", "createQuery", "createNativeQuery"),
-            m("org.springframework.data.repository.", "find*", "exists*", "count"),
             m("org.springframework.jdbc.core.", "query*"),
-        ))
+        ) + LibraryEffectRules.DB_READ)
         private val DB_COMMIT = EffectKind("DB commit", listOf(
             m("java.sql.Connection", "commit"),
             m("org.jetbrains.exposed.", "commit"),
-        ))
+        ) + LibraryEffectRules.DB_COMMIT)
         private val DB_ROLLBACK = EffectKind("DB rollback", listOf(
             m("java.sql.Connection", "rollback"),
             m("org.jetbrains.exposed.", "rollback"),
-        ))
+        ) + LibraryEffectRules.DB_ROLLBACK)
         private val HTTP = EffectKind("HTTP", listOf(
             m("java.net.http.HttpClient", "send", "sendAsync"),
             m("io.ktor.client.", "request", "get", "post", "put", "delete", "patch", "head", "options", "submitForm", "submitFormWithBinaryData", "execute"),
@@ -58,14 +59,14 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("org.springframework.web.client.RestTemplate", "exchange", "execute", "getFor*", "postFor*", "put", "patchFor*", "delete"),
             m("org.springframework.web.client.RestClient", "retrieve", "exchange"),
             m("org.springframework.web.reactive.function.client.", "retrieve", "exchangeTo*"),
-        ))
+        ) + LibraryEffectRules.HTTP)
         private val REMOTE = EffectKind("Remote call", listOf(
             m("com.azure.security.keyvault.", "sign*", "verify*", "encrypt*", "decrypt*", "wrapKey*", "unwrapKey*", "getKey*", "getSecret*", "setSecret*", "getCertificate*"),
             m("com.azure.storage.", "upload*", "delete*", "download*", "listBlobs*", "setMetadata*", "create*"),
             m("com.azure.core.credential.TokenCredential", "getToken*"),
             m("com.azure.identity.", "getToken*"),
             m("software.amazon.awssdk.services.", "putObject*", "getObject*", "deleteObject*", "sendMessage*", "publish*", "invoke*", "putItem", "getItem", "updateItem", "deleteItem", "query", "scan"),
-        ))
+        ) + LibraryEffectRules.REMOTE)
         private val FILE_TRANSFER = EffectKind("File transfer", listOf(
             m("org.apache.sshd.sftp.client.", "write", "put", "open", "remove", "rename", "mkdir", "get"),
             m("org.apache.sshd.client.", "connect"),
@@ -79,7 +80,9 @@ class EffectKinds(val kinds: List<EffectKind>) {
             m("org.springframework.kafka.core.KafkaTemplate", "send*"),
             m("com.azure.messaging.servicebus.", "send*", "scheduleMessage*"),
             m("com.azure.messaging.eventhubs.", "send*"),
-        ))
+        ) + LibraryEffectRules.EVENT)
+
+        private val MAIL = EffectKind("Mail", LibraryEffectRules.MAIL)
 
         /**
          * The project's own effects from `cnav-config.json`: `"effects": {"Signing": ["*.SignatureService.sign"]}`,
@@ -95,6 +98,6 @@ class EffectKinds(val kinds: List<EffectKind>) {
         }
 
         fun builtIn(includeReads: Boolean = false): EffectKinds =
-            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, REMOTE, FILE_TRANSFER, EVENT))
+            EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, REMOTE, FILE_TRANSFER, EVENT, MAIL))
     }
 }

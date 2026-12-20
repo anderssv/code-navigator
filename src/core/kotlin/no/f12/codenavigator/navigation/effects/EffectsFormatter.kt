@@ -13,7 +13,7 @@ object EffectsFormatter {
         else -> output.results.joinToString("\n\n") { result ->
             val header = "Effects of ${result.root.qualifiedName}"
             if (result.nodes.isEmpty()) "$header\nNo effects found (looked for: ${output.kinds.joinToString(", ")})." +
-                (cutNotes(result) + listOfNotNull(portsNote(result))).joinToString("") { "\n$it" }
+                (cutNotes(result) + listOfNotNull(librariesNote(result), portsNote(result))).joinToString("") { "\n$it" }
             else "$header\n${text(result)}"
         }
     }
@@ -34,6 +34,9 @@ object EffectsFormatter {
                     "unrecognisedPorts" to JsonRaw(jsonArray(r.unrecognisedPorts) { p ->
                         jsonObject("port" to p.port.qualifiedName, "implementation" to p.implementation.qualifiedName, "calls" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(p.calls.map { it.qualifiedName })))
                     }),
+                    "librariesWithoutRule" to JsonRaw(jsonArray(r.librariesWithoutRule) { l ->
+                        jsonObject("library" to l.library, "in" to l.inMethod.qualifiedName, "calls" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(l.calls.map { it.qualifiedName })))
+                    }),
                 )
             }),
             "lookedFor" to JsonRaw(no.f12.codenavigator.formatting.jsonStringArray(output.kinds)),
@@ -43,7 +46,6 @@ object EffectsFormatter {
     fun text(result: EffectsResult): String {
         val lines = mutableListOf<String>()
         fun where(m: MethodRef, line: Int?) = (result.sourceFiles[m] ?: "?") + (line?.let { ":$it" } ?: "")
-        fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
         val stepOf = java.util.IdentityHashMap<EffectNode, Int>()
         fun render(nodes: List<EffectNode>, indent: String) {
             for (node in nodes) { stepOf.putIfAbsent(node, lines.size + 1); when (node) {
@@ -71,7 +73,7 @@ object EffectsFormatter {
         val note = if (result.withoutSource.isEmpty()) emptyList() else listOf(
             "No source for ${result.withoutSource.joinToString(", ") { short(it) }}: their effects are in bytecode order, branches not known.",
         )
-        return (numbered + note + cutNotes(result) + listOfNotNull(portsNote(result))).joinToString("\n")
+        return (numbered + note + cutNotes(result) + listOfNotNull(librariesNote(result), portsNote(result))).joinToString("\n")
     }
 
     private fun cutNotes(result: EffectsResult): List<String> = listOfNotNull(
@@ -79,13 +81,25 @@ object EffectsFormatter {
         "Cut short: calls below the depth limit were not followed, so effects there are missing. Raise maxdepth.".takeIf { result.cutAtDepth },
     )
 
+    private fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
+
+    private fun firstCalls(calls: List<MethodRef>) = calls.take(3).joinToString(", ") { short(it) } + if (calls.size > 3) ", …" else ""
+
+    /** Libraries known to do I/O that no rule covers: without this, their calls would look like no effect. */
+    fun librariesNote(result: EffectsResult): String? {
+        if (result.librariesWithoutRule.isEmpty()) return null
+        return "No effect rule for these libraries, which do I/O (declare the calls that change something in cnav-config.json \"effects\"): " +
+            result.librariesWithoutRule.groupBy { it.library }.entries.joinToString("; ") { (library, uses) ->
+                "$library (" + uses.joinToString(", ") { "${short(it.inMethod)} calls ${firstCalls(it.calls)}" } + ")"
+            }
+    }
+
     /** Ports into libraries cnav doesn't know: likely domain effects (signing, SMS) to declare. */
     fun portsNote(result: EffectsResult): String? {
         if (result.unrecognisedPorts.isEmpty()) return null
-        fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
         return "Calls into libraries with no recognised effect (declare them in cnav-config.json \"effects\" if they change something outside): " +
             result.unrecognisedPorts.joinToString("; ") { p ->
-                val calls = p.calls.take(3).joinToString(", ") { short(it) } + if (p.calls.size > 3) ", …" else ""
+                val calls = firstCalls(p.calls)
                 val who = if (p.port == p.implementation) short(p.implementation) else "${short(p.port)} → ${short(p.implementation)}"
                 "$who (calls $calls)"
             }

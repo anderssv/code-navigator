@@ -64,4 +64,37 @@ class UnrecognisedPortsTest {
             EffectsFormatter.text(result).lines().last(),
         )
     }
+
+    @Test
+    fun `a port whose known effect lies below the depth limit is cut, not unrecognised`() {
+        val src = """
+            package p
+            interface Store { fun save() }
+            class JdbcStore(private val c: java.sql.Connection, private val u: java.net.URLConnection) : Store { override fun save() { u.connect(); Deep().a(Tx(c)) } }
+            interface Commits { fun end() }
+            class Tx(private val c: java.sql.Connection) : Commits { override fun end() = c.commit() }
+            class Deep { fun a(t: Commits) = t.end() }
+            class Approve(private val s: Store) { fun run() { s.save() } }
+        """.trimIndent()
+        val classes = KotlinSnippet.compile(File(dir, "d"), mapOf("A.kt" to src))
+        val graph = CallGraphBuilder.build(listOf(classes)).data
+        val result = EffectsWalker(graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), EffectKinds.builtIn(), maxDepth = 2)
+            .walk(MethodRef(ClassName("p.Approve"), "run"))
+
+        assertEquals(true to emptyList(), result.cutAtDepth to result.unrecognisedPorts)
+    }
+
+    @Test
+    fun `a function that calls itself, as every suspend function does in bytecode, is not unrecognised`() {
+        val src = """
+            package p
+            class Retry(private val c: java.sql.Connection, private val u: java.net.URLConnection) { fun save(n: Int) { u.connect(); if (n > 0) save(n - 1); c.commit() } }
+            class Approve(private val s: Retry) { fun run() { s.save(3) } }
+        """.trimIndent()
+        val classes = KotlinSnippet.compile(File(dir, "e"), mapOf("A.kt" to src))
+        val graph = CallGraphBuilder.build(listOf(classes)).data
+        val result = EffectsWalker(graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), EffectKinds.builtIn()).walk(MethodRef(ClassName("p.Approve"), "run"))
+
+        assertEquals(emptyList(), result.unrecognisedPorts)
+    }
 }

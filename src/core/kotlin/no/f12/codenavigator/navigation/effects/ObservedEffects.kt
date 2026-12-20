@@ -13,7 +13,7 @@ data class Observation(
 
 object ObservedEffects {
 
-    private val WRITE_OPERATIONS = setOf("INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE")
+    private val WRITE_OPERATIONS = setOf("INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE") + LibraryEffectRules.NON_SQL_WRITES
 
     /** The effect a span stands for, as a kind of [EffectKinds] and a description; null for spans that are not outgoing calls. */
     fun classify(span: ObservedSpan): Pair<String, String>? {

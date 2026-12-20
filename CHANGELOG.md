@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+- **More libraries in `cnavEffects`, `cnavImpact` and `cnavEffectsObserved`:** Redis (Jedis, Lettuce, Spring Data Redis), MongoDB, Cosmos DB, Azure Tables, Elasticsearch/OpenSearch, Cassandra, Hibernate, R2DBC, Vert.x SQL, kotliquery, Spring Data templates; Apache HttpClient 4 and 5, JAX-RS client, Retrofit, `HttpURLConnection`, Google and Vert.x HTTP clients; Event Grid, Azure queues, JMS, RabbitMQ, Pulsar, NATS, Pub/Sub; gRPC, SOAP `Dispatch`, LDAP, AWS SDK v1; mail as its own kind. The libraries come from the OpenTelemetry agent's list, the rules are the calls a project writes.
+- **"No effect rule for these libraries"** names I/O libraries cnav knows of but has no rule for (Slack, Kubernetes, JDBI, …), so a gap doesn't look like "no effects". JSON: `librariesWithoutRule`.
+
+### Fixed
+- **Calls on a project type that inherits from a library type** (`OrderRepository : JpaRepository`) are recognised as the library's, including methods redeclared without a body (`findByName`).
+- **A body written in an abstract class** is followed when an implementation doesn't replace it.
+- **"Calls into libraries with no recognised effect"** no longer names methods whose effects were only cut by the depth limit, nor metrics and tracing calls.
+
 ## 0.5.6
 
 ### Fixed

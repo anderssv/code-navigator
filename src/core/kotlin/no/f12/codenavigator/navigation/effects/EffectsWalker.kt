@@ -34,6 +34,9 @@ sealed interface EffectNode {
 /** A port followed into a production [implementation] that calls libraries with no recognised effect: [calls]. */
 data class UnrecognisedPort(val port: MethodRef, val implementation: MethodRef, val calls: List<MethodRef>)
 
+/** [inMethod] calls [library], which does I/O but has no effect rule: [calls]. */
+data class LibraryCalls(val library: String, val inMethod: MethodRef, val calls: List<MethodRef>)
+
 /**
  * [withoutSource]: methods with effects whose branches couldn't be read, so their effects are in bytecode order.
  * [unrecognisedPorts]: likely domain effects (signing, SMS) to declare in cnav-config.json.
@@ -48,6 +51,7 @@ data class EffectsResult(
     val truncated: Boolean = false,
     /** Calls below the depth limit were not followed: effects there are missing. */
     val cutAtDepth: Boolean = false,
+    val librariesWithoutRule: List<LibraryCalls> = emptyList(),
 )
 
 /**
@@ -68,6 +72,7 @@ class EffectsWalker(
     private val files = mutableMapOf<MethodRef, String?>()
     private val withoutSource = linkedSetOf<MethodRef>()
     private val unrecognised = linkedMapOf<MethodRef, UnrecognisedPort>()
+    private val libraries = linkedMapOf<Pair<String, MethodRef>, MutableSet<MethodRef>>()
 
     /**
      * A method's effects are the same wherever it is reached from, so each is walked once per walker. Without this,
@@ -80,9 +85,14 @@ class EffectsWalker(
     private var truncated = false
     private var cutAtDepth = false
 
+    /** Methods whose walk was cut below: "no effects" there is not known, so they are never called unrecognised. */
+    private val cut = mutableSetOf<MethodRef>()
+    private var cuts = 0
+
     fun walk(root: MethodRef): EffectsResult {
         val nodes = walk(root, null, null, 0, emptySet())
-        return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated, cutAtDepth)
+        return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated, cutAtDepth,
+            libraries.map { (key, calls) -> LibraryCalls(key.first, key.second, calls.toList()) })
     }
 
     /** Lambdas passed into the function being walked: their effects go where it calls them ([used] once it did). */
@@ -94,11 +104,12 @@ class EffectsWalker(
     /** [createdAt]: for a lambda body, the line its lambda is written on, to tell conditions around it from inside it. */
     private fun walk(method: MethodRef, descriptor: String?, splice: Splice?, depth: Int, stack: Set<Key>, createdAt: Int? = null): List<EffectNode> {
         if (Key(method, descriptor) in stack) return emptyList()
-        if (depth > maxDepth) { if (calls.of(method, descriptor).isNotEmpty()) cutAtDepth = true; return emptyList() }
+        if (depth > maxDepth) { if (calls.of(method, descriptor).isNotEmpty()) { cutAtDepth = true; cuts++; cut += method }; return emptyList() }
         // A splice makes the result depend on the caller's lambdas: only walks without one are shared.
-        if (splice == null) memo[Triple(method, descriptor, createdAt)]?.let { return if (it.isEmpty()) it else listOf(EffectNode.ShownAbove(graph.sourceMethodOf(method), it)) }
+        if (splice == null) memo[Triple(method, descriptor, createdAt)]?.let { if (method in cut) cuts++; return if (it.isEmpty()) it else listOf(EffectNode.ShownAbove(graph.sourceMethodOf(method), it)) }
         if (--budget < 0) { truncated = true; return emptyList() }
-        return walkUncached(method, descriptor, splice, depth, stack, createdAt).also { if (splice == null) memo[Triple(method, descriptor, createdAt)] = it }
+        val before = cuts
+        return walkUncached(method, descriptor, splice, depth, stack, createdAt).also { if (cuts > before) cut += method; if (splice == null) memo[Triple(method, descriptor, createdAt)] = it }
     }
 
     private fun walkUncached(method: MethodRef, descriptor: String?, splice: Splice?, depth: Int, stack: Set<Key>, createdAt: Int?): List<EffectNode> {
@@ -108,7 +119,7 @@ class EffectsWalker(
         val perCall = mutableListOf<Placed>()
         val ordered = calls.of(method, descriptor)
         for ((index, call) in ordered.withIndex()) {
-            val kind = kinds.match(call.callee)
+            val kind = kindOf(call)
             val nodes: List<EffectNode> = when {
                 kind != null -> listOf(EffectNode.Effect(kind.name, call.callee, shown, call.line, detail(kind, ordered, index)))
                 call.invokesFunction && splice != null -> {
@@ -121,12 +132,34 @@ class EffectsWalker(
                 }
                 calls.isAbstract(call.callee.className) -> implementations(call.callee, call.descriptor, null, depth, inside)
                 else -> projectMethod(call.callee)?.let { target ->
-                    walk(target, call.descriptor, null, depth + 1, inside).also { if (it.isEmpty()) noteConcrete(target, call) }
+                    walk(target, call.descriptor, null, depth + 1, inside).also { if (it.isEmpty() && inside.none { k -> k.method == target }) noteConcrete(target, call) }
                 }.orEmpty()
             }
+            if (kind == null) noteLibrary(shown, call.callee)
             if (nodes.isNotEmpty()) perCall += Placed(call.line, call.callee.methodName, nodes)
         }
-        return inBranches(method, perCall, hasOwnEffects = ordered.any { kinds.match(it.callee) != null }, createdAt)
+        return inBranches(method, perCall, hasOwnEffects = ordered.any { kindOf(it) != null }, createdAt)
+    }
+
+    /**
+     * A call on a project type is a library's when the project only inherits the method (`OrderRepository.save`) or
+     * redeclares it without a body (`findByName` in a repository interface).
+     */
+    private fun kindOf(call: OrderedCall): EffectKind? = kindOf(kinds, call)
+
+    private fun kindOf(among: EffectKinds, call: OrderedCall): EffectKind? {
+        val callee = call.callee
+        among.match(callee)?.let { return it }
+        if (callee.className !in graph.projectClasses()) return null
+        val hasBody = projectMethod(callee)?.let { calls.of(it).isNotEmpty() || !calls.isAbstract(it.className) } ?: false
+        if (hasBody) return null
+        return graph.allSupertypesOf(callee.className).filter { it !in graph.projectClasses() }.firstNotNullOfOrNull { among.match(MethodRef(it, callee.methodName)) }
+    }
+
+    private fun noteLibrary(method: MethodRef, callee: MethodRef) {
+        val library = LibrariesWithoutRule.nameOf(callee) ?: return
+        if (callee.methodName == "<init>" || allKinds.match(callee) != null || LibrariesWithoutRule.PREFIXES.any { it.value == library && kinds.declares(it.key) }) return
+        libraries.getOrPut(library to method) { linkedSetOf() } += callee
     }
 
     /**
@@ -209,9 +242,7 @@ class EffectsWalker(
      * implementations (fakes) are counted in the note but not followed: their effects never happen in production.
      */
     private fun implementations(call: MethodRef, descriptor: String, splice: Splice?, depth: Int, inside: Set<Key>): List<EffectNode> {
-        val all = implementationsOf.getOrPut(call.className) {
-            graph.projectClasses().filter { cls -> !calls.isAbstract(cls) && call.className in graph.allSupertypesOf(cls) }.sortedBy { it.value }
-        }.filter { call.methodName in graph.declaredMethodsOf(it) }
+        val all = concreteSubtypes(call.className).filter { call.methodName in graph.declaredMethodsOf(it) }
         val production = all.filter { graph.sourceSetOf(it) != no.f12.codenavigator.navigation.types.SourceSet.TEST }
         val tests = all.size - production.size
         val note = when {
@@ -221,14 +252,26 @@ class EffectsWalker(
             tests == 0 -> "1 of ${all.size} implementations"
             else -> "1 of ${all.size} implementations; ${production.size} in production, $tests in tests"
         }
-        return production.mapNotNull { impl ->
+        return inheritedBody(call, descriptor, splice, depth, inside, overriding = production) + production.mapNotNull { impl ->
             val implementation = MethodRef(impl, call.methodName)
             val children = walk(implementation, descriptor, splice, depth + 1, inside)
             if (children.isEmpty()) {
-                externalCalls(implementation, descriptor).takeIf { it.isNotEmpty() }?.let { unrecognised.putIfAbsent(implementation, UnrecognisedPort(call, implementation, it)) }
+                if (implementation !in cut && inside.none { it.method == implementation }) externalCalls(implementation, descriptor).takeIf { it.isNotEmpty() }?.let { unrecognised.putIfAbsent(implementation, UnrecognisedPort(call, implementation, it)) }
                 null
             } else EffectNode.Implementation(call, implementation, note, children)
         }
+    }
+
+    private fun concreteSubtypes(cls: ClassName): List<ClassName> = implementationsOf.getOrPut(cls) {
+        graph.projectClasses().filter { !calls.isAbstract(it) && cls in graph.allSupertypesOf(it) }.sortedBy { it.value }
+    }
+
+    /** What an abstract class itself does in [call], unless every production implementation replaces it. */
+    private fun inheritedBody(call: MethodRef, descriptor: String, splice: Splice?, depth: Int, inside: Set<Key>, overriding: List<ClassName>): List<EffectNode> {
+        val body = projectMethod(call)?.takeIf { calls.of(it, descriptor).isNotEmpty() } ?: return emptyList()
+        val concrete = concreteSubtypes(call.className).filter { graph.sourceSetOf(it) != no.f12.codenavigator.navigation.types.SourceSet.TEST }
+        if (concrete.isNotEmpty() && overriding.containsAll(concrete)) return emptyList()
+        return walk(body, descriptor, splice, depth + 1, inside)
     }
 
     /**
@@ -236,7 +279,7 @@ class EffectsWalker(
      * (`…Client`, `…Sender`, `…Connection`): likely an effect cnav doesn't know, such as an SFTP upload.
      */
     private fun noteConcrete(target: MethodRef, call: OrderedCall) {
-        if (target in unrecognised || graph.sourceSetOf(target.className) == no.f12.codenavigator.navigation.types.SourceSet.TEST) return
+        if (target in unrecognised || target in cut || graph.sourceSetOf(target.className) == no.f12.codenavigator.navigation.types.SourceSet.TEST) return
         externalCalls(target, call.descriptor).takeIf { found -> found.any { clientLike(it) } }
             ?.let { unrecognised.putIfAbsent(target, UnrecognisedPort(target, target, it)) }
     }
@@ -246,7 +289,9 @@ class EffectsWalker(
     /** Everything recognised, reads included: a port that only reads is not a missed effect. */
     private val allKinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + kinds.kinds)
 
-    /** Library calls a method makes (through project methods and lambdas) that are neither a known kind nor plumbing. */
+    /**
+     * Library calls a method makes (through project methods and lambdas) that are neither a known kind nor plumbing.
+     */
     private fun externalCalls(method: MethodRef, descriptor: String?): List<MethodRef> {
         val found = linkedSetOf<MethodRef>()
         val seen = mutableSetOf<Key>()
@@ -257,8 +302,8 @@ class EffectsWalker(
                 val target = projectMethod(call.callee)
                 when {
                     target != null -> visit(target, call.descriptor, depth + 1)
+                    kindOf(allKinds, call) != null || LibrariesWithoutRule.nameOf(call.callee) != null -> {}
                     call.callee.className in graph.projectClasses() -> {}
-                    allKinds.match(call.callee) != null -> {}
                     PLUMBING.any { call.callee.className.value.startsWith(it) } -> {}
                     call.callee.methodName == "<init>" -> {}
                     else -> found += call.callee
@@ -283,6 +328,7 @@ class EffectsWalker(
             "java.lang.", "java.util.", "java.time.", "java.math.", "java.io.", "java.nio.", "java.text.",
             "kotlin.", "kotlinx.coroutines.", "kotlinx.serialization.", "org.slf4j.", "io.github.oshai.", "mu.",
             "org.apache.logging.", "ch.qos.logback.", "net.logstash.", "reactor.core.", "com.fasterxml.jackson.", "io.ktor.server.", "io.ktor.http.",
+            "io.micrometer.", "io.opentelemetry.",
             // Database libraries: their effects are matched first (as kinds); the rest is statements and result rows.
             "java.sql.", "javax.sql.", "org.jetbrains.exposed.", "com.zaxxer.hikari.",
         )

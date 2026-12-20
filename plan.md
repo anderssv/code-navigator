@@ -53,6 +53,8 @@ reproduced; watch for it.
 - **Non-ASCII method names** in `otel.instrumentation.methods.include` break the whole include, even as `\\uXXXX`. Those methods get no spans.
 - **The include list has to be generated** (`javap` over the compiled classes). A task that writes it, and an init script that attaches the agent, would make the run one command.
 - **Loopback client calls** (a test's HTTP client against its own server) count as HTTP effects; consider leaving them out.
+- **Effect rules:** method names were checked against the jars at hand; Cassandra, Elasticsearch, Cosmos tables, Couchbase-like stores and Google Cloud are not verified. No rule for local files.
+- **Depth limit and shared walks:** a method first reached near the depth limit is remembered with what was cut, so a shorter path to it later shows the same gap (the "Cut short" note is printed, but not in JSON).
 - **An LLM pass** (skill layer) over uncovered effectful methods and unrecognised calls could propose `cnav-config.json` `effects` entries as a reviewed PR. cnav stays deterministic; the output is labelled "suggested".
 
 ### Dead code: remaining false positives and gaps
