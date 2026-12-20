@@ -40,6 +40,7 @@ data class ChangeImpact(
 object ChangeImpactAnalyzer {
 
     private const val FIELD = "<field>"
+    private val OBJECT_METHODS = setOf("toString", "equals", "hashCode")
     private val ACCESSOR = Regex("""^(get|set|is)[A-Z].*""")
 
     /** Constructors, property accessors and field declarations: nobody calling them is not what makes an entry point. */
@@ -82,7 +83,11 @@ object ChangeImpactAnalyzer {
 
         fun callersOf(method: MethodRef): Set<MethodRef> {
             val direct = graph.callersOf(method.className, method.methodName)
-            val supertypes = classToInterfaces[method.className].orEmpty() + graph.allSupertypesOf(method.className)
+            // Constructors aren't inherited (every one calls its parent's), and a call on Any.toString/equals/hashCode
+            // is every stringification in the project, not a use of this class.
+            val supertypes = if (method.methodName == "<init>") emptySet()
+            else (classToInterfaces[method.className].orEmpty() + graph.allSupertypesOf(method.className))
+                .filterNot { it.value == "java.lang.Object" && method.methodName in OBJECT_METHODS }
             val viaInterfaces = supertypes.flatMap { graph.callersOf(it, method.methodName) }
             return (direct + viaInterfaces).filterTo(mutableSetOf()) { filter == null || filter(it) }
         }

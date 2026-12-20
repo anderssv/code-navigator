@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- **Impact was inflated by constructors**: every constructor calls its parent's, so changing one class's constructor (or `toString`/`equals`/`hashCode`, which `Any` also has) reported every other constructor or stringification in the project as impacted. On a field project a plain data class reported 529 impacted methods and 23 endpoints; a `HEAD~20` range went from 722 impacted methods to 55.
+- **`cnavImpact --scope=prod` listed test methods under Changed**, and a changed lambda or anonymous body was listed as its own entry; it is now the function it is written in.
+
 ## 0.5.3
 
 ### Added
