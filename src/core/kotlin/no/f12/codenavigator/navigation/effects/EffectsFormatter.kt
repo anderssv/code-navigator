@@ -44,8 +44,9 @@ object EffectsFormatter {
         val lines = mutableListOf<String>()
         fun where(m: MethodRef, line: Int?) = (result.sourceFiles[m] ?: "?") + (line?.let { ":$it" } ?: "")
         fun short(m: MethodRef) = "${m.className.value.substringAfterLast('.')}.${m.methodName}"
+        val stepOf = java.util.IdentityHashMap<EffectNode, Int>()
         fun render(nodes: List<EffectNode>, indent: String) {
-            for (node in nodes) when (node) {
+            for (node in nodes) { stepOf.putIfAbsent(node, lines.size + 1); when (node) {
                 is EffectNode.Level -> {
                     lines += "$indent${node.name} { }  ${where(node.inMethod, node.line)}"
                     render(node.children, "$indent  ")
@@ -54,7 +55,7 @@ object EffectsFormatter {
                     lines += "$indent${short(node.call)} → ${short(node.implementation)}  (${node.note})"
                     render(node.children, "$indent  ")
                 }
-                is EffectNode.ShownAbove -> lines += "$indent${short(node.method)}  (effects shown above)"
+                is EffectNode.ShownAbove -> lines += "$indent${short(node.method)}  (effects shown above${node.nodes.firstNotNullOfOrNull { stepOf[it] }?.let { ", step $it" } ?: ""})"
                 is EffectNode.Condition -> {
                     lines += "$indent${node.label}  :${node.line}"
                     render(node.children, "$indent  ")
@@ -63,7 +64,7 @@ object EffectsFormatter {
                     val detail = node.detail?.let { "  $it" } ?: ""
                     lines += "$indent${node.kind}  ${short(node.call)}$detail  (${short(node.inMethod)})  ${where(node.inMethod, node.line)}"
                 }
-            }
+            } }
         }
         render(result.nodes, "")
         val numbered = lines.mapIndexed { i, l -> "${i + 1}. $l" }

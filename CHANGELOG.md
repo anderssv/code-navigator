@@ -7,6 +7,7 @@
 - **`cnavEffects` merged overloads of one name**: with `save(Int)` and `save(String)` in a class, the last one's body was used for both, so writes were lost and the second call printed "(effects shown above)". Overloads are now told apart by their signature, also in the cycle guard, so an overload calling another overload is followed.
 - **`cnavEffects` put `if (a) f() else g()` on one line under the `if` only**; each call now goes to the arm it is written in.
 - **`getOrElse { }`, `onFailure { }`, `onSuccess { }`, `recover { }`, `orElse { }` and the like are branches in `cnavEffects`/`cnavBranches`/`cnavDecisions`** (they were shown as if the lambda always ran).
+- **"(effects shown above)" in `cnavEffects` now says which step**: `(effects shown above, step 17)`.
 - **`--maxdepth` printed "No effects found" without saying why**; it now says calls below the limit were not followed.
 - **`cnavImpact --scope=prod` listed test methods under Changed**, and a changed lambda or anonymous body was listed as its own entry; it is now the function it is written in.
 

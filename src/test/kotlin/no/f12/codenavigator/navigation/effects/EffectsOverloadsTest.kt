@@ -74,3 +74,20 @@ class EffectsDepthTest {
         assertEquals(true, "Cut short: calls below the depth limit" in text, text)
     }
 }
+
+class EffectsShownAboveTest {
+
+    @TempDir lateinit var dir: File
+
+    @Test
+    fun `a repeated method points at the step where its effects are`() {
+        val source = "package p\nclass C(private val c: java.sql.Connection) {\n    fun run() { c.commit(); w(); w() }\n    fun w() { c.rollback() }\n}\n"
+        val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to source))
+        val graph = CallGraphBuilder.build(listOf(classes)).data
+        val walker = EffectsWalker(graph, OrderedCalls.scan(listOf(classes), graph.projectClasses()), EffectKinds.builtIn())
+
+        val text = EffectsFormatter.text(walker.walk(MethodRef(ClassName("p.C"), "run")))
+
+        assertEquals(true, "C.w  (effects shown above, step 2)" in text, text)
+    }
+}
