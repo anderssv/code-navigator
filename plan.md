@@ -46,6 +46,12 @@ reproduced; watch for it.
 
 ## 3. Wrong numbers and results in analysis tasks
 
+### Observed effects: coverage and runtime next to the static walk
+Tried by hand on a Ktor service (JaCoCo + JFR under the project's own tests, joined with `cnavImpact --only=effects`):
+- **Coverage join works and is cheap.** Of the methods with effects, which does no test run (JaCoCo XML as an input)? A task `cnavEffectsCoverage` could list them. The uncovered effectful methods are also the work list for an LLM pass that classifies the "Calls into libraries with no recognised effect" entries and proposes `cnav-config.json` entries (a PR, so the rules stay static).
+- **JFR works for JDBC, not for everything.** `jdk.SocketWrite` with a 128-frame stack, attributed to the nearest project frame, names the DAO methods that talked to Postgres. Not seen: Apache SSHD (NIO2 async channels), and anything handed to another thread (no project frame on the stack). `settings=none` ignores event overrides on JDK 25; use `settings=default`. JUnit 5 writes `org.junit.TestExecution` events into the same recording (per-test attribution). `jfr print` cuts stacks to 5 frames unless `--stack-depth` is given.
+- Method names must be matched leniently (overloads, lambdas): same-named overloads gave "covered" for the wrong one.
+
 ### Dead code: remaining false positives and gaps
 **Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (dead code) + internal
 
