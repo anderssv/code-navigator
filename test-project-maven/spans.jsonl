@@ -1,0 +1,1 @@
+{"resource":{"attributes":[]},"scopeSpans":[{"scope":{"name":"io.opentelemetry.jdbc"},"spans":[{"traceId":"t","spanId":"1","name":"INSERT test.orders","kind":3,"attributes":[{"key":"db.system","value":{"stringValue":"postgresql"}}]}]}]}

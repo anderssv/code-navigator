@@ -89,6 +89,29 @@ object TaskDocs {
             related = listOf("context", "find-declaration", "type-hierarchy"),
         ),
 
+        "effects-observed" to TaskDoc(
+            details = listOf(
+                "Joins what the code can do (the static effects of every method, as in {t:effects}) with what a test run actually did: the spans of a run under the OpenTelemetry Java agent, and which methods ran (a JaCoCo XML report).",
+                "Each outgoing call (a JDBC statement, an HTTP client call, another client span) is attributed to the nearest project method above it in the trace, and counted for every method above it. Needs the agent's methods instrumentation on the project's classes (otel.instrumentation.methods.include), whose spans carry the class and method.",
+            ),
+            whenToUse = listOf(
+                "Which methods with side effects does no test ever run?",
+                "Does the run see an effect the static walk doesn't know (a client library nobody declared)?",
+            ),
+            interpretation = listOf(
+                "can: the static effects. ran: from coverage (unknown when the class isn't in the report). saw: the effects the run made under that method.",
+                "\"saw: none\" means not run, or not instrumented: coverage tells which.",
+                "Overloads share a name: a covered overload covers its siblings, and spans can't tell them apart.",
+            ),
+            schema = listOf(
+                """{"spans": 4203, "methods": [{"method": "a.Orders.approve", "static": {"DB write": 1}, "covered": true, "observed": {"DB write": 3}}], "notInStatic": [...], "unattributed": {"DB write": 12}, "details": {"DB write": ["INSERT public.orders"]}}""",
+            ),
+            caveats = listOf(
+                "Only what the agent instruments is seen (JDBC, common HTTP clients). Async work is followed by the agent's context propagation, not by cnav. Non-ASCII method names can't be listed in the agent's include setting.",
+            ),
+            related = listOf("effects", "impact"),
+        ),
+
         "effects" to TaskDoc(
             details = listOf(
                 "A method's side effects in the order they happen: database writes, commits and rollbacks, outgoing HTTP calls, events and messages, and the project's own kinds from cnav-config.json (\"effects\": {\"Signing\": [\"*.SignatureService.sign\"]}). Database reads only with {pf:include-reads}.",

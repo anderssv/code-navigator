@@ -174,7 +174,7 @@ class AgentHelpTextTest {
     /** Collapse everything the build tool legitimately changes: task names, param prefixes, command, plugin id, and the whitespace padding around them. */
     private fun normalise(text: String, tool: BuildTool): String {
         var s = text
-        for (task in TaskRegistry.ALL_TASKS) {
+        for (task in TaskRegistry.ALL_TASKS.sortedByDescending { it.taskName(tool).length }) {
             s = s.replace(task.taskName(tool), "T:${task.goal}")
             for (alias in task.aliases) s = s.replace(tool.taskName(alias), "T:$alias")
         }

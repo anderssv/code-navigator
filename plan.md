@@ -46,11 +46,14 @@ reproduced; watch for it.
 
 ## 3. Wrong numbers and results in analysis tasks
 
-### Observed effects: coverage and runtime next to the static walk
-Tried by hand on a Ktor service (JaCoCo + JFR under the project's own tests, joined with `cnavImpact --only=effects`):
-- **Coverage join works and is cheap.** Of the methods with effects, which does no test run (JaCoCo XML as an input)? A task `cnavEffectsCoverage` could list them. The uncovered effectful methods are also the work list for an LLM pass that classifies the "Calls into libraries with no recognised effect" entries and proposes `cnav-config.json` entries (a PR, so the rules stay static).
-- **JFR works for JDBC, not for everything.** `jdk.SocketWrite` with a 128-frame stack, attributed to the nearest project frame, names the DAO methods that talked to Postgres. Not seen: Apache SSHD (NIO2 async channels), and anything handed to another thread (no project frame on the stack). `settings=none` ignores event overrides on JDK 25; use `settings=default`. JUnit 5 writes `org.junit.TestExecution` events into the same recording (per-test attribution). `jfr print` cuts stacks to 5 frames unless `--stack-depth` is given.
-- Method names must be matched leniently (overloads, lambdas): same-named overloads gave "covered" for the wrong one.
+### Observed effects: what is left after `cnavEffectsObserved` (0.5.5)
+`cnavEffectsObserved` joins static effects, OpenTelemetry spans and JaCoCo coverage. Tried on two Ktor services; findings:
+- **JFR was dropped for the OTel Java agent**: it names the SQL operation and table, follows async hops, and parents each call under the project method. It sees nothing the agent has no instrumentation for (SFTP).
+- **Ktor server instrumentation** of the agent breaks tests with `DuplicatePluginException` in one project: switch it off (`-Dotel.instrumentation.ktor.enabled=false`).
+- **Non-ASCII method names** in `otel.instrumentation.methods.include` break the whole include, even as `\\uXXXX`. Those methods get no spans.
+- **The include list has to be generated** (`javap` over the compiled classes). A task that writes it, and an init script that attaches the agent, would make the run one command.
+- **Loopback client calls** (a test's HTTP client against its own server) count as HTTP effects; consider leaving them out.
+- **An LLM pass** (skill layer) over uncovered effectful methods and unrecognised calls could propose `cnav-config.json` `effects` entries as a reviewed PR. cnav stays deterministic; the output is labelled "suggested".
 
 ### Dead code: remaining false positives and gaps
 **Value: high** · **Complexity: medium** · FUTURE · Source: review 2026-11 (dead code) + internal

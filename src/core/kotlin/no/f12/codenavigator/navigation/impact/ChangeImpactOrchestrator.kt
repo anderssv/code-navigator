@@ -64,7 +64,7 @@ object ChangeImpactOrchestrator {
     }
 
     /** How many effects of each kind every changed method has, without branches: the order is cnavEffects' job. */
-    private fun effectCounts(graph: CallGraph, classDirectories: List<File>, changed: Set<MethodRef>, projectDir: File?): Map<MethodRef, Map<String, Int>> {
+    fun effectCounts(graph: CallGraph, classDirectories: List<File>, changed: Set<MethodRef>, projectDir: File?): Map<MethodRef, Map<String, Int>> {
         val kinds = no.f12.codenavigator.navigation.effects.EffectKinds(
             no.f12.codenavigator.navigation.effects.EffectKinds.builtIn().kinds +
                 (projectDir?.let { no.f12.codenavigator.navigation.effects.EffectKinds.fromConfig(it).kinds } ?: emptyList()),

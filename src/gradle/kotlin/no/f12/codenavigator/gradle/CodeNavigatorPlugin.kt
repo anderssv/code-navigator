@@ -151,6 +151,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
             "list-classes" to ListClassesTask::class.java,
             "version" to VersionTask::class.java,
             "effects" to EffectsTask::class.java,
+            "effects-observed" to EffectsObservedTask::class.java,
             "decisions" to DecisionsTask::class.java,
             "impact" to ImpactTask::class.java,
             "find-class" to FindClassTask::class.java,

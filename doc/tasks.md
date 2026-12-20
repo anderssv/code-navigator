@@ -94,6 +94,8 @@ cnavAmbient              Detect domain (ring-0) classes reading ambient input di
     [--domain=<regex>] [--categories=clock,random,env,io] [--detail=true] [--exclude=<regex>] [--fail-on-violation] [--max-violations=<N>] [--scope=all|prod|test]
 cnavEffects              A method's side effects in the order they happen (DB writes, commits, HTTP calls, events, the project's own), with the lambdas, branches and loops they run in
     [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--changed-since=<git-ref>] [--maxdepth=<N>] [--include-reads] [--scope=all|prod|test]
+cnavEffectsObserved      The static effects of every method next to what a test run saw them do (OpenTelemetry spans) and which methods the tests ran (JaCoCo)
+    --spans=<path> [--coverage=<path>] [--scope=all|prod|test]
 cnavDecisions            Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in
     [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--maxdepth=<N>] [--only=candidates]
 
@@ -1046,6 +1048,42 @@ Notes:
 - Effects are recognised from library calls; inline functions leave no level (their body is part of the caller). A transaction opened in one method and closed in another isn't paired.
 
 Related: cnavImpact, cnavFindCallees
+```
+
+## effects-observed
+
+```
+## cnavEffectsObserved
+
+The static effects of every method next to what a test run saw them do (OpenTelemetry spans) and which methods the tests ran (JaCoCo). Needs compiled classes.
+Joins what the code can do (the static effects of every method, as in cnavEffects) with what a test run actually did: the spans of a run under the OpenTelemetry Java agent, and which methods ran (a JaCoCo XML report).
+Each outgoing call (a JDBC statement, an HTTP client call, another client span) is attributed to the nearest project method above it in the trace, and counted for every method above it. Needs the agent's methods instrumentation on the project's classes (otel.instrumentation.methods.include), whose spans carry the class and method.
+
+Use it when asking:
+- Which methods with side effects does no test ever run?
+- Does the run see an effect the static walk doesn't know (a client library nobody declared)?
+
+Parameters:
+  --spans=<path>  (required) The spans of a test run under the OpenTelemetry Java agent: a file or a directory (OTLP JSON, e.g. the logging-otlp exporter's output captured in the test reports)
+  --coverage=<path>  (optional) The tests' JaCoCo XML report (jacocoTestReport): says which methods ran
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all (default), prod (production only), test (test only)
+
+Examples:
+  ./gradlew cnavEffectsObserved --spans=spans.jsonl
+  ./gradlew cnavEffectsObserved --spans=build/test-results/test --coverage=build/reports/jacoco/test/jacocoTestReport.xml --format=llm
+
+JSON output (--format=json):
+  {"spans": 4203, "methods": [{"method": "a.Orders.approve", "static": {"DB write": 1}, "covered": true, "observed": {"DB write": 3}}], "notInStatic": [...], "unattributed": {"DB write": 12}, "details": {"DB write": ["INSERT public.orders"]}}
+
+Reading the results:
+- can: the static effects. ran: from coverage (unknown when the class isn't in the report). saw: the effects the run made under that method.
+- "saw: none" means not run, or not instrumented: coverage tells which.
+- Overloads share a name: a covered overload covers its siblings, and spans can't tell them apart.
+
+Notes:
+- Only what the agent instruments is seen (JDBC, common HTTP clients). Async work is followed by the agent's context propagation, not by cnav. Non-ASCII method names can't be listed in the agent's include setting.
+
+Related: cnavEffects, cnavImpact
 ```
 
 ## execute-plan

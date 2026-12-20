@@ -170,8 +170,12 @@ data class TaskDef(
         paramDefaultOverrides[param.name] ?: param.defaultValue
 
     /** [param]'s value, with this task's own default when it has one: what its help says the default is. */
-    fun <T> parse(param: ParamDef<T>, properties: Map<String, String?>): T =
-        param.copy(defaultValue = effectiveDefault(param)).parseFrom(properties)
+    @Suppress("UNCHECKED_CAST")
+    fun <T> parse(param: ParamDef<T>, properties: Map<String, String?>): T {
+        // A text param's type ignores its default, so a task's own default is applied here.
+        if (param.type is ParamType.STRING && properties[param.name] == null) paramDefaultOverrides[param.name]?.let { return it as T }
+        return param.copy(defaultValue = effectiveDefault(param)).parseFrom(properties)
+    }
 
     fun taskName(tool: BuildTool): String = tool.taskName(goal)
 
@@ -843,6 +847,22 @@ object TaskRegistry {
         ),
     )
 
+    val SPANS = ParamDef("spans", "<path>", "The spans of a test run under the OpenTelemetry Java agent: a file or a directory (OTLP JSON, e.g. the logging-otlp exporter's output captured in the test reports)", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING)
+    val COVERAGE = ParamDef("coverage", "<path>", "The tests' JaCoCo XML report (jacocoTestReport): says which methods ran", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
+
+    val EFFECTS_OBSERVED = TaskDef(
+        goal = "effects-observed",
+        description = "The static effects of every method next to what a test run saw them do (OpenTelemetry spans) and which methods the tests ran (JaCoCo)",
+        params = FORMAT_PARAMS + listOf(SPANS, COVERAGE, SCOPE),
+        requiresCompilation = true,
+        category = TaskCategory.NAVIGATION,
+        paramDefaultOverrides = mapOf("scope" to "prod"),
+        examples = listOf(
+            UsageExample(listOf(SPANS to "spans.jsonl")),
+            UsageExample(listOf(SPANS to "build/test-results/test", COVERAGE to "build/reports/jacoco/test/jacocoTestReport.xml", FORMAT to "llm")),
+        ),
+    )
+
     val DECISIONS_PATTERN = IMPACT_PATTERN.copy(description = "The entry point (Class.method), or a class for all its methods. Or give file + line")
     val DECISIONS_MAXDEPTH = EFFECTS_MAXDEPTH
     val DECISIONS_ONLY = ParamDef("only", "candidates", "Print only the branches worth a look, without the trees", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
@@ -1319,6 +1339,7 @@ object TaskRegistry {
         CONFIG_HELP,
         VERSION,
         EFFECTS,
+        EFFECTS_OBSERVED,
         DECISIONS,
     )
 

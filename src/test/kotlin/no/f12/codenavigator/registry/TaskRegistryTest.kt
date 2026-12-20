@@ -665,10 +665,10 @@ class UsageExampleTest {
 class TaskRegistryTest {
 
     @Test
-    fun `contains all 62 goals`() {
+    fun `contains all 63 goals`() {
         val goals = TaskRegistry.ALL_TASKS.map { it.goal }.toSet()
 
-        assertEquals(62, goals.size)
+        assertEquals(63, goals.size)
         assertTrue(goals.contains("find-class"))
         assertTrue(goals.contains("hotspots"))
         assertTrue(goals.contains("complexity"))
@@ -694,6 +694,7 @@ class TaskRegistryTest {
         assertTrue(goals.contains("call-paths"))
         assertTrue(goals.contains("version"))
         assertTrue(goals.contains("effects"))
+        assertTrue(goals.contains("effects-observed"))
         assertTrue(goals.contains("decisions"))
     }
 
@@ -705,7 +706,7 @@ class TaskRegistryTest {
             val gradleName = task.taskName(BuildTool.GRADLE)
             assertNotNull(gradleName, "Goal '${task.goal}' should resolve to a Gradle task name")
         }
-        assertEquals(62, registryGoals.size)
+        assertEquals(63, registryGoals.size)
     }
 
     @Test
@@ -1028,6 +1029,8 @@ class TaskRegistryTest {
     fun `all ParamDef instances have correct ParamType`() {
         val expectedTypes = mapOf(
             "format" to ParamType.STRING,
+            "spans" to ParamType.STRING,
+            "coverage" to ParamType.STRING,
             "pattern" to ParamType.STRING,
             "method" to ParamType.STRING,
             "maxdepth" to ParamType.INT,

@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+### Added
+- **`cnavEffectsObserved`** (`mvn cnav:effects-observed`): joins the static effects of every method with what a test run saw them do (OpenTelemetry Java agent spans: JDBC statements as DB read/write, HTTP and other client calls, attributed to the nearest instrumented project method) and which methods ran (JaCoCo XML). Lists effectful methods no test runs, and effects seen in a run that the static walk doesn't know.
+
 ### Fixed
+- **A task's own default for a text option was ignored**: `cnavEffects` documents `scope` as prod by default but ran with all. The task's default now applies.
 - **`cnavEffects` missed common remote calls**: Azure Key Vault, storage and credential calls ("Remote call"), SFTP/FTP ("File transfer"), ktor's `submitForm` (a call with default arguments is the call: `submitForm$default`) and Nimbus' `HTTPRequest.send`.
 - **The "no recognised effect" note** now also names concrete classes that call a client-like library (`…Client`, `…Sender`, `…Connection`), lists the calls that matter first (`getTokenSync`, not `getExpiresAt`), and leaves out logging (logstash) and reactor plumbing. It reads "Calls into libraries with no recognised effect".
 - **`Class.method` patterns now find** Kotlin's mangled names (`changeStatus` for `changeStatus-V0zP6H0`), a companion's methods on the outer class (`Well.load`, `Well.Companion.load`) and nested classes written with a dot (`Outer.Inner.go`).
