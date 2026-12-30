@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.8
+
 ### Fixed
 - **`cnavCycles` and `cnavReport` say how many composition-root classes were left out also when no cycle is left**: the empty result used a fixed "No package cycles detected." that skipped the note.
 - **`cnavRings --scope=prod` no longer calls a directive unmatched when its class exists in the test sources** (a test context listed under `compositionRoots`). A pattern that matches no class in any source set is still reported.
