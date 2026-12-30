@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.7
+
 ### Added
 - **`cnavCycles` and `cnavReport` leave out composition roots**: classes listed under `rings.compositionRoots` in `cnav-config.json` (a test context that wires everything) no longer close cycles. The output says how many classes were left out.
 - **`cnavEntryPoints`** (`mvn cnav:entry-points`): every entry point (Ktor route, web/schedule/listener method) that changes something, with how many choices decide whether it does, split into way in, core and way out, and the systems it changes. The most choices on the way in come first; a GET that writes is marked. `--pattern` lists the choices of one route, class or method.
