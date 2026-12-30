@@ -20,7 +20,7 @@ object ReportFormatter {
         val sections = mutableListOf<String>()
         sections += "## Metrics\n\n${MetricsFormatter.format(data.metrics)}"
         sections += if (data.cycles.isNotEmpty()) {
-            "## Cycles\n\n${CyclesFormatter.format(data.cycles, displayPrefix = data.displayPrefix)}"
+            "## Cycles\n\n${CyclesFormatter.format(data.cycles, displayPrefix = data.displayPrefix, compositionRootsLeftOut = data.compositionRootsLeftOut)}"
         } else {
             "## Cycles\n\nNo package cycles detected."
         }
@@ -43,7 +43,7 @@ object ReportFormatter {
 
     fun formatJson(data: ReportData): String = jsonObject(
         "metrics" to JsonRaw(MetricsFormatter.formatJson(data.metrics)),
-        "cycles" to JsonRaw(CyclesFormatter.formatJson(data.cycles, displayPrefix = data.displayPrefix)),
+        "cycles" to JsonRaw(CyclesFormatter.formatJson(data.cycles, displayPrefix = data.displayPrefix, compositionRootsLeftOut = data.compositionRootsLeftOut)),
         "rings" to JsonRaw(HexRingFormatter.format(data.rings, no.f12.codenavigator.config.OutputFormat.JSON)),
         "moveSuggestions" to data.moveSuggestions?.let { JsonRaw(MoveSuggestFormatter.formatJson(it)) },
         "cohesion" to data.cohesion?.let { JsonRaw(CohesionFormatter.formatJson(it)) },
@@ -53,7 +53,7 @@ object ReportFormatter {
     fun formatLlm(data: ReportData): String {
         val sections = mutableListOf<String>()
         sections += "# metrics\n${MetricsFormatter.formatLlm(data.metrics)}"
-        sections += "# cycles\n${CyclesFormatter.formatLlm(data.cycles, displayPrefix = data.displayPrefix)}"
+        sections += "# cycles\n${CyclesFormatter.formatLlm(data.cycles, displayPrefix = data.displayPrefix, compositionRootsLeftOut = data.compositionRootsLeftOut)}"
         sections += "# rings\n${HexRingFormatter.format(data.rings, no.f12.codenavigator.config.OutputFormat.LLM)}"
         data.moveSuggestions?.let { sections += "# move-suggestions\n${MoveSuggestFormatter.formatLlm(it)}" }
         data.cohesion?.let { sections += "# cohesion\n${CohesionFormatter.formatLlm(it)}" }

@@ -77,7 +77,7 @@ class CyclesMojo : AbstractMojo() {
         }
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val output = CyclesOrchestrator.run(config, taggedDirs, project.loadPlanSteps(planFile), reportFile)
+        val output = CyclesOrchestrator.run(config, taggedDirs, project.loadPlanSteps(planFile), reportFile, projectDir = project.basedir)
 
         output.skippedFileWarning?.let { log.warn(it) }
 
@@ -89,9 +89,9 @@ class CyclesMojo : AbstractMojo() {
 
         println(OutputWrapper.formatAndWrap(config.format) { format ->
     when (format) {
-        OutputFormat.TEXT, OutputFormat.DIFF -> CyclesFormatter.format(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
-        OutputFormat.JSON -> CyclesFormatter.formatJson(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
-        OutputFormat.LLM -> CyclesFormatter.formatLlm(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
+        OutputFormat.TEXT, OutputFormat.DIFF -> CyclesFormatter.format(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
+        OutputFormat.JSON -> CyclesFormatter.formatJson(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
+        OutputFormat.LLM -> CyclesFormatter.formatLlm(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
     }
 })
         project.reportComparison("cycles", props, RunMetrics.cycles(output.details), config.format)

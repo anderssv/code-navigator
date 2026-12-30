@@ -18,6 +18,7 @@ data class CyclesOutput(
     val testInvolvement: TestInvolvement.Counts?,
     val skippedFileWarning: String?,
     val moduleLabels: Map<PackageName, Set<String>> = emptyMap(),
+    val compositionRootsLeftOut: Int = 0,
 )
 
 /** Shared by CyclesTask (Gradle) and CyclesMojo (Maven) so both build tools run the exact same pipeline. */
@@ -28,12 +29,14 @@ object CyclesOrchestrator {
         workspace: AnalysisWorkspace,
         plan: List<PlanStep>,
         reportFile: File,
+        projectDir: File? = null,
     ): CyclesOutput = run(
         config,
         workspace.taggedClassDirectories(),
         plan,
         reportFile,
         workspace.modulesOfClass(),
+        projectDir,
     )
 
     fun run(
@@ -42,6 +45,7 @@ object CyclesOrchestrator {
         plan: List<PlanStep>,
         reportFile: File,
         modulesOfClass: Map<ClassName, Set<String>> = emptyMap(),
+        projectDir: File? = null,
     ): CyclesOutput {
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
         val projectClasses = scanProjectClasses(classDirectories)
@@ -49,15 +53,16 @@ object CyclesOrchestrator {
 
         // Production never depends on test code, so no cycle can mix them. Merged into one node per package, a test
         // beside its slice that boots the app would look like a loop through the root.
+        val compositionRootPatterns = projectDir?.let { RingsConfig.loadFromDirectory(it).compositionRoots }.orEmpty()
         val sourceSets = taggedDirs.map { it.second }.toSet()
         if (config.scope == Scope.ALL && SourceSet.MAIN in sourceSets && SourceSet.TEST in sourceSets) {
-            val parts = listOf(Scope.PROD, Scope.TEST).map { scope -> analyse(config.copy(scope = scope), taggedDirs, plan, reportFile, modulesOfClass, displayPrefix) }
+            val parts = listOf(Scope.PROD, Scope.TEST).map { scope -> analyse(config.copy(scope = scope), taggedDirs, plan, reportFile, modulesOfClass, displayPrefix, compositionRootPatterns) }
             val details = parts.flatMap { it.details }
             val resolver = SourceSetResolver.from(taggedDirs)
             val testInvolvement = if (details.isEmpty()) null else TestInvolvement.count(details.flatMap { it.edges }.flatMap { it.classEdges }) { resolver.sourceSetOf(it) }
-            return CyclesOutput(details, displayPrefix, testInvolvement, parts.mapNotNull { it.skippedFileWarning }.firstOrNull(), parts.map { it.moduleLabels }.fold(emptyMap()) { acc, m -> acc + m })
+            return CyclesOutput(details, displayPrefix, testInvolvement, parts.mapNotNull { it.skippedFileWarning }.firstOrNull(), parts.map { it.moduleLabels }.fold(emptyMap()) { acc, m -> acc + m }, parts.sumOf { it.compositionRootsLeftOut })
         }
-        return analyse(config, taggedDirs, plan, reportFile, modulesOfClass, displayPrefix)
+        return analyse(config, taggedDirs, plan, reportFile, modulesOfClass, displayPrefix, compositionRootPatterns)
     }
 
     private fun analyse(
@@ -67,13 +72,16 @@ object CyclesOrchestrator {
         reportFile: File,
         modulesOfClass: Map<ClassName, Set<String>>,
         displayPrefix: PackageName,
+        compositionRootPatterns: List<String>,
     ): CyclesOutput {
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
         val projectClasses = scanProjectClasses(classDirectories)
 
         val result = DsmDependencyExtractor.extract(classDirectories, projectClasses, config.packageFilter, config.includeExternal, filterTargets = true)
         val skippedFileWarning = SkippedFileReporter.report(result.skippedFiles, reportFile)
-        val dependencies = PlanMutator.apply(result.data, plan)
+        // Edges out of a composition root close a loop only because it wires everything by design.
+        val (fromRoots, wired) = result.data.partition { dep -> compositionRootPatterns.any { RingsConfig.matchesGlob(dep.sourceClass.value, it) } }
+        val dependencies = PlanMutator.apply(wired, plan)
 
         val matrix = DsmMatrixBuilder.build(dependencies, displayPrefix, config.depth)
 
@@ -90,6 +98,6 @@ object CyclesOrchestrator {
             null
         }
 
-        return CyclesOutput(details, displayPrefix, testInvolvement, skippedFileWarning, moduleLabels)
+        return CyclesOutput(details, displayPrefix, testInvolvement, skippedFileWarning, moduleLabels, fromRoots.map { it.sourceClass }.toSet().size)
     }
 }

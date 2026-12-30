@@ -82,7 +82,7 @@ abstract class CyclesTask : WorkspaceAnalysisTask() {
 
         val workspace = resolveAnalysisWorkspace()
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        val output = CyclesOrchestrator.run(config, workspace, loadPlanSteps(), reportFile)
+        val output = CyclesOrchestrator.run(config, workspace, loadPlanSteps(), reportFile, project.projectDir)
 
         output.skippedFileWarning?.let { logger.warn(it) }
 
@@ -94,9 +94,9 @@ abstract class CyclesTask : WorkspaceAnalysisTask() {
 
         logger.quiet(OutputWrapper.formatAndWrap(config.format) { format ->
     when (format) {
-        OutputFormat.TEXT, OutputFormat.DIFF -> CyclesFormatter.format(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
-        OutputFormat.JSON -> CyclesFormatter.formatJson(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
-        OutputFormat.LLM -> CyclesFormatter.formatLlm(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels)
+        OutputFormat.TEXT, OutputFormat.DIFF -> CyclesFormatter.format(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
+        OutputFormat.JSON -> CyclesFormatter.formatJson(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
+        OutputFormat.LLM -> CyclesFormatter.formatLlm(output.details, displayPrefix = output.displayPrefix, testInvolvement = output.testInvolvement, moduleLabels = output.moduleLabels, compositionRootsLeftOut = output.compositionRootsLeftOut)
     }
 })
         reportComparison("cycles", props, RunMetrics.cycles(output.details), config.format)

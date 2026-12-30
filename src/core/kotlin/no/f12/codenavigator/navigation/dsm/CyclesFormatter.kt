@@ -16,8 +16,9 @@ object CyclesFormatter {
         displayPrefix: PackageName = PackageName(""),
         testInvolvement: TestInvolvement.Counts? = null,
         moduleLabels: Map<PackageName, Set<String>> = emptyMap(),
+        compositionRootsLeftOut: Int = 0,
     ): String {
-        if (details.isEmpty()) return "No dependency cycles found."
+        if (details.isEmpty()) return "No dependency cycles found." + leftOutNote(compositionRootsLeftOut)
 
         return buildString {
             if (displayPrefix.isNotEmpty()) {
@@ -36,7 +37,12 @@ object CyclesFormatter {
                     append(notice)
                 }
             }
-        }.trimEnd()
+        }.trimEnd() + leftOutNote(compositionRootsLeftOut)
+    }
+
+    private fun leftOutNote(count: Int): String = when (count) {
+        0 -> ""
+        else -> "\n$count composition-root ${if (count == 1) "class" else "classes"} left out: edges out of a composition root (cnav-config.json, rings.compositionRoots) are not cycles."
     }
 
     private fun formatCycle(
@@ -73,6 +79,7 @@ object CyclesFormatter {
         displayPrefix: PackageName = PackageName(""),
         testInvolvement: TestInvolvement.Counts? = null,
         moduleLabels: Map<PackageName, Set<String>> = emptyMap(),
+        compositionRootsLeftOut: Int = 0,
     ): String {
         val cyclesJson = jsonArray(details) { detail ->
             jsonObject(
@@ -107,6 +114,7 @@ object CyclesFormatter {
             "cycles" to JsonRaw(cyclesJson),
             "testInvolvement" to testInvolvementJson,
             "packageModules" to packageModules,
+            "compositionRootsLeftOut" to compositionRootsLeftOut.takeIf { it > 0 },
         )
     }
 
@@ -115,8 +123,9 @@ object CyclesFormatter {
         displayPrefix: PackageName = PackageName(""),
         testInvolvement: TestInvolvement.Counts? = null,
         moduleLabels: Map<PackageName, Set<String>> = emptyMap(),
+        compositionRootsLeftOut: Int = 0,
     ): String {
-        if (details.isEmpty()) return "(no cycles)"
+        if (details.isEmpty()) return "(no cycles)" + (if (compositionRootsLeftOut > 0) "\nleft-out:composition-roots=$compositionRootsLeftOut" else "")
 
         return buildString {
             if (displayPrefix.isNotEmpty()) {
@@ -144,6 +153,7 @@ object CyclesFormatter {
                     append(notice)
                 }
             }
+            if (compositionRootsLeftOut > 0) append("\nleft-out:composition-roots=$compositionRootsLeftOut")
         }.withInterpretation(CYCLES_INTERPRETATION)
     }
 }

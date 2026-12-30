@@ -2,7 +2,6 @@ package no.f12.codenavigator.navigation.report
 
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.analysis.HotspotBuilder
-import no.f12.codenavigator.navigation.bytecode.RootPackageDetector
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.classinfo.ClassScanner
@@ -11,9 +10,6 @@ import no.f12.codenavigator.navigation.deadcode.DeadCodeOrchestrator
 import no.f12.codenavigator.navigation.dsm.CohesionOrchestrator
 import no.f12.codenavigator.navigation.dsm.CohesionResult
 import no.f12.codenavigator.navigation.dsm.CycleDetail
-import no.f12.codenavigator.navigation.dsm.CycleDetector
-import no.f12.codenavigator.navigation.dsm.DsmDependencyExtractor
-import no.f12.codenavigator.navigation.dsm.DsmMatrixBuilder
 import no.f12.codenavigator.navigation.dsm.MoveSuggestOrchestrator
 import no.f12.codenavigator.navigation.dsm.MoveSuggestionResult
 import no.f12.codenavigator.navigation.dsm.PackageDependencyBuilder
@@ -26,6 +22,10 @@ import no.f12.codenavigator.navigation.rank.TypeRanker
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache
 import no.f12.codenavigator.navigation.types.PackageName
 import no.f12.codenavigator.navigation.types.Scope
+import no.f12.codenavigator.navigation.types.SourceSet
+import no.f12.codenavigator.navigation.dsm.CyclesConfig
+import no.f12.codenavigator.navigation.dsm.CyclesOrchestrator
+import no.f12.codenavigator.config.OutputFormat
 import java.io.File
 
 /** Typed result of the composite report, holding each sub-analysis's domain object so a formatter can render TEXT, JSON, or LLM from the same data rather than re-parsing rendered markdown. */
@@ -33,6 +33,7 @@ data class ReportData(
     val metrics: MetricsResult,
     val cycles: List<CycleDetail>,
     val displayPrefix: PackageName,
+    val compositionRootsLeftOut: Int = 0,
     val rings: HexRingsOutput,
     /** Null when there are no move suggestions (result absent or empty). */
     val moveSuggestions: MoveSuggestionResult?,
@@ -59,6 +60,7 @@ object ReportOrchestrator {
         cacheDir: File,
         reportFile: File,
         projectDir: File? = null,
+        taggedDirs: List<Pair<File, SourceSet>>? = null,
     ): ReportData {
         // Scope-specific cache file: `classDirectories` is already narrowed by config.scope, and
         // CacheFreshness only compares timestamps — sharing one file with the full-project tasks
@@ -91,23 +93,26 @@ object ReportOrchestrator {
         )
 
         val projectClasses = scanProjectClasses(classDirectories)
-        val dsmResult = DsmDependencyExtractor.extract(classDirectories, projectClasses, config.packageFilter, includeExternal = false, filterTargets = true)
-        val displayPrefix = RootPackageDetector.detectFromClassNames(projectClasses.toList())
-        val matrix = DsmMatrixBuilder.build(dsmResult.data, displayPrefix, depth = 2)
-        val adjacency = CycleDetector.adjacencyMapFrom(matrix)
-        val cycles = CycleDetector.findCycles(adjacency)
+        // The same analysis as the cycles task: production and test code apart, composition roots from the project config.
+        val cyclesOutput = CyclesOrchestrator.run(
+            CyclesConfig(PackageName(""), config.packageFilter, false, 2, if (taggedDirs == null) Scope.ALL else config.scope, OutputFormat.TEXT, false, 0),
+            taggedDirs ?: classDirectories.map { it to SourceSet.MAIN },
+            emptyList(),
+            File(reportFile.parentFile, "skipped-cycles.txt"),
+            projectDir = projectDir,
+        )
+        val displayPrefix = cyclesOutput.displayPrefix
+        val cycleDetails = cyclesOutput.details
 
         val hotspots = HotspotBuilder.build(commits, minRevs = 1, top = config.top)
 
         val metrics = MetricsBuilder.build(
             classes = classResult.data,
             rankedTypes = rankedTypes,
-            cyclicPairCount = cycles.size,
+            cyclicPairCount = cycleDetails.size,
             deadCode = deadCode,
             hotspots = hotspots,
         )
-
-        val cycleDetails = CycleDetector.enrich(cycles, matrix)
 
         val ringResult = RingsOrchestrator.analyse(
             classDirectories = classDirectories,
@@ -129,6 +134,7 @@ object ReportOrchestrator {
             metrics = metrics,
             cycles = cycleDetails,
             displayPrefix = displayPrefix,
+            compositionRootsLeftOut = cyclesOutput.compositionRootsLeftOut,
             rings = ringResult,
             moveSuggestions = moveSuggestions,
             cohesion = cohesionOutput.result,

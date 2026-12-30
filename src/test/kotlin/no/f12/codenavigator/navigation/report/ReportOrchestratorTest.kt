@@ -55,6 +55,21 @@ class ReportOrchestratorTest {
     }
 
     @Test
+    fun `cycles leave out composition roots from the project config and keep tests apart from production`() {
+        val test = tempDir.resolve("testclasses").toFile().apply { mkdirs() }
+        TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/service/Service", "process", "()V")))
+        val tagged = listOf(classesDir to no.f12.codenavigator.navigation.types.SourceSet.MAIN, test to no.f12.codenavigator.navigation.types.SourceSet.TEST)
+        fun report() = ReportOrchestrator.run(
+            ReportConfig.parse(emptyMap()), listOf(classesDir, test), listOf(test), emptyList(), cacheDir, reportFile, projectDir, tagged,
+        )
+
+        assertEquals(1, report().cycles.size, "the production cycle only, not one more for the test beside its slice")
+
+        File(projectDir, "cnav-config.json").writeText("""{"rings":{"compositionRoots":["com.example.service.Service"]}}""")
+        assertTrue(report().cycles.isEmpty())
+    }
+
+    @Test
     fun `TEXT output has the expected sections joined as markdown`() {
         val text = ReportFormatter.format(run())
 

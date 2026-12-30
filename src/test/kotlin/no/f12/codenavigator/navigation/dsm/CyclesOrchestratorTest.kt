@@ -77,6 +77,25 @@ class CyclesOrchestratorTest {
     }
 
     @Test
+    fun `edges out of a configured composition root are not a cycle, and the output says how many were left out`() {
+        val prod = tempDir.resolve("roots").toFile().also { it.mkdirs() }
+        TestClassWriter.writeClassWithCalls(prod, "com/example/api/Controller", "Controller.kt", "handle", listOf(Call("com/example/app/Helper", "help", "()V")))
+        TestClassWriter.writeClassWithCalls(prod, "com/example/app/Helper", "Helper.kt", "help", emptyList())
+        TestClassWriter.writeClassWithCalls(prod, "com/example/app/Context", "Context.kt", "wire", listOf(Call("com/example/api/Controller", "handle", "()V")))
+        val projectDir = tempDir.resolve("project").toFile().also { it.mkdirs() }
+        val dirs = listOf(prod to SourceSet.MAIN)
+
+        assertEquals(1, CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, projectDir = projectDir).details.size)
+
+        File(projectDir, "cnav-config.json").writeText("""{"rings":{"compositionRoots":["com.example.app.Context"]}}""")
+        val output = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, projectDir = projectDir)
+
+        assertTrue(output.details.isEmpty(), output.details.toString())
+        assertEquals(1, output.compositionRootsLeftOut)
+        assertTrue(CyclesFormatter.format(output.details, compositionRootsLeftOut = 1).contains("1 composition-root class"))
+    }
+
+    @Test
     fun `retains module provenance for packages in a cross-module cycle`() {
         val controller = ClassName("com.example.api.Controller")
         val service = ClassName("com.example.service.Service")
