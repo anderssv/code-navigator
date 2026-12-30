@@ -92,28 +92,50 @@ class BuildToolParityTest {
         )
         // The Gradle build files exist only in this copy: not a change to the project.
         File(gradleDir, ".git/info/exclude").appendText("\n/build.gradle.kts\n/settings.gradle.kts\n")
-        val mavenDir = copyFixture(File(work, "m"))
-        run(mavenDir, listOf(File(repoRoot, "mvnw").path, "-q", "test-compile"))
+        // Every goal is its own mvn process, so they run side by side, each worker in its own copy of the fixture
+        // (a goal writes its caches under the project).
+        val workers = 4
+        val mavenDirs = (0 until workers).map { copyFixture(File(work, "m$it")) }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(workers + 1)
+        try {
+            pool.invokeAll(mavenDirs.map { dir -> java.util.concurrent.Callable { run(dir, listOf(File(repoRoot, "mvnw").path, "-q", "test-compile")) } }).forEach { it.get() }
 
-        val timings = StringBuilder()
-        val gradle = mutableMapOf<String, String?>()
-        for (goal in goals) {
-            val started = System.nanoTime()
-            val args = listOf(no.f12.codenavigator.registry.TaskDef.goalToGradleTaskName(goal.goal)) +
-                options(goal.goal).map { (k, v) -> if (v == null) "--$k" else "--$k=$v" }
-            val result = GradleRunner.create().withProjectDir(gradleDir).withPluginClasspath().withArguments(args + "-q").run()
-            gradle[goal.goal] = blocks(result.output).singleOrNull()?.let { normalize(it, gradleDir, gradle = true) } ?: "NO OUTPUT:\n${result.output.takeLast(600)}"
-            timings.appendLine("gradle ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
+            val timings = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val gradleRun = pool.submit<Map<String, String?>> {
+                goals.associate { goal ->
+                    val started = System.nanoTime()
+                    val args = listOf(no.f12.codenavigator.registry.TaskDef.goalToGradleTaskName(goal.goal)) +
+                        options(goal.goal).map { (k, v) -> if (v == null) "--$k" else "--$k=$v" }
+                    val result = GradleRunner.create().withProjectDir(gradleDir).withPluginClasspath().withArguments(args + "-q").run()
+                    timings.add("gradle ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
+                    goal.goal to (blocks(result.output).singleOrNull()?.let { normalize(it, gradleDir, gradle = true) } ?: "NO OUTPUT:\n${result.output.takeLast(600)}")
+                }
+            }
+            val free = java.util.concurrent.LinkedBlockingQueue(mavenDirs)
+            val mavenRuns = goals.map { goal ->
+                pool.submit<Pair<String, String>> {
+                    val dir = free.take()
+                    try {
+                        val args = listOf(File(repoRoot, "mvnw").path, "-q", "-o", "no.f12:code-navigator-maven-plugin:$version:${goal.goal}") +
+                            options(goal.goal).map { (k, v) -> "-D$k" + (v?.let { "=$it" } ?: "") }
+                        val started = System.nanoTime()
+                        val out = run(dir, args, mapOf("MAVEN_OPTS" to "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xshare:auto"))
+                        timings.add("maven ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
+                        goal.goal to (blocks(out).singleOrNull()?.let { normalize(it, dir, gradle = false) } ?: "NO OUTPUT:\n${out.takeLast(600)}")
+                    } finally {
+                        free.put(dir)
+                    }
+                }
+            }
+            val gradle = gradleRun.get()
+            val maven = mavenRuns.associate { it.get() }
+            writeResults(gradle, maven, timings.sorted().joinToString("\n", postfix = "\n"))
+        } finally {
+            pool.shutdownNow()
         }
-        val maven = goals.associate { goal ->
-            val args = listOf(File(repoRoot, "mvnw").path, "-q", "-o", "no.f12:code-navigator-maven-plugin:$version:${goal.goal}") +
-                options(goal.goal).map { (k, v) -> "-D$k" + (v?.let { "=$it" } ?: "") }
-            val started = System.nanoTime()
-            val out = run(mavenDir, args)
-            timings.appendLine("maven ${goal.goal} ${(System.nanoTime() - started) / 1_000_000} ms")
-            goal.goal to (blocks(out).singleOrNull()?.let { normalize(it, mavenDir, gradle = false) } ?: "NO OUTPUT:\n${out.takeLast(600)}")
-        }
+    }
 
+    private fun writeResults(gradle: Map<String, String?>, maven: Map<String, String>, timings: String) {
         val differing = goals.map { it.goal }.filter { gradle[it] != maven[it] }
         File(repoRoot, "build/parity").apply { deleteRecursively(); mkdirs() }.let { dir ->
             for (g in differing) {
@@ -121,7 +143,7 @@ class BuildToolParityTest {
                 File(dir, "$g.maven.json").writeText(maven[g] ?: "")
             }
         }
-        File(repoRoot, "build/parity/timings.txt").writeText(timings.toString())
+        File(repoRoot, "build/parity/timings.txt").writeText(timings)
         assertEquals(emptyList(), differing, "outputs differ (see build/parity/): $differing")
     }
 }

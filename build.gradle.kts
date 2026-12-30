@@ -67,6 +67,12 @@ tasks.test {
     useJUnitPlatform { excludeTags("maven", "gradle", "parity") }
     dependsOn(gradle.includedBuild("test-project").task(":compileKotlin"))
     dependsOn(gradle.includedBuild("test-project").task(":compileTestKotlin"))
+    // Tests read these fixture projects, so a change in one has to rerun them (no --rerun needed).
+    inputs.files(
+        fileTree("test-project") { exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**") },
+        fileTree("test-project-maven") { exclude("**/target/**") },
+        fileTree("test-project-multi") { exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**") },
+    ).withPropertyName("fixtureProjects").withPathSensitivity(PathSensitivity.RELATIVE)
     finalizedBy(tasks.jacocoTestReport)
 }
 
@@ -78,6 +84,9 @@ val installMavenPlugin by tasks.registering(Exec::class) {
     workingDir = projectDir
     environment("JAVA_HOME", System.getProperty("java.home"))
     commandLine("./mvnw", "-q", "install", "-DskipTests")
+    // Declared so an unchanged plugin isn't built and installed again for every end-to-end run.
+    inputs.files(fileTree("src/core"), fileTree("src/maven"), file("pom.xml")).withPropertyName("pluginSources")
+    outputs.file(File(System.getProperty("user.home"), ".m2/repository/no/f12/code-navigator-maven-plugin/${project.version}/code-navigator-maven-plugin-${project.version}.jar"))
 }
 
 // Runs the real Maven goals against test-project-maven. Separate from `test`: it needs network on first use and
@@ -120,6 +129,26 @@ val parityTest by tasks.registering(Test::class) {
     useJUnitPlatform { includeTags("parity") }
     systemProperty("cnav.repoRoot", projectDir.absolutePath)
     systemProperty("cnav.version", project.version.toString())
+    outputs.upToDateWhen { false }
+    testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
+}
+
+// mavenTest, gradleTest and parityTest in one JVM with their classes and tests running side by side: they are
+// independent processes working in their own temp copies, so the wall-clock time is the slowest one, not the sum.
+val integrationTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Runs mavenTest, gradleTest and parityTest together, in parallel"
+    dependsOn(installMavenPlugin, tasks.named("pluginUnderTestMetadata"))
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("maven", "gradle", "parity") }
+    systemProperty("cnav.repoRoot", projectDir.absolutePath)
+    systemProperty("cnav.version", project.version.toString())
+    systemProperty("junit.jupiter.execution.parallel.enabled", "true")
+    systemProperty("junit.jupiter.execution.parallel.mode.default", "concurrent")
+    systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
+    systemProperty("junit.jupiter.execution.parallel.config.strategy", "fixed")
+    systemProperty("junit.jupiter.execution.parallel.config.fixed.parallelism", "6")
     outputs.upToDateWhen { false }
     testLogging { showStandardStreams = false; events("passed", "failed", "skipped") }
 }
