@@ -82,7 +82,7 @@ class CyclesMojo : AbstractMojo() {
         output.skippedFileWarning?.let { log.warn(it) }
 
         if (output.details.isEmpty()) {
-            println(OutputWrapper.emptyResult(config.format, "No package cycles detected."))
+            println(OutputWrapper.emptyResult(config.format, CyclesFormatter.emptyMessage(output.compositionRootsLeftOut)))
             project.reportComparison("cycles", props, RunMetrics.cycles(output.details), config.format)
             return
         }

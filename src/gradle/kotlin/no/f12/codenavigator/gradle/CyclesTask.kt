@@ -87,7 +87,7 @@ abstract class CyclesTask : WorkspaceAnalysisTask() {
         output.skippedFileWarning?.let { logger.warn(it) }
 
         if (output.details.isEmpty()) {
-            logger.quiet(OutputWrapper.emptyResult(config.format, "No package cycles detected."))
+            logger.quiet(OutputWrapper.emptyResult(config.format, CyclesFormatter.emptyMessage(output.compositionRootsLeftOut)))
             reportComparison("cycles", props, RunMetrics.cycles(output.details), config.format)
             return
         }

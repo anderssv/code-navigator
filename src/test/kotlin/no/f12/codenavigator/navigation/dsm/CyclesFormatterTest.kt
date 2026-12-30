@@ -127,6 +127,14 @@ class CyclesFormatterTest {
     }
 
     @Test
+    fun `an empty result still says how many composition roots were left out`() {
+        assertEquals("No package cycles detected.", CyclesFormatter.emptyMessage(0))
+        assertTrue(CyclesFormatter.emptyMessage(2).startsWith("No package cycles detected."))
+        assertTrue(CyclesFormatter.emptyMessage(2).contains("2 composition-root classes left out"))
+        assertTrue(CyclesFormatter.emptyMessage(1).contains("1 composition-root class left out"))
+    }
+
+    @Test
     fun `shows prefix header when displayPrefix is non-empty`() {
         val details = listOf(
             CycleDetail(

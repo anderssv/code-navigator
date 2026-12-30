@@ -48,6 +48,18 @@ class RingsOrchestratorTest {
     }
 
     @Test
+    fun `a directive for a class that exists only in the other source set is not reported as unmatched`() {
+        val testDir = tempDir.resolve("testclasses").toFile().apply { mkdirs() }
+        TestClassWriter.writeClassFile(testDir, "com/example/TestContext", "TestContext.kt")
+        val dirs = listOf(classesDir to SourceSet.MAIN, testDir to SourceSet.TEST)
+        val config = ProjectConfig.fromJson("""{"rings":{"compositionRoots":["com.example.TestContext","com.example.Typo"]}}""")
+
+        val analysis = RingsOrchestrator.run(dirs, Scope.PROD, false, emptyList(), config, reportFile) as RingsAnalysis.Hexagonal
+
+        assertEquals(listOf("com.example.Typo"), analysis.output.unhonoured.map { it.pattern })
+    }
+
+    @Test
     fun `runs the hexagonal pipeline over project and external dependencies from a single extraction`() {
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = false,

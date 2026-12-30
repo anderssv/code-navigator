@@ -45,6 +45,10 @@ object CyclesFormatter {
         else -> "\n$count composition-root ${if (count == 1) "class" else "classes"} left out: edges out of a composition root (cnav-config.json, rings.compositionRoots) are not cycles."
     }
 
+    /** What the tasks and the report print when there is no cycle: the count of left-out roots is still news then. */
+    fun emptyMessage(compositionRootsLeftOut: Int): String =
+        "No package cycles detected." + leftOutNote(compositionRootsLeftOut).replaceFirst("\n", " ")
+
     private fun formatCycle(
         detail: CycleDetail,
         displayPrefix: PackageName,

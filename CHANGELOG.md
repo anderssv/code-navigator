@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **`cnavCycles` and `cnavReport` say how many composition-root classes were left out also when no cycle is left**: the empty result used a fixed "No package cycles detected." that skipped the note.
+- **`cnavRings --scope=prod` no longer calls a directive unmatched when its class exists in the test sources** (a test context listed under `compositionRoots`). A pattern that matches no class in any source set is still reported.
 - **`cnavConverge` keeps test and production code apart when it looks for package cycles**, and leaves out edges from classes listed under `rings.compositionRoots` in `cnav-config.json`, as `cnavCycles` and `cnavReport` do. A test beside its slice that boots the app no longer shows up as a cycle (and so as a "ACT NOW" pair with change coupling).
 - **The large-result advisory of `cnavConverge`** names `rings.compositionRoots` next to `--exclude`, since only that works for `cnavCycles` too.
 

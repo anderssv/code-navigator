@@ -22,7 +22,7 @@ object ReportFormatter {
         sections += if (data.cycles.isNotEmpty()) {
             "## Cycles\n\n${CyclesFormatter.format(data.cycles, displayPrefix = data.displayPrefix, compositionRootsLeftOut = data.compositionRootsLeftOut)}"
         } else {
-            "## Cycles\n\nNo package cycles detected."
+            "## Cycles\n\n${CyclesFormatter.emptyMessage(data.compositionRootsLeftOut)}"
         }
         sections += "## Rings\n\n${HexRingFormatter.format(data.rings, no.f12.codenavigator.config.OutputFormat.TEXT)}"
         sections += if (data.moveSuggestions != null) {

@@ -131,6 +131,12 @@ object RingsOrchestrator {
             config,
         )
 
+        // A directive for a class that only exists in the other source set (a test context, seen with scope=prod) did
+        // nothing here, but it is not a mistake.
+        val outsideScope = scanProjectClasses(taggedDirs.filterNot { scope.matchesSourceSet(it.second) }.map { it.first })
+        val matchedOutsideScope = (overridden.unhonoured.map { it.pattern } + config.serviceTier + config.notServiceTier)
+            .filter { pattern -> outsideScope.any { RingsConfig.matchesGlob(it.value, pattern) } }.toSet()
+
         val layering = InversionRingDetector.detect(overridden.graph)
 
         val strippedGraph = overridden.graph.withoutCompositionRoots()
@@ -141,7 +147,7 @@ object RingsOrchestrator {
         return HexRingsOutput(
             layering = layering,
             graph = overridden.graph,
-            unhonoured = overridden.unhonoured + serviceTierOverride.unhonoured,
+            unhonoured = (overridden.unhonoured + serviceTierOverride.unhonoured).filterNot { directive -> directive.pattern in matchedOutsideScope },
             expectedRingCount = config.expectedRingCount,
             testInvolvement = testInvolvement(scope, taggedDirs, layering),
             skippedFileWarning = skippedFileWarning,
