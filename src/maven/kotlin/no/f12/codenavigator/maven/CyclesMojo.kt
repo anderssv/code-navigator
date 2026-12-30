@@ -77,7 +77,7 @@ class CyclesMojo : AbstractMojo() {
         }
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val output = CyclesOrchestrator.run(config, taggedDirs, project.loadPlanSteps(planFile), reportFile, projectDir = project.basedir)
+        val output = CyclesOrchestrator.run(config, taggedDirs, project.loadPlanSteps(planFile), reportFile, project.projectConfig())
 
         output.skippedFileWarning?.let { log.warn(it) }
 

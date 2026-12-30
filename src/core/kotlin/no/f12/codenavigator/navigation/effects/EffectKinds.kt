@@ -88,14 +88,8 @@ class EffectKinds(val kinds: List<EffectKind>) {
          * The project's own effects from `cnav-config.json`: `"effects": {"Signing": ["*.SignatureService.sign"]}`,
          * globs on `Class.method` as in the `rings` section.
          */
-        fun fromConfig(projectDir: File): EffectKinds {
-            val file = no.f12.codenavigator.config.CnavConfig.locate(projectDir) ?: return EffectKinds(emptyList())
-            val effects = no.f12.codenavigator.formatting.parseJsonObject(file.readText())["effects"] as? Map<*, *> ?: return EffectKinds(emptyList())
-            return EffectKinds(effects.mapNotNull { (name, patterns) ->
-                val globs = (patterns as? List<*>)?.filterIsInstance<String>() ?: return@mapNotNull null
-                EffectKind(name.toString(), emptyList(), globs)
-            })
-        }
+        fun of(effects: Map<String, List<String>>): EffectKinds =
+            EffectKinds(effects.map { (name, globs) -> EffectKind(name, emptyList(), globs) })
 
         fun builtIn(includeReads: Boolean = false): EffectKinds =
             EffectKinds(listOfNotNull(DB_WRITE, DB_READ.takeIf { includeReads }, DB_COMMIT, DB_ROLLBACK, HTTP, REMOTE, FILE_TRANSFER, EVENT, MAIL))

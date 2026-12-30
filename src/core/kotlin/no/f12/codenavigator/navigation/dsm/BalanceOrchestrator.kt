@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.GitLogRunner
 import no.f12.codenavigator.analysis.HotspotBuilder
 import no.f12.codenavigator.analysis.PackageVolatilityBuilder
@@ -18,14 +19,13 @@ data class BalanceOutput(
 object BalanceOrchestrator {
 
     /** Packages holding a class the `rings` config names as a composition root (and doesn't exclude). */
-    fun configuredCompositionRoots(projectClasses: Collection<no.f12.codenavigator.navigation.types.ClassName>, projectDir: File): Set<PackageName> {
-        val config = RingsConfig.loadFromDirectory(projectDir)
+    fun configuredCompositionRoots(projectClasses: Collection<no.f12.codenavigator.navigation.types.ClassName>, config: RingsConfig): Set<PackageName> {
         return projectClasses.filter { cls ->
             config.compositionRoots.any { RingsConfig.matchesGlob(cls.value, it) } && config.notCompositionRoots.none { RingsConfig.matchesGlob(cls.value, it) }
         }.mapTo(mutableSetOf()) { it.packageName() }
     }
 
-    fun run(config: BalanceConfig, classDirectories: List<File>, reportFile: File, projectDir: File): BalanceOutput {
+    fun run(config: BalanceConfig, classDirectories: List<File>, reportFile: File, projectDir: File, projectConfig: ProjectConfig): BalanceOutput {
         val projectClasses = scanProjectClasses(classDirectories)
 
         val classTypeRegistry = ClassTypeCollector.collect(classDirectories, FrameworkPresets.resolveAllModelAnnotations())
@@ -68,7 +68,7 @@ object BalanceOrchestrator {
         val result = BalanceBuilder.build(
             strengthResult,
             ringAssignment.rings,
-            ringAssignment.compositionRoots + configuredCompositionRoots(projectClasses, projectDir)
+            ringAssignment.compositionRoots + configuredCompositionRoots(projectClasses, projectConfig.rings)
                 .map { PackageGrouping.group(it, root, config.depth) },
             volatilityResult,
             config.top,

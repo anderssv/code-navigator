@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.formatting.parseJsonObject
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchScanner
@@ -34,7 +35,7 @@ class EffectsOrchestratorTest {
         val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to source))
         File(dir, "cnav-config.json").writeText("""{"effects":{"Signing":["*.SignatureService.sign"]}}""")
         val config = EffectsConfig.parse(options.toMap())
-        val output = EffectsOrchestrator.run(config, listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir, BranchScan(listOf(File(dir, "src")), BranchScanner::scan))
+        val output = EffectsOrchestrator.run(config, listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir, ProjectConfig.load(dir), BranchScan(listOf(File(dir, "src")), BranchScanner::scan))
         return EffectsFormatter.output(output, config.format)
     }
 

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.impact
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.types.SourceSet
 import no.f12.codenavigator.testsupport.KotlinSnippet
 import org.junit.jupiter.api.io.TempDir
@@ -18,7 +19,7 @@ class ImpactNoiseTest {
             add(main to SourceSet.MAIN)
             if (test != null) add(KotlinSnippet.compile(File(dir, "test"), mapOf("T.kt" to test), classpath = listOf(main)) to SourceSet.TEST)
         }
-        return ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to pattern, "scope" to scope)), dirs, File(dir, "cache"), dir).impact!!
+        return ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to pattern, "scope" to scope)), dirs, File(dir, "cache"), ProjectConfig.load(dir), dir).impact!!
     }
 
     @Test
@@ -58,7 +59,7 @@ class ImpactEntryPointsTest {
     @Test
     fun `a changed main is still an entry point of the change`() {
         val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to "package p\nfun helper() = 1\nfun main() { helper() }\n"))
-        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "AKt.main")), listOf(classes to SourceSet.MAIN), File(dir, "c"), dir).impact!!
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "AKt.main")), listOf(classes to SourceSet.MAIN), File(dir, "c"), ProjectConfig.load(dir), dir).impact!!
 
         assertEquals(listOf("p.AKt.main"), impact.entryPoints.map { it.method.qualifiedName })
     }
@@ -72,7 +73,7 @@ class ImpactEffectOrderTest {
     fun `effect counts are in the same kind order on every line`() {
         val src = "package p\nclass A(private val c: java.sql.Connection) {\n    fun one() { c.commit(); c.prepareStatement(\"x\").executeUpdate() }\n    fun two() { c.prepareStatement(\"x\").executeUpdate(); c.commit() }\n}\n"
         val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to src))
-        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "A.one,A.two")), listOf(classes to SourceSet.MAIN), File(dir, "c"), dir).impact!!
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to "A.one,A.two")), listOf(classes to SourceSet.MAIN), File(dir, "c"), ProjectConfig.load(dir), dir).impact!!
 
         val kinds = impact.effects.values.map { it.keys.toList() }.distinct()
         assertEquals(1, kinds.size, kinds.toString())

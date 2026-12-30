@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.bytecode.RootPackageDetector
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
@@ -29,14 +30,14 @@ object CyclesOrchestrator {
         workspace: AnalysisWorkspace,
         plan: List<PlanStep>,
         reportFile: File,
-        projectDir: File? = null,
+        projectConfig: ProjectConfig,
     ): CyclesOutput = run(
         config,
         workspace.taggedClassDirectories(),
         plan,
         reportFile,
+        projectConfig,
         workspace.modulesOfClass(),
-        projectDir,
     )
 
     fun run(
@@ -44,8 +45,8 @@ object CyclesOrchestrator {
         taggedDirs: List<Pair<File, SourceSet>>,
         plan: List<PlanStep>,
         reportFile: File,
+        projectConfig: ProjectConfig,
         modulesOfClass: Map<ClassName, Set<String>> = emptyMap(),
-        projectDir: File? = null,
     ): CyclesOutput {
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
         val projectClasses = scanProjectClasses(classDirectories)
@@ -53,7 +54,7 @@ object CyclesOrchestrator {
 
         // Production never depends on test code, so no cycle can mix them. Merged into one node per package, a test
         // beside its slice that boots the app would look like a loop through the root.
-        val compositionRootPatterns = projectDir?.let { RingsConfig.loadFromDirectory(it).compositionRoots }.orEmpty()
+        val compositionRootPatterns = projectConfig.rings.compositionRoots
         val sourceSets = taggedDirs.map { it.second }.toSet()
         if (config.scope == Scope.ALL && SourceSet.MAIN in sourceSets && SourceSet.TEST in sourceSets) {
             val parts = listOf(Scope.PROD, Scope.TEST).map { scope -> analyse(config.copy(scope = scope), taggedDirs, plan, reportFile, modulesOfClass, displayPrefix, compositionRootPatterns) }

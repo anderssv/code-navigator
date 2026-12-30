@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
@@ -45,14 +46,14 @@ object RingsOrchestrator {
         scope: Scope,
         bootstrap: Boolean,
         plan: List<PlanStep>,
-        projectDir: File,
+        projectConfig: ProjectConfig,
         reportFile: File,
     ): RingsAnalysis = run(
         workspace.taggedClassDirectories(),
         scope,
         bootstrap,
         plan,
-        projectDir,
+        projectConfig,
         reportFile,
         workspace.modulesOfClass(),
     )
@@ -62,14 +63,14 @@ object RingsOrchestrator {
         scope: Scope,
         bootstrap: Boolean,
         plan: List<PlanStep>,
-        projectDir: File,
+        projectConfig: ProjectConfig,
         reportFile: File,
         modulesOfClass: Map<ClassName, Set<String>> = emptyMap(),
     ): RingsAnalysis {
         val classDirectories = taggedDirs.filter { scope.matchesSourceSet(it.second) }.map { it.first }
         val projectClasses = scanProjectClasses(classDirectories)
 
-        val config = if (bootstrap) RingsConfig() else RingsConfig.loadFromDirectory(projectDir)
+        val config = if (bootstrap) RingsConfig() else projectConfig.rings
         val output = analyse(classDirectories, projectClasses, taggedDirs, scope, plan, config, reportFile, modulesOfClass)
 
         return if (bootstrap) {

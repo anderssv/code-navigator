@@ -66,7 +66,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
         } catch (e: IllegalArgumentException) {
             throw GradleException("${e.message}\n${TaskRegistry.IMPACT.usageHint(BuildTool.GRADLE)}\n" + TaskRegistry.IMPACT.renderExamples(BuildTool.GRADLE).joinToString("\n"))
         }
-        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir)
+        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), projectConfig, project.projectDir)
         output.skippedFileWarning?.let { logger.warn(it) }
         val impact = output.impact
         if (impact == null) {

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.ambient
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.dsm.RingDiagnosis
@@ -28,7 +29,7 @@ object AmbientOrchestrator {
         config: AmbientTaskConfig,
         taggedDirs: List<Pair<File, SourceSet>>,
         reportFile: File,
-        projectDir: File,
+        projectConfig: ProjectConfig,
     ): AmbientOutput {
         val scopedDirs = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }
         val classDirectories = scopedDirs.map { it.first }
@@ -36,7 +37,7 @@ object AmbientOrchestrator {
         val scanResult = AmbientCallScanner.scan(classDirectories)
         val skippedFileWarning = SkippedFileReporter.report(scanResult.skippedFiles, reportFile)
 
-        val subjects = resolveSubjects(config, classDirectories, taggedDirs, projectDir, reportFile)
+        val subjects = resolveSubjects(config, classDirectories, taggedDirs, projectConfig, reportFile)
             ?: return AmbientOutput(result = null, skippedFileWarning = skippedFileWarning, subjectsUnavailable = true)
 
         val result = AmbientBuilder.analyze(
@@ -58,7 +59,7 @@ object AmbientOrchestrator {
         config: AmbientTaskConfig,
         classDirectories: List<File>,
         taggedDirs: List<Pair<File, SourceSet>>,
-        projectDir: File,
+        projectConfig: ProjectConfig,
         reportFile: File,
     ): Subjects? {
         val domain = config.domain
@@ -72,7 +73,7 @@ object AmbientOrchestrator {
             Scope.PROD,
             bootstrap = false,
             plan = emptyList(),
-            projectDir = projectDir,
+            projectConfig = projectConfig,
             reportFile = reportFile,
         )
         val layering = (analysis as? RingsAnalysis.Hexagonal)?.output?.layering ?: return null

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.converge
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.ChangeCouplingBuilder
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.analysis.HotspotBuilder
@@ -30,12 +31,13 @@ object ConvergeOrchestrator {
         taggedDirs: List<Pair<File, SourceSet>>,
         commits: List<GitCommit>,
         projectDir: File,
+        projectConfig: ProjectConfig,
         cacheFile: File,
         reportFile: File,
     ): ConvergeOutput {
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
         return when (config.mode) {
-            ConvergeMode.INTERSECT -> ConvergeOutput.Intersect(runIntersect(config, taggedDirs, classDirectories, commits, projectDir, reportFile))
+            ConvergeMode.INTERSECT -> ConvergeOutput.Intersect(runIntersect(config, taggedDirs, classDirectories, commits, projectConfig, reportFile))
             ConvergeMode.RISK -> ConvergeOutput.Risk(runRisk(config, taggedDirs, classDirectories, commits, projectDir, cacheFile, reportFile))
         }
     }
@@ -81,7 +83,7 @@ object ConvergeOrchestrator {
         taggedDirs: List<Pair<File, SourceSet>>,
         classDirectories: List<File>,
         commits: List<GitCommit>,
-        projectDir: File,
+        projectConfig: ProjectConfig,
         reportFile: File,
     ): ConvergeIntersectOutput {
         val projectClasses = scanProjectClasses(classDirectories)
@@ -115,7 +117,7 @@ object ConvergeOrchestrator {
             taggedDirs = taggedDirs,
             scope = config.scope,
             plan = emptyList(),
-            config = RingsConfig.loadFromDirectory(projectDir),
+            config = projectConfig.rings,
             reportFile = reportFile,
             modulesOfClass = emptyMap(),
         )

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.navigation.types.SourceSet
 import no.f12.codenavigator.testsupport.KotlinSnippet
@@ -117,7 +118,7 @@ class ObservedEffectsTest {
         )
         val config = ObservedEffectsConfig.parse(mapOf("spans" to "spans.jsonl", "coverage" to "jacoco.xml", "scope" to "all"))
 
-        val output = ObservedEffectsOrchestrator.run(config, listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir)
+        val output = ObservedEffectsOrchestrator.run(config, listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir, ProjectConfig.load(dir))
         val text = ObservedEffectsFormatter.format(output, OutputFormat.TEXT)
 
         assertEquals(

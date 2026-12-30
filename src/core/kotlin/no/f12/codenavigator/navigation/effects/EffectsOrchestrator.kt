@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchSources
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
@@ -20,7 +21,7 @@ data class EffectsOutput(
 /** Shared by EffectsTask (Gradle) and EffectsMojo (Maven). */
 object EffectsOrchestrator {
 
-    fun run(config: EffectsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, branchScan: BranchScan?): EffectsOutput {
+    fun run(config: EffectsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, projectConfig: ProjectConfig, branchScan: BranchScan?): EffectsOutput {
         val classDirectories = taggedDirs.map { it.first }
         val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(graphResult.skippedFiles, File(cacheDir, "skipped-files.txt"))
@@ -31,7 +32,7 @@ object EffectsOrchestrator {
             .filterNot { it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }
             .sortedBy { it.qualifiedName }
         val target = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }, config.changedSince?.let { "changes since $it" }).joinToString(", ")
-        val kinds = EffectKinds(EffectKinds.builtIn(config.includeReads).kinds + EffectKinds.fromConfig(projectDir).kinds)
+        val kinds = EffectKinds(EffectKinds.builtIn(config.includeReads).kinds + EffectKinds.of(projectConfig.effects).kinds)
         val calls = OrderedCalls.scan(classDirectories, graph.projectClasses())
 
         // Two passes: the walk says which source files matter, and only those are scanned for branches.

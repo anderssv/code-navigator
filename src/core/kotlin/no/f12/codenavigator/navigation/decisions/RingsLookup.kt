@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.decisions
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.dsm.RingDiagnosis
 import no.f12.codenavigator.navigation.dsm.RingsConfig
@@ -11,11 +12,11 @@ import java.io.File
 /** The rings the rings task finds in production code. Empty when the code has no ring boundary. */
 object RingsLookup {
 
-    fun of(taggedDirs: List<Pair<File, SourceSet>>, projectDir: File, cacheDir: File): Rings {
+    fun of(taggedDirs: List<Pair<File, SourceSet>>, projectConfig: ProjectConfig, cacheDir: File): Rings {
         val prod = taggedDirs.filter { it.second != SourceSet.TEST }
         val dirs = prod.map { it.first }
         val output = RingsOrchestrator.analyse(
-            dirs, scanProjectClasses(dirs), prod, Scope.PROD, emptyList(), RingsConfig.loadFromDirectory(projectDir), File(cacheDir, "skipped-files.txt"), emptyMap(),
+            dirs, scanProjectClasses(dirs), prod, Scope.PROD, emptyList(), projectConfig.rings, File(cacheDir, "skipped-files.txt"), emptyMap(),
         )
         if (output.layering.diagnosis != RingDiagnosis.LAYERED) return Rings(emptyMap(), emptySet())
         val graph = output.graph.withoutCompositionRoots()

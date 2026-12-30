@@ -1,5 +1,6 @@
 package no.f12.codenavigator.config
 
+import no.f12.codenavigator.config.ProjectConfig
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class CnavConfigLocationTest {
     fun `a gradle subproject uses the root's config`() {
         file("build/settings.gradle.kts"); file("build/cnav-config.json", config); file("build/app/build.gradle.kts")
 
-        assertEquals("7", CnavConfig.applyDefaults(emptyMap(), File(dir, "build/app"))["depth"])
+        assertEquals("7", ProjectConfig.load(File(dir, "build/app")).applyDefaults(emptyMap())["depth"])
     }
 
     @Test

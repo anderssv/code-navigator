@@ -65,7 +65,7 @@ class AmbientMojo : AbstractMojo() {
         val cacheDir = File(project.build.directory, "cnav")
         val reportFile = File(cacheDir, "skipped-files.txt")
 
-        val output = AmbientOrchestrator.run(config, taggedDirs, reportFile, project.basedir)
+        val output = AmbientOrchestrator.run(config, taggedDirs, reportFile, project.projectConfig())
 
         output.skippedFileWarning?.let { log.warn(it) }
 

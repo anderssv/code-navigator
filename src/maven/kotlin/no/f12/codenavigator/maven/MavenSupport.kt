@@ -93,14 +93,16 @@ fun MavenProject.taggedClassDirectories(): List<Pair<File, SourceSet>> {
 fun MavenProject.loadPlanSteps(planFile: String?): List<PlanStep> =
     planFile?.let { PlanMutator.parseFile(no.f12.codenavigator.config.ProjectPaths.resolve(basedir, it)) } ?: emptyList()
 
-/** Merges cnav-config.json's `defaults` section under [properties] — explicit mojo properties always win. See [CnavConfig]. */
-private fun MavenProject.applyConfigDefaults(properties: Map<String, String?>): Map<String, String?> =
-    CnavConfig.applyDefaults(properties, basedir)
+/** `cnav-config.json`, read once per project and kept on it: a goal's option defaults and its analysis share one object. */
+fun MavenProject.projectConfig(): no.f12.codenavigator.config.ProjectConfig =
+    synchronized(projectConfigs) { projectConfigs.getOrPut(this) { no.f12.codenavigator.config.ProjectConfig.load(basedir) } }
+
+private val projectConfigs = java.util.WeakHashMap<MavenProject, no.f12.codenavigator.config.ProjectConfig>()
 
 /** Also warns about -D options that belong to another cnav goal: Maven would otherwise drop them without a word. */
 fun MavenProject.applyConfigDefaults(task: no.f12.codenavigator.registry.TaskDef, properties: Map<String, String?>): Map<String, String?> {
     task.misplacedParamWarning(System.getProperties().stringPropertyNames(), BuildTool.MAVEN)?.let { println("⚠ $it") }
-    return applyConfigDefaults(properties)
+    return projectConfig().applyDefaults(properties)
 }
 
 /**

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.decisions
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchSources
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
@@ -35,7 +36,7 @@ data class DecisionsOutput(
 /** Shared by DecisionsTask (Gradle) and DecisionsMojo (Maven). */
 object DecisionsOrchestrator {
 
-    fun run(config: DecisionsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, branchScan: BranchScan): DecisionsOutput {
+    fun run(config: DecisionsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, projectConfig: ProjectConfig, branchScan: BranchScan): DecisionsOutput {
         val classDirectories = taggedDirs.map { it.first }
         val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(graphResult.skippedFiles, File(cacheDir, "skipped-files.txt"))
@@ -48,7 +49,7 @@ object DecisionsOrchestrator {
             .sortedWith(compareBy({ it.className.value }, { graph.lineNumberOf(it) ?: Int.MAX_VALUE }, { it.methodName }))
         val target = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }).joinToString(", ")
 
-        val rings = RingsLookup.of(taggedDirs, projectDir, cacheDir)
+        val rings = RingsLookup.of(taggedDirs, projectConfig, cacheDir)
         val calls = OrderedCalls.scan(classDirectories, graph.projectClasses())
         val names = DecisionTreeBuilder(graph, calls, emptyList(), rings).sourceFilesFrom(entryPoints)
         val functions = BranchSources.filesNamed(names, branchScan.sourceRoots).let { if (it.isEmpty()) emptyList() else branchScan.scan(it) }

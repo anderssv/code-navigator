@@ -82,7 +82,7 @@ abstract class CyclesTask : WorkspaceAnalysisTask() {
 
         val workspace = resolveAnalysisWorkspace()
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        val output = CyclesOrchestrator.run(config, workspace, loadPlanSteps(), reportFile, project.projectDir)
+        val output = CyclesOrchestrator.run(config, workspace, loadPlanSteps(), reportFile, projectConfig)
 
         output.skippedFileWarning?.let { logger.warn(it) }
 

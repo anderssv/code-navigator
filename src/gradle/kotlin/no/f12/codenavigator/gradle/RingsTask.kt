@@ -82,7 +82,7 @@ abstract class RingsTask : WorkspaceAnalysisTask() {
 
         val workspace = resolveAnalysisWorkspace()
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        val analysis = RingsOrchestrator.run(workspace, scopeVal, bootstrap, loadPlanSteps(), project.projectDir, reportFile)
+        val analysis = RingsOrchestrator.run(workspace, scopeVal, bootstrap, loadPlanSteps(), projectConfig, reportFile)
 
         val (output, violationCount) = when (analysis) {
             is RingsAnalysis.Bootstrap -> analysis.configJson to 0

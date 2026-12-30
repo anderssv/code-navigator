@@ -55,7 +55,7 @@ class EffectsMojo : AbstractMojo() {
             throw MojoFailureException("code-navigator: the task failed; see the output above.")
         }
         val output = EffectsOrchestrator.run(
-            config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir,
+            config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir, project.projectConfig(),
             BranchScan(project.allSourceRoots(), BranchScanner::scan),
         )
         output.skippedFileWarning?.let { log.warn(it) }

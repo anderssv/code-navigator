@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.report
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.analysis.HotspotBuilder
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
@@ -59,7 +60,7 @@ object ReportOrchestrator {
         commits: List<GitCommit>,
         cacheDir: File,
         reportFile: File,
-        projectDir: File? = null,
+        projectConfig: ProjectConfig,
         taggedDirs: List<Pair<File, SourceSet>>? = null,
     ): ReportData {
         // Scope-specific cache file: `classDirectories` is already narrowed by config.scope, and
@@ -99,7 +100,7 @@ object ReportOrchestrator {
             taggedDirs ?: classDirectories.map { it to SourceSet.MAIN },
             emptyList(),
             File(reportFile.parentFile, "skipped-cycles.txt"),
-            projectDir = projectDir,
+            projectConfig = projectConfig,
         )
         val displayPrefix = cyclesOutput.displayPrefix
         val cycleDetails = cyclesOutput.details
@@ -120,7 +121,7 @@ object ReportOrchestrator {
             taggedDirs = emptyList(),
             scope = config.scope,
             plan = emptyList(),
-            config = projectDir?.let { RingsConfig.loadFromDirectory(it) } ?: RingsConfig(),
+            config = projectConfig.rings,
             reportFile = reportFile,
             modulesOfClass = emptyMap(),
         )

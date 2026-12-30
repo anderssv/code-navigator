@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.ambient
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.types.SourceSet
 import java.io.File
 import kotlin.test.Test
@@ -28,7 +29,7 @@ class AmbientOrchestratorTest {
             ),
             taggedDirs,
             reportFile,
-            projectDir,
+            ProjectConfig.load(projectDir),
         )
 
     @Test

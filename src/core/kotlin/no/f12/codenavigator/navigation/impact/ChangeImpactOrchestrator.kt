@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.impact
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.annotation.AnnotationExtractor
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.changedsince.GitChangedLines
@@ -33,7 +34,7 @@ object ChangeImpactOrchestrator {
         data class Type(val classPattern: String) : Target
     }
 
-    fun run(config: ChangeImpactConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File? = null): ChangeImpactOutput {
+    fun run(config: ChangeImpactConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectConfig: ProjectConfig, projectDir: File? = null): ChangeImpactOutput {
         val classDirectories = taggedDirs.map { it.first }
         val result = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(result.skippedFiles, File(cacheDir, "skipped-files.txt"))
@@ -60,14 +61,13 @@ object ChangeImpactOrchestrator {
         // The changed list is what was written: in scope, and a lambda or anonymous body as the function around it.
         val inScope = impact.changed.filter { config.scope.matchesSourceSet(graph.sourceSetOf(it.className) ?: SourceSet.MAIN) }
             .map { graph.sourceMethodOf(it) }.toSet()
-        return ChangeImpactOutput(impact.copy(changed = inScope, effects = effectCounts(graph, classDirectories, inScope, projectDir)), targetText, skipped, notes)
+        return ChangeImpactOutput(impact.copy(changed = inScope, effects = effectCounts(graph, classDirectories, inScope, projectConfig)), targetText, skipped, notes)
     }
 
     /** How many effects of each kind every changed method has, without branches: the order is cnavEffects' job. */
-    fun effectCounts(graph: CallGraph, classDirectories: List<File>, changed: Set<MethodRef>, projectDir: File?): Map<MethodRef, Map<String, Int>> {
+    fun effectCounts(graph: CallGraph, classDirectories: List<File>, changed: Set<MethodRef>, projectConfig: ProjectConfig): Map<MethodRef, Map<String, Int>> {
         val kinds = no.f12.codenavigator.navigation.effects.EffectKinds(
-            no.f12.codenavigator.navigation.effects.EffectKinds.builtIn().kinds +
-                (projectDir?.let { no.f12.codenavigator.navigation.effects.EffectKinds.fromConfig(it).kinds } ?: emptyList()),
+            no.f12.codenavigator.navigation.effects.EffectKinds.builtIn().kinds + no.f12.codenavigator.navigation.effects.EffectKinds.of(projectConfig.effects).kinds,
         )
         val calls = no.f12.codenavigator.navigation.effects.OrderedCalls.scan(classDirectories, graph.projectClasses())
         // A changed lambda or anonymous class body belongs to the function it is written in, which is walked instead.

@@ -1,7 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
 import no.f12.codenavigator.formatting.parseJsonObject
-import java.io.File
 
 data class RingsConfig(
     val expectedRingCount: Int? = null,
@@ -17,9 +16,11 @@ data class RingsConfig(
     companion object {
         private const val CONFIG_FILE_NAME = "cnav-config.json"
 
+        fun fromJson(json: String): RingsConfig = fromRoot(parseJsonObject(json))
+
+        /** The `rings` section of an already parsed `cnav-config.json`. */
         @Suppress("UNCHECKED_CAST")
-        fun fromJson(json: String): RingsConfig {
-            val root = parseJsonObject(json)
+        fun fromRoot(root: Map<String, Any?>): RingsConfig {
             require(root["ringNames"] == null) {
                 "cnav-config.json 'ringNames' is no longer supported: the rings task detects rings from " +
                     "dependency inversions, so the ring count is not declared. Use the 'rings' section " +
@@ -56,11 +57,6 @@ data class RingsConfig(
             pattern.startsWith("*") -> className.endsWith(pattern.removePrefix("*"))
             pattern.endsWith("*") -> className.startsWith(pattern.removeSuffix("*"))
             else -> false
-        }
-
-        fun loadFromDirectory(directory: File): RingsConfig {
-            val file = no.f12.codenavigator.config.CnavConfig.locate(directory)
-            return if (file != null) fromJson(file.readText()) else RingsConfig()
         }
     }
 }

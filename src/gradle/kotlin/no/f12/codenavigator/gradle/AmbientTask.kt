@@ -69,7 +69,7 @@ abstract class AmbientTask : CodeNavigatorTask() {
         val cacheDir = File(project.layout.buildDirectory.asFile.get(), "cnav")
         val reportFile = File(cacheDir, "skipped-files.txt")
 
-        val output = AmbientOrchestrator.run(config, taggedDirs, reportFile, project.projectDir)
+        val output = AmbientOrchestrator.run(config, taggedDirs, reportFile, projectConfig)
 
         output.skippedFileWarning?.let { logger.warn(it) }
 

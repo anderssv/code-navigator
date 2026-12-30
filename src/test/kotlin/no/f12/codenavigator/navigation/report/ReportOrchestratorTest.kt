@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.report
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.*
 import no.f12.codenavigator.formatting.parseJsonObject
 import org.junit.jupiter.api.BeforeEach
@@ -45,6 +46,7 @@ class ReportOrchestratorTest {
         commits = emptyList(),
         cacheDir = cacheDir,
         reportFile = reportFile,
+        projectConfig = ProjectConfig.EMPTY,
     )
 
     @Test
@@ -60,7 +62,7 @@ class ReportOrchestratorTest {
         TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/service/Service", "process", "()V")))
         val tagged = listOf(classesDir to no.f12.codenavigator.navigation.types.SourceSet.MAIN, test to no.f12.codenavigator.navigation.types.SourceSet.TEST)
         fun report() = ReportOrchestrator.run(
-            ReportConfig.parse(emptyMap()), listOf(classesDir, test), listOf(test), emptyList(), cacheDir, reportFile, projectDir, tagged,
+            ReportConfig.parse(emptyMap()), listOf(classesDir, test), listOf(test), emptyList(), cacheDir, reportFile, ProjectConfig.load(projectDir), tagged,
         )
 
         assertEquals(1, report().cycles.size, "the production cycle only, not one more for the test beside its slice")

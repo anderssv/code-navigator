@@ -56,7 +56,7 @@ class ImpactMojo : AbstractMojo() {
         } catch (e: IllegalArgumentException) {
             throw MojoFailureException("${e.message}\n" + TaskRegistry.IMPACT.renderExamples(BuildTool.MAVEN).joinToString("\n"))
         }
-        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir)
+        val output = ChangeImpactOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.projectConfig(), project.basedir)
         output.skippedFileWarning?.let { log.warn(it) }
         val impact = output.impact
         if (impact == null) {

@@ -73,7 +73,7 @@ class ReportMojo : AbstractMojo() {
         val reportFile = File(cacheDir, "skipped-files.txt")
         val commits = GitLogRunner.run(project.basedir, afterDate, followRenames = followRenames)
 
-        val data = ReportOrchestrator.run(config, classDirectories, testClassDirectories, commits, cacheDir, reportFile, project.basedir, taggedDirs)
+        val data = ReportOrchestrator.run(config, classDirectories, testClassDirectories, commits, cacheDir, reportFile, project.projectConfig(), taggedDirs)
         data.skippedFileWarning?.let { log.warn(it) }
 
         println(OutputWrapper.formatAndWrap(config.format) { format ->

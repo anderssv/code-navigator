@@ -37,7 +37,7 @@ class EffectsObservedMojo : AbstractMojo() {
         val task = TaskRegistry.EFFECTS_OBSERVED
         val output = try {
             val config = ObservedEffectsConfig.parse(task.enhanceProperties(project.applyConfigDefaults(task, buildPropertyMap())))
-            config to ObservedEffectsOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir)
+            config to ObservedEffectsOrchestrator.run(config, project.taggedClassDirectories(), File(project.build.directory, "cnav"), project.basedir, project.projectConfig())
         } catch (e: IllegalArgumentException) {
             println(OutputWrapper.emptyResult(OutputFormat.LLM, "effects-observed failed: ${e.message}", task.renderExamples(BuildTool.MAVEN)))
             throw MojoFailureException("code-navigator: the task failed; see the output above.")

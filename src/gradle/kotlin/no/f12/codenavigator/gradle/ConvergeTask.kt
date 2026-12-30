@@ -82,7 +82,7 @@ abstract class ConvergeTask : CodeNavigatorTask() {
         val commits = GitLogRunner.run(project.projectDir, config.after, followRenames = config.followRenames)
         val cacheFile = File(project.layout.buildDirectory.asFile.get(), "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        val output = ConvergeOrchestrator.run(config, taggedDirs, commits, project.projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config, taggedDirs, commits, project.projectDir, projectConfig, cacheFile, reportFile)
 
         val skippedFileWarning = when (output) {
             is ConvergeOutput.Intersect -> output.output.skippedFileWarning

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.*
 
 import no.f12.codenavigator.navigation.types.ClassName
@@ -54,7 +55,7 @@ class CyclesOrchestratorTest {
 
     @Test
     fun `detects a package cycle with no plan`() {
-        val output = CyclesOrchestrator.run(config(), taggedDirs, emptyList(), reportFile)
+        val output = CyclesOrchestrator.run(config(), taggedDirs, emptyList(), reportFile, ProjectConfig.EMPTY)
 
         assertEquals(1, output.details.size)
     }
@@ -68,11 +69,11 @@ class CyclesOrchestratorTest {
         TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/app/Routes", "wire", "()V")))
         val dirs = listOf(prod to SourceSet.MAIN, test to SourceSet.TEST)
 
-        assertTrue(CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile).details.isEmpty())
+        assertTrue(CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, ProjectConfig.EMPTY).details.isEmpty())
 
         TestClassWriter.writeClassWithCalls(test, "com/example/app/AppTestHelper", "AppTestHelper.kt", "help", listOf(Call("com/example/api/ControllerTest", "boot", "()V")))
         TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/app/AppTestHelper", "help", "()V")))
-        val loop = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile)
+        val loop = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, ProjectConfig.EMPTY)
         assertEquals(1, loop.details.size, loop.details.toString())
     }
 
@@ -85,10 +86,10 @@ class CyclesOrchestratorTest {
         val projectDir = tempDir.resolve("project").toFile().also { it.mkdirs() }
         val dirs = listOf(prod to SourceSet.MAIN)
 
-        assertEquals(1, CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, projectDir = projectDir).details.size)
+        assertEquals(1, CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, ProjectConfig.load(projectDir)).details.size)
 
         File(projectDir, "cnav-config.json").writeText("""{"rings":{"compositionRoots":["com.example.app.Context"]}}""")
-        val output = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, projectDir = projectDir)
+        val output = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile, ProjectConfig.load(projectDir))
 
         assertTrue(output.details.isEmpty(), output.details.toString())
         assertEquals(1, output.compositionRootsLeftOut)
@@ -105,6 +106,7 @@ class CyclesOrchestratorTest {
             taggedDirs,
             emptyList(),
             reportFile,
+            ProjectConfig.EMPTY,
             modulesOfClass = mapOf(controller to setOf(":web"), service to setOf(":service")),
         )
 
@@ -118,7 +120,7 @@ class CyclesOrchestratorTest {
         // cross-package cycle disappears (PlanMutator drops edges landing in the same package).
         val plan = listOf(PlanStep.Move(ClassName("com.example.service.Service"), PackageName("com.example.api")))
 
-        val output = CyclesOrchestrator.run(config(), taggedDirs, plan, reportFile)
+        val output = CyclesOrchestrator.run(config(), taggedDirs, plan, reportFile, ProjectConfig.EMPTY)
 
         assertTrue(output.details.isEmpty(), "Expected the simulated move to eliminate the cycle")
     }
@@ -158,7 +160,7 @@ class CyclesOrchestratorTest {
             "Controller <-> Service should not appear as a same-package cell once Service moves into api",
         )
 
-        val cyclesOutput = CyclesOrchestrator.run(config(), taggedDirs, plan, reportFile)
+        val cyclesOutput = CyclesOrchestrator.run(config(), taggedDirs, plan, reportFile, ProjectConfig.EMPTY)
         assertTrue(cyclesOutput.details.isEmpty(), "Cycle should still be eliminated")
     }
 }

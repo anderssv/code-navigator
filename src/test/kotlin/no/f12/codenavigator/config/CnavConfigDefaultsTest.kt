@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class CnavConfigTest {
+class CnavConfigDefaultsTest {
 
     @TempDir
     lateinit var tempDir: Path
@@ -20,16 +20,16 @@ class CnavConfigTest {
 
     @Test
     fun `no config file returns empty defaults`() {
-        val defaults = CnavConfig.loadDefaults(tempDir.toFile())
+        val defaults = ProjectConfig.load(tempDir.toFile()).defaults
 
         assertTrue(defaults.isEmpty())
     }
 
     @Test
     fun `config file without defaults section returns empty defaults`() {
-        val dir = writeConfig("""{"hints": {"port": ["*Repository"]}}""")
+        val dir = writeConfig("""{"rings": {"expected": 2}}""")
 
-        val defaults = CnavConfig.loadDefaults(dir)
+        val defaults = ProjectConfig.load(dir).defaults
 
         assertTrue(defaults.isEmpty())
     }
@@ -40,7 +40,7 @@ class CnavConfigTest {
             """{"defaults": {"format": "llm", "scope": "prod", "include-external": true}}""",
         )
 
-        val defaults = CnavConfig.loadDefaults(dir)
+        val defaults = ProjectConfig.load(dir).defaults
 
         assertEquals("llm", defaults["format"])
         assertEquals("prod", defaults["scope"])
@@ -53,7 +53,7 @@ class CnavConfigTest {
             """{"defaults": {"exclude-annotated": ["Deprecated", "Generated"]}}""",
         )
 
-        val defaults = CnavConfig.loadDefaults(dir)
+        val defaults = ProjectConfig.load(dir).defaults
 
         assertEquals("Deprecated,Generated", defaults["exclude-annotated"])
     }
@@ -62,7 +62,7 @@ class CnavConfigTest {
     fun `applyDefaults merges config defaults under explicit properties`() {
         val dir = writeConfig("""{"defaults": {"format": "llm", "scope": "prod"}}""")
 
-        val result = CnavConfig.applyDefaults(mapOf("scope" to "test"), dir)
+        val result = ProjectConfig.load(dir).applyDefaults(mapOf("scope" to "test"))
 
         assertEquals("llm", result["format"], "Config default should fill in the missing key")
         assertEquals("test", result["scope"], "Explicit property should win over the config default")
@@ -72,7 +72,7 @@ class CnavConfigTest {
     fun `applyDefaults returns properties unchanged when no config file exists`() {
         val properties = mapOf("format" to "text")
 
-        val result = CnavConfig.applyDefaults(properties, tempDir.toFile())
+        val result = ProjectConfig.load(tempDir.toFile()).applyDefaults(properties)
 
         assertEquals(properties, result)
     }

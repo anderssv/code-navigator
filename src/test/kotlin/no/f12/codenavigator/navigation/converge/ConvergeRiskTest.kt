@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.converge
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.FileChange
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.navigation.Call
@@ -26,7 +27,7 @@ class ConvergeRiskTest {
         files.forEach { File(dir, it.path).apply { parentFile.mkdirs() }.writeText("package com.x\n") }
         val commits = (1..5).map { GitCommit("h$it", LocalDate.of(2026, 1, it), "T", files) }
 
-        val output = ConvergeOrchestrator.run(ConvergeConfig.parse(mapOf("mode" to "risk")), listOf(classes to SourceSet.MAIN), commits, dir, File(dir, "graph.cache"), File(dir, "skipped.txt"))
+        val output = ConvergeOrchestrator.run(ConvergeConfig.parse(mapOf("mode" to "risk")), listOf(classes to SourceSet.MAIN), commits, dir, ProjectConfig.load(dir), File(dir, "graph.cache"), File(dir, "skipped.txt"))
 
         assertEquals(listOf("com.x.A", "com.x.B"), (output as ConvergeOutput.Risk).output.entries.map { it.className.value }.sorted())
     }

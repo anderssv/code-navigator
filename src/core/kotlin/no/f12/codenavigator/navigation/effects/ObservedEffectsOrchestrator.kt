@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.formatting.JsonRaw
 import no.f12.codenavigator.formatting.jsonArray
@@ -47,7 +48,7 @@ data class ObservedEffectsOutput(
 /** Static effects of every method, joined with what a run of the tests observed (spans) and which methods ran (JaCoCo). */
 object ObservedEffectsOrchestrator {
 
-    fun run(config: ObservedEffectsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File): ObservedEffectsOutput {
+    fun run(config: ObservedEffectsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, projectConfig: ProjectConfig): ObservedEffectsOutput {
         val graph = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs).data
         fun resolve(path: String) = File(path).takeIf { it.isAbsolute } ?: File(projectDir, path)
         val spansPath = resolve(config.spans)
@@ -58,7 +59,7 @@ object ObservedEffectsOrchestrator {
         val methods = graph.projectClasses()
             .filter { config.scope.matchesSourceSet(graph.sourceSetOf(it) ?: SourceSet.MAIN) }
             .flatMap { cls -> graph.declaredMethodsOf(cls).map { MethodRef(cls, it) } }.toSet()
-        val static = ChangeImpactOrchestrator.effectCounts(graph, taggedDirs.map { it.first }, methods, projectDir)
+        val static = ChangeImpactOrchestrator.effectCounts(graph, taggedDirs.map { it.first }, methods, projectConfig)
         val staticByName = static.mapKeys { it.key.qualifiedName }
 
         fun coveredFor(name: String): Boolean? {

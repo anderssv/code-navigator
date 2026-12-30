@@ -42,7 +42,7 @@ abstract class EffectsObservedTask : CodeNavigatorTask() {
             throw GradleException("${e.message}\n${TaskRegistry.EFFECTS_OBSERVED.usageHint(BuildTool.GRADLE)}\n" + TaskRegistry.EFFECTS_OBSERVED.renderExamples(BuildTool.GRADLE).joinToString("\n"))
         }
         val output = try {
-            ObservedEffectsOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir)
+            ObservedEffectsOrchestrator.run(config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir, projectConfig)
         } catch (e: IllegalArgumentException) {
             throw GradleException(e.message ?: "effects-observed failed")
         }

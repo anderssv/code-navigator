@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.converge
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.FileChange
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.config.OutputFormat
@@ -85,7 +86,7 @@ class ConvergeOrchestratorTest {
             "src/main/kotlin/com/example/service/Service.kt",
         )
 
-        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         val edges = (output as ConvergeOutput.Intersect).output.edges
         val edge = edges.single { setOf(it.source, it.target) == setOf(PackageName("com.example.api"), PackageName("com.example.service")) }
@@ -105,7 +106,7 @@ class ConvergeOrchestratorTest {
             "process", listOf(Call("com/example/api/Controller", "handle", "()V")),
         )
 
-        val output = ConvergeOrchestrator.run(config(), taggedDirs, emptyList(), projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), taggedDirs, emptyList(), projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         val edges = (output as ConvergeOutput.Intersect).output.edges
         val edge = edges.single { setOf(it.source, it.target) == setOf(PackageName("com.example.api"), PackageName("com.example.service")) }
@@ -123,7 +124,7 @@ class ConvergeOrchestratorTest {
             "src/main/kotlin/com/example/reporting/Report.kt",
         )
 
-        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         val edges = (output as ConvergeOutput.Intersect).output.edges
         val edge = edges.single { setOf(it.source, it.target) == setOf(PackageName("com.example.web"), PackageName("com.example.reporting")) }
@@ -140,7 +141,7 @@ class ConvergeOrchestratorTest {
             "docs/README.md",
         )
 
-        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         assertEquals(1, (output as ConvergeOutput.Intersect).output.unresolvedCouplingPairs)
     }
@@ -165,7 +166,7 @@ class ConvergeOrchestratorTest {
             GitCommit("c$i", LocalDate.of(2024, 1, 1).plusDays(i.toLong()), "Author", listOf(FileChange(1, 0, fooPath)))
         }
 
-        val output = ConvergeOrchestrator.run(config(mode = ConvergeMode.RISK), taggedDirs, commits, projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(mode = ConvergeMode.RISK), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         val entries = (output as ConvergeOutput.Risk).output.entries
         val fooEntry = entries.single { it.className.value == "com.example.domain.Foo" }
@@ -179,7 +180,7 @@ class ConvergeOrchestratorTest {
     fun `risk mode excludes classes with no change history`() {
         TestClassWriter.writeClassFile(classesDir, "com/example/domain/Untouched", "Untouched.kt")
 
-        val output = ConvergeOrchestrator.run(config(mode = ConvergeMode.RISK), taggedDirs, emptyList(), projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(mode = ConvergeMode.RISK), taggedDirs, emptyList(), projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         assertTrue((output as ConvergeOutput.Risk).output.entries.isEmpty())
     }
@@ -204,7 +205,7 @@ class ConvergeOrchestratorTest {
     }
 
     private fun convergeRingPairs(tagged: List<Pair<File, SourceSet>>): Set<Set<PackageName>> {
-        val output = ConvergeOrchestrator.run(config(), tagged, emptyList(), projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), tagged, emptyList(), projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
         return (output as ConvergeOutput.Intersect).output.edges
             .filter { it.hasRingViolation }
             .map { setOf(it.source, it.target) }
@@ -214,7 +215,7 @@ class ConvergeOrchestratorTest {
     private fun ringViolationPairs(tagged: List<Pair<File, SourceSet>>): Set<Set<PackageName>> {
         val analysis = RingsOrchestrator.run(
             tagged, Scope.ALL, bootstrap = false,
-            plan = emptyList(), projectDir = projectDir, reportFile = reportFile,
+            plan = emptyList(), projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
         ) as RingsAnalysis.Hexagonal
         return analysis.output.layering.violations
             .map { setOf(it.sourceClass.packageName(), it.targetClass.packageName()) }
@@ -248,7 +249,7 @@ class ConvergeOrchestratorTest {
         )
 
         val output = ConvergeOrchestrator.run(
-            config(exclude = Regex("\\.di(\\.|$)")), taggedDirs, commits, projectDir, cacheFile, reportFile,
+            config(exclude = Regex("\\.di(\\.|$)")), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile,
         )
 
         val edges = (output as ConvergeOutput.Intersect).output.edges
@@ -265,7 +266,7 @@ class ConvergeOrchestratorTest {
         }
 
         val output = ConvergeOrchestrator.run(
-            config(mode = ConvergeMode.RISK, exclude = Regex("\\.di\\.")), taggedDirs, commits, projectDir, cacheFile, reportFile,
+            config(mode = ConvergeMode.RISK, exclude = Regex("\\.di\\.")), taggedDirs, commits, projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile,
         )
 
         assertTrue((output as ConvergeOutput.Risk).output.entries.none { it.className.value.contains(".di.") })
@@ -282,7 +283,7 @@ class ConvergeOrchestratorTest {
             "process", listOf(Call("com/example/api/Controller", "handle", "()V")),
         )
 
-        val output = ConvergeOrchestrator.run(config(), taggedDirs, emptyList(), projectDir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config(), taggedDirs, emptyList(), projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
 
         assertEquals(null, (output as ConvergeOutput.Intersect).output.advisory)
     }

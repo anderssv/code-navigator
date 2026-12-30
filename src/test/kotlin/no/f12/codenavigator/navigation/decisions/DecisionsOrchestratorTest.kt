@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.decisions
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.formatting.parseJsonObject
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchScanner
@@ -44,7 +45,7 @@ class DecisionsOrchestratorTest {
 
     private fun run(dirs: List<Pair<File, SourceSet>>, projectDir: File, sources: List<File>, vararg options: Pair<String, String>): String {
         val config = DecisionsConfig.parse(options.toMap())
-        val output = DecisionsOrchestrator.run(config, dirs, File(dir, "cache"), projectDir, BranchScan(sources, BranchScanner::scan))
+        val output = DecisionsOrchestrator.run(config, dirs, File(dir, "cache"), projectDir, ProjectConfig.load(projectDir), BranchScan(sources, BranchScanner::scan))
         return DecisionsFormatter.output(output, config.format)
     }
 

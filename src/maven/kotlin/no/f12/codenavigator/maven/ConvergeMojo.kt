@@ -73,7 +73,7 @@ class ConvergeMojo : AbstractMojo() {
         val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
         val cacheFile = File(project.build.directory, "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val output = ConvergeOrchestrator.run(config, taggedDirs, commits, project.basedir, cacheFile, reportFile)
+        val output = ConvergeOrchestrator.run(config, taggedDirs, commits, project.basedir, project.projectConfig(), cacheFile, reportFile)
 
         val skippedFileWarning = when (output) {
             is ConvergeOutput.Intersect -> output.output.skippedFileWarning

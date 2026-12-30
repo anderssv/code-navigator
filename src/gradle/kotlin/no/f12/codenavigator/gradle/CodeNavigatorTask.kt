@@ -43,6 +43,10 @@ abstract class CodeNavigatorTask : DefaultTask() {
     @get:Internal
     var planFile: String? = null
 
+    /** `cnav-config.json`, read once for this task: its defaults fill the options and the analysis gets the rest. */
+    @get:Internal
+    protected val projectConfig: no.f12.codenavigator.config.ProjectConfig by lazy { no.f12.codenavigator.config.ProjectConfig.load(project.projectDir) }
+
     /**
      * Builds the property map from @Option-annotated fields on this task.
      * Subclasses override [taskOptionsMap] to add task-specific options.
@@ -57,7 +61,7 @@ abstract class CodeNavigatorTask : DefaultTask() {
         format?.let { map["format"] = it }
         planFile?.let { map["plan-file"] = it }
         map.putAll(taskOptionsMap())
-        return CnavConfig.applyDefaults(map, project.projectDir)
+        return projectConfig.applyDefaults(map)
     }
 
     /**

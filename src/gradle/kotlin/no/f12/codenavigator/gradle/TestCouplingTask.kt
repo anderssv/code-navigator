@@ -98,7 +98,7 @@ abstract class TestCouplingTask : CodeNavigatorTask() {
         val cacheDir = File(project.layout.buildDirectory.asFile.get(), "cnav")
         val reportFile = File(cacheDir, "skipped-files.txt")
 
-        val output = TestCouplingOrchestrator.run(config, taggedDirs, cacheDir, reportFile, project.projectDir)
+        val output = TestCouplingOrchestrator.run(config, taggedDirs, cacheDir, reportFile, projectConfig)
 
         output.skippedFileWarning?.let { logger.warn(it) }
 

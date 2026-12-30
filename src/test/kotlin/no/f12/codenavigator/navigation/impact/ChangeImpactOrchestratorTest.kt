@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.impact
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.navigation.types.SourceSet
 import org.junit.jupiter.api.io.TempDir
@@ -20,7 +21,7 @@ class ChangeImpactOrchestratorTest {
     private val pkg = "com.example.variants.position"
 
     private fun run(vararg props: Pair<String, String>) =
-        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf(*props)), dirs, cache, File("test-project"))
+        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf(*props)), dirs, cache, ProjectConfig.EMPTY, File("test-project"))
 
     @Test
     fun `a method's change impact reaches through callers to the entry point and the tests`() {
@@ -89,7 +90,7 @@ class ChangeImpactOrchestratorTest {
         git("init", "-q", "-b", "main"); git("add", "."); git("commit", "-qm", "base")
         file.writeText(file.readLines().mapIndexed { i, l -> if (i == 5) "$l // changed" else l }.joinToString("\n") + "\n")
 
-        val output = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("changed-since" to "main")), dirs, cache, repo)
+        val output = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("changed-since" to "main")), dirs, cache, ProjectConfig.load(repo), repo)
 
         assertEquals(setOf("$pkg.Person.actionsOn"), output.impact!!.changed.map { it.qualifiedName }.toSet())
         assertTrue(output.impact.entryPoints.any { it.method.qualifiedName == "$pkg.PersonRoutes.get" })

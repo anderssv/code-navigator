@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.entrypoints
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.formatting.parseJsonObject
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchScanner
@@ -71,7 +72,7 @@ class EntryPointsOrchestratorTest {
 
     private fun run(dirs: List<Pair<File, SourceSet>>, sources: List<File>, vararg options: Pair<String, String>): String {
         val config = EntryPointsConfig.parse(options.toMap())
-        val output = EntryPointsOrchestrator.run(config, dirs, File(dir, "cache"), dir, BranchScan(sources, BranchScanner::scan))
+        val output = EntryPointsOrchestrator.run(config, dirs, File(dir, "cache"), dir, ProjectConfig.load(dir), BranchScan(sources, BranchScanner::scan))
         return EntryPointsFormatter.output(output, config.format)
     }
 

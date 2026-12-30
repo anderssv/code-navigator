@@ -61,7 +61,7 @@ abstract class DecisionsTask @Inject constructor(
             throw GradleException("${e.message}\n${TaskRegistry.DECISIONS.usageHint(BuildTool.GRADLE)}\n" + TaskRegistry.DECISIONS.renderExamples(BuildTool.GRADLE).joinToString("\n"))
         }
         val output = DecisionsOrchestrator.run(
-            config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir,
+            config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir, projectConfig,
             project.workerBranchScan(workerExecutor, psiClasspath, temporaryDir),
         )
         output.skippedFileWarning?.let { logger.warn(it) }

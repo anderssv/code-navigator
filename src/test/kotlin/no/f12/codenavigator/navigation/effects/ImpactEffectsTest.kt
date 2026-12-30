@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.effects
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.navigation.impact.ChangeImpactConfig
 import no.f12.codenavigator.navigation.impact.ChangeImpactFormatter
@@ -28,7 +29,7 @@ class ImpactEffectsTest {
     """.trimIndent()
 
     private fun impact(pattern: String) = KotlinSnippet.compile(dir, mapOf("A.kt" to source)).let { classes ->
-        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to pattern)), listOf(classes to SourceSet.MAIN), File(dir, "cache"), dir).impact!!
+        ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to pattern)), listOf(classes to SourceSet.MAIN), File(dir, "cache"), ProjectConfig.load(dir), dir).impact!!
     }
 
     @Test
@@ -46,7 +47,7 @@ class ImpactEffectsTest {
         val test = KotlinSnippet.compile(File(dir, "test"), mapOf("T.kt" to "package p\nclass OrdersTest { fun seed(c: java.sql.Connection) { c.commit() } }\n"), classpath = listOf(main))
         val impact = ChangeImpactOrchestrator.run(
             ChangeImpactConfig.parse(mapOf("pattern" to "Orders.approve,OrdersTest.seed", "scope" to "prod")),
-            listOf(main to SourceSet.MAIN, test to SourceSet.TEST), File(dir, "cache"), dir,
+            listOf(main to SourceSet.MAIN, test to SourceSet.TEST), File(dir, "cache"), ProjectConfig.load(dir), dir,
         ).impact!!
 
         assertEquals("p.Orders.approve: 1 DB write, 1 DB commit", ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects"))
@@ -57,7 +58,7 @@ class ImpactEffectsTest {
         val src = "package p\nclass Jobs(private val c: java.sql.Connection) {\n    fun all() { c.commit(); Thread(object : Runnable { override fun run() { c.rollback() } }).start() }\n}\n"
         val classes = KotlinSnippet.compile(File(dir, "lambda"), mapOf("L.kt" to src))
         val changed = listOf("Jobs.all", "Jobs\$all\$1.run").joinToString(",")
-        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to changed)), listOf(classes to SourceSet.MAIN), File(dir, "cache2"), dir).impact!!
+        val impact = ChangeImpactOrchestrator.run(ChangeImpactConfig.parse(mapOf("pattern" to changed)), listOf(classes to SourceSet.MAIN), File(dir, "cache2"), ProjectConfig.load(dir), dir).impact!!
 
         assertEquals(listOf("p.Jobs.all"), ChangeImpactFormatter.format(impact, OutputFormat.TEXT, only = "effects").lines().map { it.substringBefore(':') })
     }

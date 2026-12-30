@@ -56,7 +56,7 @@ abstract class EntryPointsTask @Inject constructor(
             throw GradleException("${e.message}\n${TaskRegistry.ENTRY_POINTS.usageHint(BuildTool.GRADLE)}\n" + TaskRegistry.ENTRY_POINTS.renderExamples(BuildTool.GRADLE).joinToString("\n"))
         }
         val output = EntryPointsOrchestrator.run(
-            config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir,
+            config, project.taggedClassDirectories(), File(project.layout.buildDirectory.asFile.get(), "cnav"), project.projectDir, projectConfig,
             project.workerBranchScan(workerExecutor, psiClasspath, temporaryDir),
         )
         output.skippedFileWarning?.let { logger.warn(it) }

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.*
 
 import no.f12.codenavigator.navigation.types.ClassName
@@ -50,7 +51,7 @@ class RingsOrchestratorTest {
     fun `runs the hexagonal pipeline over project and external dependencies from a single extraction`() {
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = false,
-            plan = emptyList(), projectDir = projectDir, reportFile = reportFile,
+            plan = emptyList(), projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
         )
 
         val output = (analysis as RingsAnalysis.Hexagonal).output
@@ -62,7 +63,7 @@ class RingsOrchestratorTest {
     fun `reports no inversion boundary when the code defines no ports`() {
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = false,
-            plan = emptyList(), projectDir = projectDir, reportFile = reportFile,
+            plan = emptyList(), projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
         )
 
         val output = (analysis as RingsAnalysis.Hexagonal).output
@@ -76,7 +77,7 @@ class RingsOrchestratorTest {
 
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = false,
-            plan = plan, projectDir = projectDir, reportFile = reportFile,
+            plan = plan, projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
         )
 
         val output = (analysis as RingsAnalysis.Hexagonal).output
@@ -92,7 +93,7 @@ class RingsOrchestratorTest {
 
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = false,
-            plan = plan, projectDir = projectDir, reportFile = reportFile,
+            plan = plan, projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
             modulesOfClass = modules,
         )
 
@@ -105,7 +106,7 @@ class RingsOrchestratorTest {
     fun `bootstrap returns a config that parses back into a rings config`() {
         val analysis = RingsOrchestrator.run(
             taggedDirs, Scope.ALL, bootstrap = true,
-            plan = emptyList(), projectDir = projectDir, reportFile = reportFile,
+            plan = emptyList(), projectConfig = ProjectConfig.load(projectDir), reportFile = reportFile,
         )
 
         val json = (analysis as RingsAnalysis.Bootstrap).configJson

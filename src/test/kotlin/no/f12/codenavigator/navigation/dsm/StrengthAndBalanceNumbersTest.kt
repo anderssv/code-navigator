@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.navigation.types.PackageName
 import kotlin.test.Test
@@ -53,7 +54,7 @@ class BalanceCompositionRootConfigTest {
 
         kotlin.test.assertEquals(
             setOf(no.f12.codenavigator.navigation.types.PackageName("com.x.wiring")),
-            BalanceOrchestrator.configuredCompositionRoots(classes, dir),
+            BalanceOrchestrator.configuredCompositionRoots(classes, ProjectConfig.load(dir).rings),
         )
     }
 }

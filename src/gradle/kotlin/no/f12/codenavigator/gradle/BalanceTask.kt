@@ -84,7 +84,7 @@ abstract class BalanceTask : WorkspaceAnalysisTask() {
         val classDirectories = workspace.classDirectories(config.scope)
 
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")
-        val output = BalanceOrchestrator.run(config, classDirectories, reportFile, project.projectDir)
+        val output = BalanceOrchestrator.run(config, classDirectories, reportFile, project.projectDir, projectConfig)
 
         output.skippedFileWarning?.let { logger.warn(it) }
         DsmOutputFormatter.format(output, config.format)?.let { logger.quiet(it) }

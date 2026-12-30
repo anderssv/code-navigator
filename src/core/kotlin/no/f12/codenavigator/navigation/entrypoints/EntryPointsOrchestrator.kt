@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.entrypoints
 
+import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.annotation.AnnotationExtractor
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchSources
@@ -53,7 +54,7 @@ data class EntryPointsOutput(
 /** Shared by EntryPointsTask (Gradle) and EntryPointsMojo (Maven). */
 object EntryPointsOrchestrator {
 
-    fun run(config: EntryPointsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, branchScan: BranchScan): EntryPointsOutput {
+    fun run(config: EntryPointsConfig, taggedDirs: List<Pair<File, SourceSet>>, cacheDir: File, projectDir: File, projectConfig: ProjectConfig, branchScan: BranchScan): EntryPointsOutput {
         val classDirectories = taggedDirs.map { it.first }
         val graphResult = CallGraphCache.getOrBuildTagged(File(cacheDir, CallGraphCache.FILE_NAME), taggedDirs)
         val skipped = SkippedFileReporter.report(graphResult.skippedFiles, File(cacheDir, "skipped-files.txt"))
@@ -65,10 +66,10 @@ object EntryPointsOrchestrator {
         }
         if (entryPoints.isEmpty()) return EntryPointsOutput(emptyList(), 0, 0, false, config.pattern != null, notes, skipped)
 
-        val kinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + EffectKinds.fromConfig(projectDir).kinds)
+        val kinds = EffectKinds(EffectKinds.builtIn(includeReads = true).kinds + EffectKinds.of(projectConfig.effects).kinds)
         val names = entryPoints.flatMap { EffectsWalker(graph, calls, kinds, config.maxDepth).walk(it.body, it.line).sourceFiles.values }.filterNotNull().toSet()
         val functions = BranchSources.filesNamed(names, branchScan.sourceRoots).let { if (it.isEmpty()) emptyList() else branchScan.scan(it) }
-        val rings = RingsLookup.of(taggedDirs, projectDir, cacheDir)
+        val rings = RingsLookup.of(taggedDirs, projectConfig, cacheDir)
         val measured = entryPoints.map { entry ->
             val result = EffectsWalker(graph, calls, kinds, config.maxDepth, functions, guards = true).walk(entry.body, entry.line.takeIf { entry.isRoute })
             val paths = ChangePaths.of(result.nodes, rings)

@@ -9,6 +9,7 @@
 - **"No effect rule for these libraries"** names I/O libraries cnav knows of but has no rule for (Slack, Kubernetes, JDBI, …), so a gap doesn't look like "no effects". JSON: `librariesWithoutRule`.
 
 ### Fixed
+- **`cnav-config.json` is read once per task**, into one object that goes to every analysis that needs a part of it (defaults, `rings`, `effects`). A task can no longer skip the file by not being handed the project directory, and a malformed file fails once, naming the file.
 - **`cnavReport` ignored `cnav-config.json`'s `rings` section** (neither adapter passed the project directory), and its cycles merged test and production code. It now runs the same cycle analysis as `cnavCycles`.
 - **`cnavCycles` with tests in scope no longer reports loops that cannot exist**: a test beside its slice that boots the app made the package look like it depended on itself through the root. Production and test code are now analysed as separate nodes, so only real cycles (in production, or among tests) are reported.
 - **One scope rule for every task**: a task's own default (`cnavDead`, `cnavEffects`, `cnavEffectsObserved`: prod) is what its help says and what runs, through one `TaskDef.scope`. `cnavDead` documented all but ran prod; the generic scope text no longer claims "all (default)".

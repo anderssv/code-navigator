@@ -1,6 +1,5 @@
 package no.f12.codenavigator.config
 
-import no.f12.codenavigator.formatting.parseJsonObject
 import java.io.File
 
 /**
@@ -37,32 +36,4 @@ object CnavConfig {
 
     private val BUILD_ROOT_FILES = listOf("settings.gradle.kts", "settings.gradle")
     private val BUILD_FILES = BUILD_ROOT_FILES + listOf("build.gradle.kts", "build.gradle", "pom.xml")
-
-    /** Reads the top-level `defaults` object as string values. Returns an empty map if the file or the section is absent. */
-    fun loadDefaults(directory: File): Map<String, String> {
-        val file = locate(directory) ?: return emptyMap()
-
-        val obj = parseJsonObject(file.readText())
-        val defaults = obj["defaults"] as? Map<*, *> ?: return emptyMap()
-
-        return defaults.entries.mapNotNull { (key, value) ->
-            (key as? String)?.let { it to stringify(value) }
-        }.toMap()
-    }
-
-    private fun stringify(value: Any?): String = when (value) {
-        null -> ""
-        is List<*> -> value.joinToString(",")
-        else -> value.toString()
-    }
-
-    /**
-     * Merges `cnav-config.json`'s `defaults` under [properties] — any key already present in
-     * [properties] (i.e. explicitly set on the CLI) wins over the config-file default.
-     */
-    fun applyDefaults(properties: Map<String, String?>, directory: File): Map<String, String?> {
-        val defaults = loadDefaults(directory)
-        if (defaults.isEmpty()) return properties
-        return defaults + properties
-    }
 }
