@@ -96,6 +96,32 @@ class ConvergeOrchestratorTest {
     }
 
     @Test
+    fun `a test beside its slice that boots the app is not a package cycle`() {
+        val prod = tempDir.resolve("prod").toFile().also { it.mkdirs() }
+        val test = tempDir.resolve("test").toFile().also { it.mkdirs() }
+        TestClassWriter.writeClassWithCalls(prod, "com/example/app/Routes", "Routes.kt", "wire", listOf(Call("com/example/api/Controller", "handle", "()V")))
+        TestClassWriter.writeClassWithCalls(prod, "com/example/api/Controller", "Controller.kt", "handle", emptyList())
+        TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/app/Routes", "wire", "()V")))
+        val dirs = listOf(prod to SourceSet.MAIN, test to SourceSet.TEST)
+
+        val output = ConvergeOrchestrator.run(config(), dirs, emptyList(), projectDir, ProjectConfig.EMPTY, cacheFile, reportFile)
+
+        assertTrue((output as ConvergeOutput.Intersect).output.edges.none { it.hasCycle }, output.output.edges.toString())
+    }
+
+    @Test
+    fun `edges out of a configured composition root are not a package cycle`() {
+        TestClassWriter.writeClassWithCalls(classesDir, "com/example/api/Controller", "Controller.kt", "handle", listOf(Call("com/example/app/Helper", "help", "()V")))
+        TestClassWriter.writeClassWithCalls(classesDir, "com/example/app/Helper", "Helper.kt", "help", emptyList())
+        TestClassWriter.writeClassWithCalls(classesDir, "com/example/app/Context", "Context.kt", "wire", listOf(Call("com/example/api/Controller", "handle", "()V")))
+        fun cycles(project: ProjectConfig) =
+            (ConvergeOrchestrator.run(config(), taggedDirs, emptyList(), projectDir, project, cacheFile, reportFile) as ConvergeOutput.Intersect).output.edges.count { it.hasCycle }
+
+        assertEquals(1, cycles(ProjectConfig.EMPTY))
+        assertEquals(0, cycles(ProjectConfig.fromJson("""{"rings":{"compositionRoots":["com.example.app.Context"]}}""")))
+    }
+
+    @Test
     fun `structural signal with no coupling yields LATENT`() {
         TestClassWriter.writeClassWithCalls(
             classesDir, "com/example/api/Controller", "Controller.kt",

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- **`cnavConverge` keeps test and production code apart when it looks for package cycles**, and leaves out edges from classes listed under `rings.compositionRoots` in `cnav-config.json`, as `cnavCycles` and `cnavReport` do. A test beside its slice that boots the app no longer shows up as a cycle (and so as a "ACT NOW" pair with change coupling).
+- **The large-result advisory of `cnavConverge`** names `rings.compositionRoots` next to `--exclude`, since only that works for `cnavCycles` too.
+
 ## 0.5.7
 
 ### Added

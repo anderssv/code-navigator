@@ -11,6 +11,7 @@ import no.f12.codenavigator.navigation.complexity.ClassComplexityAnalyzer
 import no.f12.codenavigator.navigation.dsm.CycleDetector
 import no.f12.codenavigator.navigation.dsm.DsmDependencyExtractor
 import no.f12.codenavigator.navigation.dsm.DsmMatrixBuilder
+import no.f12.codenavigator.navigation.dsm.PackageDependency
 import no.f12.codenavigator.navigation.dsm.RingsConfig
 import no.f12.codenavigator.navigation.dsm.RingsOrchestrator
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache
@@ -64,7 +65,7 @@ object ConvergeOrchestrator {
         if (edgeCount < NOISE_ADVISORY_THRESHOLD) return null
         val suggestions = buildList {
             if (config.scope == Scope.ALL) add(no.f12.codenavigator.registry.toolText("{p:scope=prod} (drops test sources)"))
-            if (config.exclude == null) add(no.f12.codenavigator.registry.toolText("{p:exclude=<regex>}") + " (drops packages/classes matching a substring — e.g. a DI composition root or shared test context)")
+            if (config.exclude == null) add(no.f12.codenavigator.registry.toolText("{p:exclude=<regex>}") + " (drops packages/classes matching a substring), or list a DI composition root or shared test context under \"rings\": {\"compositionRoots\": [...]} in cnav-config.json, which {t:cycles} and {t:report} honour too")
         }
         if (suggestions.isEmpty()) return null
         // Persistence example uses whichever lever is the primary suggestion so it never contradicts the current run.
@@ -96,17 +97,31 @@ object ConvergeOrchestrator {
         // The ring analysis already excludes composition roots it detects (an assembler is not a ring),
         // but --exclude lets a user manually back that up for a hub the heuristic doesn't catch, or for
         // test-only wiring (e.g. a shared test context) that isn't a composition root at all.
-        val deps = extractResult.data.filter { dep ->
+        fun withoutExcluded(all: List<PackageDependency>) = all.filter { dep ->
             config.exclude == null ||
                 (!config.exclude.containsMatchIn(dep.sourcePackage.value) && !config.exclude.containsMatchIn(dep.targetPackage.value))
         }
 
-        // Full depth (no truncation) so package granularity matches the ring analysis, also untruncated.
-        val matrix = DsmMatrixBuilder.build(deps, PackageName(""), Int.MAX_VALUE)
-        val adjacency = CycleDetector.adjacencyMapFrom(matrix)
-        val cycles = CycleDetector.findCycles(adjacency)
-        val cycleDetails = CycleDetector.enrich(cycles, matrix)
-        val cyclePairs = cycleDetails.flatMap { it.edges }.map { normalize(it.from, it.to) }.toSet()
+        // Production never depends on test code, so no cycle can mix them: analysed as one graph, a test beside its
+        // slice that boots the app looks like a loop through the root. Edges out of a configured composition root
+        // close a loop only because it wires everything by design.
+        val compositionRoots = projectConfig.rings.compositionRoots
+        fun cyclePairsOf(dirs: List<File>): Set<Pair<PackageName, PackageName>> {
+            val classes = scanProjectClasses(dirs)
+            val extracted = DsmDependencyExtractor.extract(dirs, classes, config.packageFilter, includeExternal = false, filterTargets = true).data
+            val deps = withoutExcluded(extracted).filterNot { dep -> compositionRoots.any { RingsConfig.matchesGlob(dep.sourceClass.value, it) } }
+            // Full depth (no truncation) so package granularity matches the ring analysis, also untruncated.
+            val matrix = DsmMatrixBuilder.build(deps, PackageName(""), Int.MAX_VALUE)
+            val cycles = CycleDetector.findCycles(CycleDetector.adjacencyMapFrom(matrix))
+            return CycleDetector.enrich(cycles, matrix).flatMap { it.edges }.map { normalize(it.from, it.to) }.toSet()
+        }
+        val sourceSets = taggedDirs.map { it.second }.toSet()
+        val cyclePairs = if (config.scope == Scope.ALL && SourceSet.MAIN in sourceSets && SourceSet.TEST in sourceSets) {
+            cyclePairsOf(taggedDirs.filter { it.second == SourceSet.MAIN }.map { it.first }) +
+                cyclePairsOf(taggedDirs.filter { it.second == SourceSet.TEST }.map { it.first })
+        } else {
+            cyclePairsOf(classDirectories)
+        }
 
         // Same classifier AND same project rings config (composition roots, adapter/value-package
         // overrides) as cnavRings — with a default RingsConfig() here, every violation a project had
