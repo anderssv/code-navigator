@@ -177,6 +177,10 @@ data class TaskDef(
         return param.copy(defaultValue = effectiveDefault(param)).parseFrom(properties)
     }
 
+    /** The source set this task looks at: the option, else this task's own default, else all. */
+    fun scope(properties: Map<String, String?>): no.f12.codenavigator.navigation.types.Scope =
+        no.f12.codenavigator.navigation.types.Scope.parse(parse(TaskRegistry.SCOPE, properties))
+
     fun taskName(tool: BuildTool): String = tool.taskName(goal)
 
     fun usageHint(tool: BuildTool): String {
@@ -319,7 +323,7 @@ object TaskRegistry {
     val EXCLUDE = ParamDef("exclude", "<regex>", "Exclude results matching this regex", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val CLASSES_ONLY = ParamDef("classes-only", "true", "Show only unreferenced classes, skip dead methods", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.BOOLEAN, optional = true)
     val EXCLUDE_ANNOTATED = ParamDef("exclude-annotated", "<ann1>,<ann2>", "Exclude classes/methods bearing these annotations (simple names, comma-separated)", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.LIST_STRING, optional = true)
-    val SCOPE = ParamDef("scope", "all|prod|test", "Filter by source set: all (default), prod (production only), test (test only)", flag = false, defaultValue = "all", enhancePattern = false, type = ParamType.STRING)
+    val SCOPE = ParamDef("scope", "all|prod|test", "Filter by source set: all, prod (production only), test (test only)", flag = false, defaultValue = "all", enhancePattern = false, type = ParamType.STRING)
     val PLAN_FILE = ParamDef("plan-file", "<path>", "JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
     val GROUP_BY = ParamDef("group-by", "none|file", "Group results: none (default, per-reference) or file (collapse to one line per source file with count)", flag = false, defaultValue = "none", enhancePattern = false, type = ParamType.STRING)
     val RAW = ParamDef("raw", "", "Show raw bytecode-level output without collapsing", flag = true, defaultValue = null, enhancePattern = false, type = ParamType.FLAG)
@@ -652,6 +656,7 @@ object TaskRegistry {
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         requiresTestCompilation = true,
+        paramDefaultOverrides = mapOf("scope" to "prod"),
         examples = listOf(
             UsageExample(emptyList()),
             UsageExample(listOf(FILTER to "\"service\"")),
@@ -876,6 +881,23 @@ object TaskRegistry {
         examples = listOf(
             UsageExample(listOf(DECISIONS_PATTERN to "OrderController.submit")),
             UsageExample(listOf(DECISIONS_PATTERN to "AppKt", DECISIONS_ONLY to "candidates")),
+        ),
+    )
+
+    val ENTRY_POINTS_PATTERN = ParamDef("pattern", "<name>", "Only these, with their choices listed: part of a route (POST /orders), a class, or any Class.method", flag = false, defaultValue = null, enhancePattern = false, type = ParamType.STRING, optional = true)
+    val ENTRY_POINTS_MAXDEPTH = EFFECTS_MAXDEPTH.copy(defaultValue = "50")
+    val ENTRY_POINTS_ALL = ParamDef("all", "true", "Also list the entry points that change nothing", flag = true, defaultValue = null, enhancePattern = false, type = ParamType.FLAG)
+
+    val ENTRY_POINTS = TaskDef(
+        goal = "entry-points",
+        description = "Every entry point with the choices that decide whether it changes something, split by where they are made (way in, core, way out), and the systems it changes",
+        params = FORMAT_PARAMS + listOf(ENTRY_POINTS_PATTERN, ENTRY_POINTS_MAXDEPTH, ENTRY_POINTS_ALL, TOP),
+        requiresCompilation = true,
+        category = TaskCategory.NAVIGATION,
+        examples = listOf(
+            UsageExample(emptyList()),
+            UsageExample(listOf(ENTRY_POINTS_PATTERN to "/orders")),
+            UsageExample(listOf(ENTRY_POINTS_PATTERN to "OrderController.submit")),
         ),
     )
 
@@ -1341,6 +1363,7 @@ object TaskRegistry {
         EFFECTS,
         EFFECTS_OBSERVED,
         DECISIONS,
+        ENTRY_POINTS,
     )
 
     /** Every task that rewrites source files. */

@@ -33,7 +33,7 @@ data class EffectsConfig(
                 changedSince = changedSince,
                 maxDepth = maxDepth,
                 includeReads = task.parse(TaskRegistry.INCLUDE_READS, properties),
-                scope = Scope.parse(task.parse(TaskRegistry.SCOPE, properties)),
+                scope = task.scope(properties),
                 format = ParamDef.parseFormat(properties),
             )
         }

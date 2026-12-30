@@ -44,7 +44,7 @@ abstract class ImpactTask : CodeNavigatorTask() {
     @get:Internal
     var only: String? = null
 
-    @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
     @get:Internal
     var scope: String? = null
 

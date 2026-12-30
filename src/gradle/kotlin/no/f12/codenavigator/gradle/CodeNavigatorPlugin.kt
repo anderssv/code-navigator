@@ -108,6 +108,9 @@ class CodeNavigatorPlugin : Plugin<Project> {
                 if (this is DecisionsTask) {
                     psiClasspath.from(psiConfig)
                 }
+                if (this is EntryPointsTask) {
+                    psiClasspath.from(psiConfig)
+                }
                 if (this is EffectsTask) {
                     psiClasspath.from(psiConfig)
                 }
@@ -153,6 +156,7 @@ class CodeNavigatorPlugin : Plugin<Project> {
             "effects" to EffectsTask::class.java,
             "effects-observed" to EffectsObservedTask::class.java,
             "decisions" to DecisionsTask::class.java,
+            "entry-points" to EntryPointsTask::class.java,
             "impact" to ImpactTask::class.java,
             "find-class" to FindClassTask::class.java,
             "find-symbol" to FindSymbolTask::class.java,

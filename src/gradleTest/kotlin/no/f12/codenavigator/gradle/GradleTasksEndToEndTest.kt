@@ -169,4 +169,14 @@ class GradleTasksEndToEndTest {
 
         assertTrue("com.example.routes.UserRoute.handleReset" in run.text() && "if (repository.findById(userId) == null)" in run.text(), run.text())
     }
+
+    @Test
+    fun `entry-points lists a method's choices from source in the worker`() {
+        setUp()
+        File(project, "cnav-config.json").writeText("""{"effects": {"Notification": ["*.UserService.sendResetNotification"]}}""")
+
+        val run = gradle("cnavEntryPoints", "--pattern=UserRoute.handleReset", "--format=llm").build()
+
+        assertTrue("com.example.routes.UserRoute.handleReset" in run.text() && "if (repository.findById(userId) == null)" in run.text(), run.text())
+    }
 }

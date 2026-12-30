@@ -147,6 +147,16 @@ dead or test-only.
 
 ## 4. Features
 
+### Entry points: what is left after `cnavEntryPoints`
+Candidates were measured on five Ktor services; built are the ones that told entry points apart (choices before a change by
+place, systems changed, a GET that writes).
+- **Not built, measured:** effects inside loops and remote calls inside a transaction had almost no hits; the order of changes
+  to different systems listed nearly every pair both ways. Worth another try on code with JDBC transactions and batch jobs.
+- **Choices inside inline functions** (`withAdminPoll { }`) are not counted: the body is in the caller's bytecode, with line
+  numbers past the end of the file. The function's own outline could be put around the lambda.
+- **A change every entry point shares** (a session touched by `ensureDevice`) marks every GET. Naming it once would be shorter.
+- **No entry point:** `main`, queue loops and Kafka consumers without an annotation; only by `pattern`.
+
 ### Endpoint callers across projects
 **Value: medium** · **Complexity: medium** · FUTURE · Source: field feedback 2026-12
 

@@ -58,6 +58,19 @@ data class Branch(
     val condition: Condition? = null,
 ) : BranchItem
 
+private val MAY_LEAVE = setOf(BranchKind.IF, BranchKind.ELSE, BranchKind.WHEN_ENTRY, BranchKind.ELVIS, BranchKind.SAFE_CALL, BranchKind.CATCH)
+
+/** Whether this arm (or an arm of this `when`) leaves the function, so that what follows runs only without it. */
+fun Branch.exits(): Boolean = when (kind) {
+    BranchKind.WHEN -> children.any { it is Branch && it.exits() }
+    in MAY_LEAVE -> when (val last = children.lastOrNull()) {
+        is Exit -> true
+        is LambdaBody -> last.children.lastOrNull().let { it is Exit && it.kind == ExitKind.RETURN && !it.text.startsWith("return@") }
+        else -> false
+    }
+    else -> false
+}
+
 /** A call or property access by simple [name] (`repo.delete(id)` → `delete`, `user.isAdmin` → `isAdmin`, `Foo()` → `Foo`). */
 data class CallSite(
     val name: String,

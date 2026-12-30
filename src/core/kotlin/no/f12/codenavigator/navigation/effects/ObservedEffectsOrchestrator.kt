@@ -20,7 +20,7 @@ data class ObservedEffectsConfig(val spans: String, val coverage: String?, val s
             val task = TaskRegistry.EFFECTS_OBSERVED
             val spans = task.parse(TaskRegistry.SPANS, properties)
             require(spans != null) { "Give '${TaskRegistry.SPANS.name}': a file or directory with the spans of a test run (OpenTelemetry JSON)" }
-            return ObservedEffectsConfig(spans, task.parse(TaskRegistry.COVERAGE, properties), Scope.parse(task.parse(TaskRegistry.SCOPE, properties)), ParamDef.parseFormat(properties))
+            return ObservedEffectsConfig(spans, task.parse(TaskRegistry.COVERAGE, properties), task.scope(properties), ParamDef.parseFormat(properties))
         }
     }
 }

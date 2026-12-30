@@ -665,10 +665,10 @@ class UsageExampleTest {
 class TaskRegistryTest {
 
     @Test
-    fun `contains all 63 goals`() {
+    fun `contains all 64 goals`() {
         val goals = TaskRegistry.ALL_TASKS.map { it.goal }.toSet()
 
-        assertEquals(63, goals.size)
+        assertEquals(64, goals.size)
         assertTrue(goals.contains("find-class"))
         assertTrue(goals.contains("hotspots"))
         assertTrue(goals.contains("complexity"))
@@ -696,6 +696,7 @@ class TaskRegistryTest {
         assertTrue(goals.contains("effects"))
         assertTrue(goals.contains("effects-observed"))
         assertTrue(goals.contains("decisions"))
+        assertTrue(goals.contains("entry-points"))
     }
 
     @Test
@@ -706,7 +707,7 @@ class TaskRegistryTest {
             val gradleName = task.taskName(BuildTool.GRADLE)
             assertNotNull(gradleName, "Goal '${task.goal}' should resolve to a Gradle task name")
         }
-        assertEquals(63, registryGoals.size)
+        assertEquals(64, registryGoals.size)
     }
 
     @Test
@@ -1036,6 +1037,7 @@ class TaskRegistryTest {
             "maxdepth" to ParamType.INT,
             "depth" to ParamType.INT,
             "verbose" to ParamType.FLAG,
+            "all" to ParamType.FLAG,
             "changed-since" to ParamType.STRING,
             "only" to ParamType.STRING,
             "file" to ParamType.STRING,
@@ -1197,6 +1199,28 @@ class TaskRegistryTest {
         for (alias in aliasNames) {
             assertTrue(alias !in existingNames, "Alias '$alias' collides with an existing task name")
         }
+    }
+
+    @Test
+    fun `every task's scope is what its help says the default is`() {
+        for (task in TaskRegistry.ALL_TASKS.filter { TaskRegistry.SCOPE in it.params }) {
+            assertEquals(
+                no.f12.codenavigator.navigation.types.Scope.parse(task.effectiveDefault(TaskRegistry.SCOPE)),
+                task.scope(emptyMap()),
+                "scope of ${task.goal}",
+            )
+        }
+    }
+
+    @Test
+    fun `an explicit scope wins over the task's default`() {
+        assertEquals(no.f12.codenavigator.navigation.types.Scope.TEST, TaskRegistry.EFFECTS.scope(mapOf("scope" to "test")))
+        assertEquals(no.f12.codenavigator.navigation.types.Scope.ALL, TaskRegistry.DEAD.scope(mapOf("scope" to "all")))
+    }
+
+    @Test
+    fun `dead code looks at production code unless said otherwise, as its help says`() {
+        assertEquals("prod", TaskRegistry.DEAD.effectiveDefault(TaskRegistry.SCOPE))
     }
 
     @Test

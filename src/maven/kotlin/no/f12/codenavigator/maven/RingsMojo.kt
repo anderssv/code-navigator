@@ -61,7 +61,7 @@ class RingsMojo : AbstractMojo() {
 
         val props = TaskRegistry.RINGS.enhanceProperties(project.applyConfigDefaults(TaskRegistry.RINGS, buildPropertyMap()))
         val outputFormat = ParamDef.parseFormat(props)
-        val scopeFilter = Scope.parse(props["scope"])
+        val scopeFilter = TaskRegistry.RINGS.scope(props)
         require(props["mode"] == null) {
             "cnav:rings no longer has a mode option. It now detects hexagonal rings from dependency " +
                 "inversions; the old emergent/package modes were both topological depth, which is a " +

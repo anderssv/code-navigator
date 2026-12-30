@@ -166,6 +166,35 @@ object TaskDocs {
             related = listOf("rings", "effects", "find-callees"),
         ),
 
+        "entry-points" to TaskDoc(
+            details = listOf(
+                "One line per entry point that changes something: how many choices decide whether it does, where those choices are made, and which systems it changes. The most choices on the way in come first.",
+                "Way in is the outermost ring before the core is reached, core is everything inside it, way out is the outermost ring again, behind a port. Rings are those of {t:rings}, with its corrections in cnav-config.json; without a ring boundary only the total is shown.",
+                "A choice is an if, a when, a ?: or a ?. with a change in one of its arms, or after it when the arm returned or threw. It counts once, however many arms it has and however many changes it leads to. Choices that only decide a response, a log line or a read are left out.",
+                "Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with {pf:pattern}, which also lists the choices.",
+            ),
+            whenToUse = listOf(
+                "Which use cases are the hardest to test, and which have decisions outside the core?",
+                "Which requests touch more than one system, so that the second can fail after the first?",
+            ),
+            interpretation = listOf(
+                "Choices on the way in are the ones to look at: use {t:decisions} on the same entry point to see whether they decide something the core should. Parsing and rejecting a request belongs there, and counts too.",
+                "Choices on the way out are often retries, caching and which credentials to use: the same adapter adds them to every entry point that uses it.",
+                "Two or more systems is a question, not a fault: what happens when the last one fails? Use {t:effects} to see the order.",
+                "A GET that changes something is marked when it writes to a database, an event or a mail. Redis, HTTP and remote calls are not marked: those are often a cache or a lookup.",
+            ),
+            schema = listOf(
+                """{"found": 24, "changing": 14, "ringsFound": true, "entryPoints": [{"name": "POST /orders", "method": "a.OrderRoutesKt.register", "sourceFile": "OrderRoutes.kt", "line": 12, "choices": {"total": 5, "wayIn": 2, "core": 2, "wayOut": 1, "list": [{"place": "IN|CORE|OUT", "sourceFile": "OrderRoutes.kt", "line": 14, "label": "if (amount == null)", "method": "a.OrderRoutesKt.register"}]}, "changes": [{"system": "SQL", "calls": ["a.JdbcOrders.save:20"]}], "changesOnGet": false, "cutShort": false}], "notes": [...]}""",
+            ),
+            caveats = listOf(
+                "Changes are what {t:effects} recognises, plus the project's own in cnav-config.json. An entry point whose change isn't recognised is missing from the list: {pf:all} shows those too.",
+                "A call that can't be told from a read by its name counts as a change: a lookup sent as a POST does.",
+                "A call through an interface counts the choices of every production implementation. Kotlin source only, and 'require'/'check' are not seen as choices.",
+                "Choices inside an inline function (a withAdminPoll { } wrapper with its own access check) are not counted: the compiler copies its body into the caller.",
+            ),
+            related = listOf("decisions", "effects", "rings"),
+        ),
+
         "impact" to TaskDoc(
             details = listOf(
                 "Change impact of a class or method you are about to change: every method that calls it, directly or through other methods and through interfaces the class implements, up to depth levels. For a class, also every place that only holds it as a type (fields, signatures).",

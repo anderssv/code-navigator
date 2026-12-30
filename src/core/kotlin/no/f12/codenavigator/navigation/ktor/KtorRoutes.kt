@@ -118,6 +118,10 @@ class KtorRoutes private constructor(
     companion object {
         private val VERBS = setOf("get", "post", "put", "delete", "patch", "head", "options")
 
+        /** A call that registers a handler: `post("/submit") { … }`. */
+        fun isVerb(callee: MethodRef): Boolean =
+            callee.className.value.startsWith("io.ktor.server.routing.") && callee.methodName.removeSuffix("\$default") in VERBS
+
         fun scan(classDirectories: List<File>, graph: CallGraph): KtorRoutes {
             val defs = mutableListOf<Def>()
             val strings = mutableMapOf<ClassName, MutableSet<String>>()

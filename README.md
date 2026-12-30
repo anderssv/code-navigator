@@ -106,6 +106,7 @@ All tasks support `--format=json` / `-Dformat=json` and `--format=llm` / `-Dform
 | `cnavVolatility` / `cnav:volatility` | Package-level volatility (change frequency and churn) |
 | **Hybrid and composite** | |
 | `cnavDecisions` / `cnav:decisions` | Where a use case is decided: an entry point's branches and the calls that cross a ring (in, out, through a port), with the arm each call sits in |
+| `cnavEntryPoints` / `cnav:entry-points` | Every entry point with the choices that decide whether it changes something (way in, core, way out) and the systems it changes |
 | `cnavImpact` / `cnav:impact` | Change impact of a class or method: everything that calls or references it through every level, the entry points it reaches and the tests to run |
 | `cnavChangedSince` / `cnav:changed-since` | Blast radius of changes since a git ref (changed classes + their callers) |
 | `cnavBalance` / `cnav:balance` | Balanced coupling analysis: strength x distance x volatility |

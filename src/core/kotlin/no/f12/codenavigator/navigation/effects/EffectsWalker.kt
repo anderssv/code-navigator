@@ -5,7 +5,9 @@ import no.f12.codenavigator.navigation.branches.BranchItem
 import no.f12.codenavigator.navigation.branches.BranchPlacer
 import no.f12.codenavigator.navigation.branches.CallSite
 import no.f12.codenavigator.navigation.branches.FunctionBranches
-import no.f12.codenavigator.navigation.branches.throughLambdas
+import no.f12.codenavigator.navigation.branches.BranchKind
+import no.f12.codenavigator.navigation.branches.LambdaBody
+import no.f12.codenavigator.navigation.branches.exits
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraph
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
 import no.f12.codenavigator.navigation.types.ClassName
@@ -17,7 +19,13 @@ sealed interface EffectNode {
 
     /** A lambda passed to [function], called from [inMethod] at [line], with the effects that run inside it. */
     /** Effects that run only under a condition or in a loop (`if (signed)`, `else`, `for (x in xs)`), from the source. */
-    data class Condition(val label: String, val line: Int, val children: List<EffectNode>) : EffectNode
+    data class Condition(val label: String, val line: Int, val children: List<EffectNode>, val origin: Origin? = null) : EffectNode
+
+    /**
+     * Where a condition comes from. [choiceLabel] at [choiceLine]: the choice it belongs to, the same for `if`, its
+     * `else` and the code that runs only because neither left the function.
+     */
+    data class Origin(val method: MethodRef, val kind: BranchKind, val choiceLabel: String, val choiceLine: Int)
 
     /** [method]'s effects again, already listed above: [nodes] for counting, not printed a second time. */
     data class ShownAbove(val method: MethodRef, val nodes: List<EffectNode>) : EffectNode
@@ -67,6 +75,8 @@ class EffectsWalker(
     private val maxDepth: Int = 10,
     /** Branch outlines of the source (`--branches`' scanner). Null: not scanned, bytecode order without a note. */
     private val functions: List<FunctionBranches>? = null,
+    /** Also put code after an early return under a condition ("after if (!ok)"), for readers that count choices. */
+    private val guards: Boolean = false,
 ) {
 
     private val files = mutableMapOf<MethodRef, String?>()
@@ -89,8 +99,9 @@ class EffectsWalker(
     private val cut = mutableSetOf<MethodRef>()
     private var cuts = 0
 
-    fun walk(root: MethodRef): EffectsResult {
-        val nodes = walk(root, null, null, 0, emptySet())
+    /** [createdAt]: for the body of a lambda, the line of the call it is passed to. */
+    fun walk(root: MethodRef, createdAt: Int? = null): EffectsResult {
+        val nodes = walk(root, null, null, 0, emptySet(), createdAt)
         return EffectsResult(root, nodes, files.toMap(), withoutSource.toList(), unrecognised.values.toList(), truncated, cutAtDepth,
             libraries.map { (key, calls) -> LibraryCalls(key.first, key.second, calls.toList()) })
     }
@@ -208,21 +219,35 @@ class EffectsWalker(
             chain to call.nodes
         }
         // A lambda body: the conditions that start before the lambda is written are around its level already.
-        val relative = if (createdAt != null) raw.map { (chain, nodes) -> chain.dropWhile { it.line < createdAt } to nodes } else raw
-        return nest(relative)
+        val relative = if (createdAt != null) raw.map { (chain, nodes) -> chain.dropWhile { it.branch.line < createdAt } to nodes } else raw
+        return nest(relative, graph.sourceMethodOf(method))
     }
 
+    /** One branch around a call, in the choice that starts with [choice]. [guard]: the code after a branch that left. */
+    private data class Step(val branch: Branch, val choice: Branch, val guard: Boolean = false)
+
     /** For each line with a call: its call sites in source order, with the branches around each, outermost first. */
-    private fun chains(items: List<BranchItem>, around: List<Branch> = emptyList(), into: MutableMap<Int, MutableList<Pair<String, List<Branch>>>> = mutableMapOf()): Map<Int, List<Pair<String, List<Branch>>>> {
-        for (item in items.throughLambdas()) when (item) {
-            is CallSite -> into.getOrPut(item.line) { mutableListOf() } += item.name to around
-            is Branch -> chains(item.children, around + item, into)
+    private fun chains(items: List<BranchItem>, around: List<Step> = emptyList(), into: MutableMap<Int, MutableList<Pair<String, List<Step>>>> = mutableMapOf()): Map<Int, List<Pair<String, List<Step>>>> {
+        var here = around
+        var choice: Branch? = null
+        for (item in items) when (item) {
+            is CallSite -> into.getOrPut(item.line) { mutableListOf() } += item.name to here
+            // What leaves a lambda doesn't leave the code around it: guards inside stay inside.
+            is LambdaBody -> chains(item.children, here, into)
+            is Branch -> {
+                val continues = item.kind == BranchKind.ELSE || item.label.startsWith("else if")
+                val first = choice.takeIf { continues } ?: item
+                choice = first
+                val arms = if (continues) here.dropLastWhile { it.guard && it.choice === first } else here
+                chains(item.children, arms + Step(item, first), into)
+                if (guards && item.exits()) here = here + Step(Branch(item.kind, "after ${item.label}", item.line, emptyList()), first, guard = true)
+            }
             else -> {}
         }
         return into
     }
 
-    private fun nest(items: List<Pair<List<Branch>, List<EffectNode>>>): List<EffectNode> {
+    private fun nest(items: List<Pair<List<Step>, List<EffectNode>>>, method: MethodRef): List<EffectNode> {
         val out = mutableListOf<EffectNode>()
         var i = 0
         while (i < items.size) {
@@ -231,7 +256,10 @@ class EffectsWalker(
             val head = chain.first()
             var j = i
             while (j < items.size && items[j].first.firstOrNull() == head) j++
-            out += EffectNode.Condition(head.label, head.line, nest(items.subList(i, j).map { it.first.drop(1) to it.second }))
+            out += EffectNode.Condition(
+                head.branch.label, head.branch.line, nest(items.subList(i, j).map { it.first.drop(1) to it.second }, method),
+                EffectNode.Origin(method, head.branch.kind, head.choice.label, head.choice.line),
+            )
             i = j
         }
         return out

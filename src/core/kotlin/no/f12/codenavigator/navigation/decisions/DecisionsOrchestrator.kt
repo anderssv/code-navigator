@@ -3,17 +3,12 @@ package no.f12.codenavigator.navigation.decisions
 import no.f12.codenavigator.navigation.branches.BranchScan
 import no.f12.codenavigator.navigation.branches.BranchSources
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
-import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
-import no.f12.codenavigator.navigation.dsm.RingDiagnosis
-import no.f12.codenavigator.navigation.dsm.RingsConfig
-import no.f12.codenavigator.navigation.dsm.RingsOrchestrator
 import no.f12.codenavigator.navigation.effects.OrderedCalls
 import no.f12.codenavigator.navigation.impact.ChangeImpactOrchestrator
 import no.f12.codenavigator.navigation.ktor.Endpoint
 import no.f12.codenavigator.navigation.ktor.KtorRoutes
 import no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache
 import no.f12.codenavigator.navigation.relations.callgraph.MethodRef
-import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.navigation.types.SourceSet
 import java.io.File
 
@@ -53,7 +48,7 @@ object DecisionsOrchestrator {
             .sortedWith(compareBy({ it.className.value }, { graph.lineNumberOf(it) ?: Int.MAX_VALUE }, { it.methodName }))
         val target = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }).joinToString(", ")
 
-        val rings = rings(taggedDirs, projectDir, cacheDir)
+        val rings = RingsLookup.of(taggedDirs, projectDir, cacheDir)
         val calls = OrderedCalls.scan(classDirectories, graph.projectClasses())
         val names = DecisionTreeBuilder(graph, calls, emptyList(), rings).sourceFilesFrom(entryPoints)
         val functions = BranchSources.filesNamed(names, branchScan.sourceRoots).let { if (it.isEmpty()) emptyList() else branchScan.scan(it) }
@@ -69,17 +64,5 @@ object DecisionsOrchestrator {
             if (own.nodes.isEmpty() && handlers.isNotEmpty()) handlers else listOf(own) + handlers
         }
         return DecisionsOutput(trees, target, rings.outermost != null, notes, skipped, config.onlyCandidates)
-    }
-
-    private fun rings(taggedDirs: List<Pair<File, SourceSet>>, projectDir: File, cacheDir: File): Rings {
-        val prod = taggedDirs.filter { it.second != SourceSet.TEST }
-        val dirs = prod.map { it.first }
-        val output = RingsOrchestrator.analyse(
-            dirs, scanProjectClasses(dirs), prod, Scope.PROD, emptyList(), RingsConfig.loadFromDirectory(projectDir), File(cacheDir, "skipped-files.txt"), emptyMap(),
-        )
-        if (output.layering.diagnosis != RingDiagnosis.LAYERED) return Rings(emptyMap(), emptySet())
-        val graph = output.graph.withoutCompositionRoots()
-        val ports = graph.interfaces.filter { port -> port !in graph.ioClasses && graph.implementedBy[port].orEmpty().any { it in graph.ioClasses } }
-        return Rings(output.layering.rings, ports.toSet())
     }
 }

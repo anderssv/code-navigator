@@ -98,6 +98,8 @@ cnavEffectsObserved      The static effects of every method next to what a test 
     --spans=<path> [--coverage=<path>] [--scope=all|prod|test]
 cnavDecisions            Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in
     [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--maxdepth=<N>] [--only=candidates]
+cnavEntryPoints          Every entry point with the choices that decide whether it changes something, split by where they are made (way in, core, way out), and the systems it changes
+    [--pattern=<name>] [--maxdepth=<N>] [--all] [--top=<N>]
 
 ## Git history (no compilation needed)
 
@@ -197,7 +199,7 @@ Parameters:
   --exclude=<regex>  (optional) Exclude results matching this regex
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
   --max-violations=<N>  (optional, default: 0) Max allowed violations before failing the build (used with fail-on-violation)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavAmbient
@@ -229,7 +231,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --target=class,method,field  (optional, default: class,method,field) Annotation targets to search (default: all)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavAnnotations --pattern=RestController
@@ -294,7 +296,7 @@ Parameters:
   --after=YYYY-MM-DD  (optional, default: 1 year ago) Only consider commits after this date
   --min-revs=<N>  (optional, default: 1) Min revisions to include
   --no-follow  (optional) Disable git rename tracking
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
@@ -340,7 +342,7 @@ Parameters:
   --maxdepth=<N>  (optional, default: 8) Max calls along a path
   --top=<N>  (optional, default: 50) Max entry points listed
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --branches=true  (optional, default: false) Show the branches (if/else, when, try/catch, ?:, loops, return/throw) each call sits in, with their conditions, read from Kotlin source
 
 Examples:
@@ -415,7 +417,7 @@ Use it when asking:
 Parameters:
   --ref=<git-ref>  (required) Git ref to compare against (branch, tag, or commit SHA)
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavChangedSince --ref=main
@@ -477,7 +479,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --jar=<path-or-artifact>  (optional) Scan a JAR file instead of project classes. Value: file path or artifact coordinate (group:name)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavClassDetail --pattern=ResetPasswordService
@@ -511,7 +513,7 @@ Parameters:
   --min-tcc=<0.0-1.0>  (optional, default: 0.0) Minimum Tight Class Cohesion to include a class
   --max-wmc=<N>  (optional, default: 2147483647) Maximum WMC (summed cyclomatic complexity) to include a class
   --max-cbo=<N>  (optional, default: 2147483647) Maximum CBO (coupling between objects) to include a class
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavClassMetrics
@@ -572,7 +574,7 @@ Parameters:
   --package-filter=<pkg>  (optional) Only include packages under this prefix
   --top=<N>  (optional, default: all) Max results
   --min-edges=<N>  (optional, default: 0) Minimum total edges (internal+external) to include a package
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -610,7 +612,7 @@ Parameters:
   --detail=true  (optional) Show individual call details
   --collapse-lambdas=false  (optional, default: true) Set false to show lambda classes separately
   --top=<N>  (optional, default: 50) Max results
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -660,7 +662,7 @@ Parameters:
   --maxdepth=<N>  (optional, default: 2) Max call tree depth (default: 2)
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
   --filter-synthetic=false  (optional, default: true) Set false to include synthetic methods (equals, hashCode, copy, componentN, etc.)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavContext --pattern=ResetPasswordService
@@ -697,7 +699,7 @@ Parameters:
   --max-changeset-size=<N>  (optional, default: 30) Skip commits touching more files
   --no-follow  (optional) Disable git rename tracking
   --top=<N>  (optional, default: 50) Max results
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavConverge
@@ -768,7 +770,7 @@ Parameters:
   --dsm-depth=<N>  (optional, default: 2) Package grouping depth
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
   --max-cycles=<N>  (optional, default: 0) Max allowed cycles before failing the build (used with fail-on-violation)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
@@ -815,7 +817,7 @@ Parameters:
   --exclude=<regex>  (optional) Exclude results matching this regex
   --classes-only=true  (optional) Show only unreferenced classes, skip dead methods
   --exclude-annotated=<ann1>,<ann2>  (optional) Exclude classes/methods bearing these annotations (simple names, comma-separated)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
   --treat-as-dead=<name>  (optional) Treat framework-annotated code as potentially dead (all frameworks protected by default). Available: cdi, grpc, jackson, jakarta, jaxrs, jpa, junit, ktor, microprofile, quarkus, spring, validation. Use ALL to remove all framework protections.
   --baseline=<path>  (optional) Path to a previous dead JSON output file. Shows diff: removed, remaining, and new dead code since baseline.
   --min-confidence=high|medium|low  (optional, default: low) Only show findings at or above this confidence level (high = strongest removal candidates, low = include framework-invoked maybes). Default: low (show all).
@@ -916,7 +918,7 @@ Parameters:
   --include-external=true  (optional, default: false) Include dependencies on classes outside the project
   --dsm-depth=<N>  (optional, default: 2) Package grouping depth
   --top=<N>  (optional, default: all) Max results
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavDistance
@@ -953,7 +955,7 @@ Parameters:
   --dsm-html=<path>  (optional) Write interactive HTML matrix to file
   --cycles=true  (optional) Show only cyclic dependencies with class-level edges
   --cycle=<pkgA>,<pkgB>  (optional) Show only the cycle between two specific packages
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
@@ -995,7 +997,7 @@ Use it when asking:
 Parameters:
   --top=<N>  (optional, default: 50) Max results
   --min-tokens=<N>  (optional, default: 50) Minimum duplicate token sequence length
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavDuplicates
@@ -1031,7 +1033,7 @@ Parameters:
   --changed-since=<git-ref>  (optional) Effects of every method changed since this git ref (committed or not), e.g. main for a review
   --maxdepth=<N>  (optional, default: 10) How deep to follow project methods
   --include-reads  (optional) Also list database reads
-  --scope=all|prod|test  (optional, default: prod) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavEffects --pattern=OrderService.approve
@@ -1067,7 +1069,7 @@ Use it when asking:
 Parameters:
   --spans=<path>  (required) The spans of a test run under the OpenTelemetry Java agent: a file or a directory (OTLP JSON, e.g. the logging-otlp exporter's output captured in the test reports)
   --coverage=<path>  (optional) The tests' JaCoCo XML report (jacocoTestReport): says which methods ran
-  --scope=all|prod|test  (optional, default: prod) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavEffectsObserved --spans=spans.jsonl
@@ -1085,6 +1087,50 @@ Notes:
 - Only what the agent instruments is seen (JDBC, common HTTP clients). Async work is followed by the agent's context propagation, not by cnav. Non-ASCII method names can't be listed in the agent's include setting.
 
 Related: cnavEffects, cnavImpact
+```
+
+## entry-points
+
+```
+## cnavEntryPoints
+
+Every entry point with the choices that decide whether it changes something, split by where they are made (way in, core, way out), and the systems it changes. Needs compiled classes.
+One line per entry point that changes something: how many choices decide whether it does, where those choices are made, and which systems it changes. The most choices on the way in come first.
+Way in is the outermost ring before the core is reached, core is everything inside it, way out is the outermost ring again, behind a port. Rings are those of cnavRings, with its corrections in cnav-config.json; without a ring boundary only the total is shown.
+A choice is an if, a when, a ?: or a ?. with a change in one of its arms, or after it when the arm returned or threw. It counts once, however many arms it has and however many changes it leads to. Choices that only decide a response, a log line or a read are left out.
+Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with --pattern, which also lists the choices.
+
+Use it when asking:
+- Which use cases are the hardest to test, and which have decisions outside the core?
+- Which requests touch more than one system, so that the second can fail after the first?
+
+Parameters:
+  --pattern=<name>  (optional) Only these, with their choices listed: part of a route (POST /orders), a class, or any Class.method
+  --maxdepth=<N>  (optional, default: 50) How deep to follow project methods
+  --all  (optional) Also list the entry points that change nothing
+  --top=<N>  (optional, default: 50) Max results
+
+Examples:
+  ./gradlew cnavEntryPoints
+  ./gradlew cnavEntryPoints --pattern=/orders
+  ./gradlew cnavEntryPoints --pattern=OrderController.submit
+
+JSON output (--format=json):
+  {"found": 24, "changing": 14, "ringsFound": true, "entryPoints": [{"name": "POST /orders", "method": "a.OrderRoutesKt.register", "sourceFile": "OrderRoutes.kt", "line": 12, "choices": {"total": 5, "wayIn": 2, "core": 2, "wayOut": 1, "list": [{"place": "IN|CORE|OUT", "sourceFile": "OrderRoutes.kt", "line": 14, "label": "if (amount == null)", "method": "a.OrderRoutesKt.register"}]}, "changes": [{"system": "SQL", "calls": ["a.JdbcOrders.save:20"]}], "changesOnGet": false, "cutShort": false}], "notes": [...]}
+
+Reading the results:
+- Choices on the way in are the ones to look at: use cnavDecisions on the same entry point to see whether they decide something the core should. Parsing and rejecting a request belongs there, and counts too.
+- Choices on the way out are often retries, caching and which credentials to use: the same adapter adds them to every entry point that uses it.
+- Two or more systems is a question, not a fault: what happens when the last one fails? Use cnavEffects to see the order.
+- A GET that changes something is marked when it writes to a database, an event or a mail. Redis, HTTP and remote calls are not marked: those are often a cache or a lookup.
+
+Notes:
+- Changes are what cnavEffects recognises, plus the project's own in cnav-config.json. An entry point whose change isn't recognised is missing from the list: --all shows those too.
+- A call that can't be told from a read by its name counts as a change: a lookup sent as a POST does.
+- A call through an interface counts the choices of every production implementation. Kotlin source only, and 'require'/'check' are not seen as choices.
+- Choices inside an inline function (a withAdminPoll { } wrapper with its own access check) are not counted: the compiler copies its body into the caller.
+
+Related: cnavDecisions, cnavEffects, cnavRings
 ```
 
 ## execute-plan
@@ -1137,7 +1183,7 @@ Parameters:
   --depth=<N>  (optional) Same as maxdepth: how many levels of callers/callees to follow
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
   --filter-synthetic=false  (optional, default: true) Set false to include synthetic methods (equals, hashCode, copy, componentN, etc.)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --max-implementors=<N>  (optional, default: 5) Max polymorphic implementors to expand per interface call site before collapsing the rest into a '+N more' note
   --branches=true  (optional, default: false) Show the branches (if/else, when, try/catch, ?:, loops, return/throw) each call sits in, with their conditions, read from Kotlin source
 
@@ -1183,7 +1229,7 @@ Parameters:
   --depth=<N>  (optional) Same as maxdepth: how many levels of callers/callees to follow
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
   --filter-synthetic=false  (optional, default: true) Set false to include synthetic methods (equals, hashCode, copy, componentN, etc.)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindCallers --pattern=resetPassword --maxdepth=3
@@ -1218,7 +1264,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --jar=<path-or-artifact>  (optional) Scan a JAR file instead of project classes. Value: file path or artifact coordinate (group:name)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindClass --pattern=Service
@@ -1251,7 +1297,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --kind=all|class|function|property|typealias  (optional, default: all) Restrict to a declaration kind: all (default), class (incl. interface/object/enum/annotation), function (incl. constructors), property, typealias
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindDeclaration --pattern=OrderService
@@ -1290,7 +1336,7 @@ Use it when asking:
 
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindInterfaces --pattern=Repository
@@ -1322,7 +1368,7 @@ Use it when asking:
 
 Parameters:
   --pattern=<regex>  (required) Regex to match against string constant values
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindStringConstant --pattern="http://"
@@ -1350,7 +1396,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --jar=<path-or-artifact>  (optional) Scan a JAR file instead of project classes. Value: file path or artifact coordinate (group:name)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavFindSymbol --pattern=resetPassword
@@ -1392,7 +1438,7 @@ Parameters:
   --line=<N>  (optional) Line in file: the method or class declared or running there
   --outside-package=<pkg>  (optional) Exclude callers inside this package
   --filter-synthetic=false  (optional, default: true) Set false to include synthetic methods (equals, hashCode, copy, componentN, etc.)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --group-by=none|file  (optional, default: none) Group results: none (default, per-reference) or file (collapse to one line per source file with count)
   --raw  (optional) Show raw bytecode-level output without collapsing
   --include-impls  (optional) When target is an interface, also search usages of implementors
@@ -1491,7 +1537,7 @@ Parameters:
   --line=<N>  (optional) Line in file: the method or class declared or running there
   --changed-since=<git-ref>  (optional) Impact of every method changed since this git ref (committed or not), e.g. main for a review
   --depth=<N>  (optional, default: 5) How many levels of callers to follow
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --verbose  (optional) Also list every entry-point annotation that is checked for
   --only=endpoints|tests|entry-points|impacted|changed|effects  (optional) Print only this list, one per line (JSON: an array), without markers: for scripts
 
@@ -1535,7 +1581,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --jar=<path-or-artifact>  (optional) Scan a JAR file instead of project classes. Value: file path or artifact coordinate (group:name)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavListClasses
@@ -1572,7 +1618,7 @@ Parameters:
   --include-external=true  (optional, default: false) Include dependencies on classes outside the project
   --exclude-annotated=<ann1>,<ann2>  (optional) Exclude classes/methods bearing these annotations (simple names, comma-separated)
   --treat-as-dead=<name>  (optional) Treat framework-annotated code as potentially dead (all frameworks protected by default). Available: cdi, grpc, jackson, jakarta, jaxrs, jpa, junit, ktor, microprofile, quarkus, spring, validation. Use ALL to remove all framework protections.
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
@@ -1698,7 +1744,7 @@ Parameters:
   --package-filter=<pkg>  (optional) Only include packages under this prefix
   --top=<N>  (optional, default: all) Max results
   --max-fan-in=<N>  (optional, default: 10) Exclude ubiquitous types with fan-in above this threshold from move suggestions
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
 
 Examples:
@@ -1739,7 +1785,7 @@ Parameters:
   --package=<regex>  (optional) Filter packages by regex
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
   --reverse=true  (optional) Show reverse dependencies
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -1778,7 +1824,7 @@ Parameters:
   --top=<N>  (optional, default: 50) Max results
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
   --collapse-lambdas=false  (optional, default: true) Set false to show lambda classes separately
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavRank
@@ -1902,7 +1948,7 @@ Parameters:
   --no-follow  (optional) Disable git rename tracking
   --exclude-annotated=<ann1>,<ann2>  (optional) Exclude classes/methods bearing these annotations (simple names, comma-separated)
   --treat-as-dead=<name>  (optional) Treat framework-annotated code as potentially dead (all frameworks protected by default). Available: cdi, grpc, jackson, jakarta, jaxrs, jpa, junit, ktor, microprofile, quarkus, spring, validation. Use ALL to remove all framework protections.
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavReport
@@ -1933,7 +1979,7 @@ Use it when asking:
 - Gate the build on layering regressions
 
 Parameters:
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --mode=removed  (required) REMOVED: rings has no modes. Both former modes (emergent, package) computed topological depth, not hexagonal rings. Passing this now fails with an explanation rather than silently analysing something else.
   --bootstrap-config  (optional) Generate a starting cnav-config.json based on emergent ring analysis — best-effort suggestions meant to be reviewed and tweaked before use
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
@@ -2011,7 +2057,7 @@ Parameters:
   --to-package=<pkg>  (required) Target package (dot-separated)
   --package-filter=<pkg>  (optional) Only include packages under this prefix
   --dsm-depth=<N>  (optional, default: 2) Package grouping depth
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --plan-file=<path>  (optional) JSON file with refactoring steps (simulates moves for analysis tasks, executes them for execute-plan)
 
 Examples:
@@ -2069,7 +2115,7 @@ Parameters:
   --include-external=true  (optional, default: false) Include dependencies on classes outside the project
   --dsm-depth=<N>  (optional, default: 0) Package grouping depth
   --top=<N>  (optional, default: all) Max results
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -2105,7 +2151,7 @@ Parameters:
   --top=<N>  (optional, default: all) Max results
   --max-fan-in=<N>  (optional, default: 10) Exclude ubiquitous types with fan-in above this threshold from move suggestions
   --min-group-size=<N>  (optional, default: 2) Minimum number of classes in a structure group
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavSuggestStructure
@@ -2175,7 +2221,7 @@ Parameters:
   --read-methods=<Iface.method1>,<Iface.method2>  (optional) Force these port methods (simple-interface-name.method, comma-separated) to be treated as reads for subject=adapters, overriding the name-heuristic
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
   --max-violations=<N>  (optional, default: 0) Max allowed violations before failing the build (used with fail-on-violation)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -2214,7 +2260,7 @@ Use it when asking:
 Parameters:
   --package=<regex>  (optional) Filter packages by regex
   --threshold=<N>  (optional, default: 1) Max number of consumer domains to still count as single-owner
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavTypeAffinity --package=com.example.domain
@@ -2240,7 +2286,7 @@ Use it when asking:
 Parameters:
   --pattern=<regex>  (required) Class/symbol name regex (camelCase-aware: MyService matches com.example.MyService)
   --project-only=false  (optional, default: true) Hide JDK/stdlib/library classes (default: on)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavTypeHierarchy --pattern=Service
@@ -2308,7 +2354,7 @@ Use it when asking:
 Parameters:
   --from-package=<pkg>  (required) Source package (dot-separated)
   --to-package=<pkg>  (required) Target package (dot-separated)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all (default), prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavWhyDepends --from-package=com.example.api --to-package=com.example.db

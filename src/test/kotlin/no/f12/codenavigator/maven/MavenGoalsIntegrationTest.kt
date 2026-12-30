@@ -330,4 +330,17 @@ class MavenGoalsIntegrationTest {
         assertEquals(0, run.exitCode, run.output)
         assertTrue("com.example.routes.UserRoute.handleReset" in run.output && "if (repository.findById(userId) == null)" in run.output, run.output)
     }
+
+    @Test
+    fun `entry-points lists a method's choices from source`() {
+        val project = freshProject()
+        val pom = File(project, "pom.xml")
+        compile(pom)
+        File(project, "cnav-config.json").writeText("""{"effects": {"Notification": ["*.UserService.sendResetNotification"]}}""")
+
+        val run = mvn(pom, goal("entry-points"), "-Dpattern=UserRoute.handleReset", "-Dformat=llm")
+
+        assertEquals(0, run.exitCode, run.output)
+        assertTrue("com.example.routes.UserRoute.handleReset" in run.output && "if (repository.findById(userId) == null)" in run.output, run.output)
+    }
 }

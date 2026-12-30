@@ -3,10 +3,13 @@
 ## Unreleased
 
 ### Added
+- **`cnavEntryPoints`** (`mvn cnav:entry-points`): every entry point (Ktor route, web/schedule/listener method) that changes something, with how many choices decide whether it does, split into way in, core and way out, and the systems it changes. The most choices on the way in come first; a GET that writes is marked. `--pattern` lists the choices of one route, class or method.
 - **More libraries in `cnavEffects`, `cnavImpact` and `cnavEffectsObserved`:** Redis (Jedis, Lettuce, Spring Data Redis), MongoDB, Cosmos DB, Azure Tables, Elasticsearch/OpenSearch, Cassandra, Hibernate, R2DBC, Vert.x SQL, kotliquery, Spring Data templates; Apache HttpClient 4 and 5, JAX-RS client, Retrofit, `HttpURLConnection`, Google and Vert.x HTTP clients; Event Grid, Azure queues, JMS, RabbitMQ, Pulsar, NATS, Pub/Sub; gRPC, SOAP `Dispatch`, LDAP, AWS SDK v1; mail as its own kind. The libraries come from the OpenTelemetry agent's list, the rules are the calls a project writes.
 - **"No effect rule for these libraries"** names I/O libraries cnav knows of but has no rule for (Slack, Kubernetes, JDBI, …), so a gap doesn't look like "no effects". JSON: `librariesWithoutRule`.
 
 ### Fixed
+- **`cnavCycles` with tests in scope no longer reports loops that cannot exist**: a test beside its slice that boots the app made the package look like it depended on itself through the root. Production and test code are now analysed as separate nodes, so only real cycles (in production, or among tests) are reported.
+- **One scope rule for every task**: a task's own default (`cnavDead`, `cnavEffects`, `cnavEffectsObserved`: prod) is what its help says and what runs, through one `TaskDef.scope`. `cnavDead` documented all but ran prod; the generic scope text no longer claims "all (default)".
 - **Calls on a project type that inherits from a library type** (`OrderRepository : JpaRepository`) are recognised as the library's, including methods redeclared without a body (`findByName`).
 - **A body written in an abstract class** is followed when an implementation doesn't replace it.
 - **"Calls into libraries with no recognised effect"** no longer names methods whose effects were only cut by the depth limit, nor metrics and tracing calls.

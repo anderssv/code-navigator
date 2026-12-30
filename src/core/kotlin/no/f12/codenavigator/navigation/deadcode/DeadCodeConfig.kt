@@ -41,16 +41,12 @@ data class DeadCodeConfig(
                 modifierAnnotated = mergedModifiers,
                 supertypeEntryPoints = supertypes,
                 receiverTypeEntryPoints = receiverTypes,
-                scope = parseDeadCodeScope(properties),
+                scope = TaskRegistry.DEAD.scope(properties),
                 format = ParamDef.parseFormat(properties),
                 baseline = TaskRegistry.BASELINE.parseFrom(properties),
                 minConfidence = DeadCodeConfidence.parse(TaskRegistry.MIN_CONFIDENCE.parseFrom(properties)),
                 ignoreSuppress = !TaskRegistry.INCLUDE_SUPPRESSED.parseFrom(properties),
             )
-        }
-        private fun parseDeadCodeScope(properties: Map<String, String?>): Scope {
-            val explicit = properties["scope"]
-            return if (explicit == null) Scope.PROD else Scope.parse(explicit)
         }
     }
 }

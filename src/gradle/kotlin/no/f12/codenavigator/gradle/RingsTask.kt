@@ -20,7 +20,7 @@ import java.io.File
 @DisableCachingByDefault(because = "Produces console output only")
 abstract class RingsTask : WorkspaceAnalysisTask() {
 
-    @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
     @get:Internal
     var scope: String? = null
 
@@ -75,7 +75,7 @@ abstract class RingsTask : WorkspaceAnalysisTask() {
         }
 
         val format = ParamDef.parseFormat(props)
-        val scopeVal = Scope.parse(props["scope"])
+        val scopeVal = TaskRegistry.RINGS.scope(props)
         val bootstrap = no.f12.codenavigator.registry.TaskRegistry.BOOTSTRAP_CONFIG.parseFrom(props)
         val failOnViolationVal = TaskRegistry.FAIL_ON_VIOLATION.parseFrom(props)
         val maxViolationsVal = TaskRegistry.MAX_VIOLATIONS.parseFrom(props)

@@ -24,7 +24,7 @@ abstract class EffectsObservedTask : CodeNavigatorTask() {
     @get:Internal
     var coverage: String? = null
 
-    @Option(option = "scope", description = "Source set: prod (default), all, test")
+    @Option(option = "scope", description = "Source set: all, prod (production only), test (default: prod)")
     @get:Internal
     var scope: String? = null
 

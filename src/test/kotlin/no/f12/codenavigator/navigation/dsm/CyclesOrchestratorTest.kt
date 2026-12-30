@@ -60,6 +60,23 @@ class CyclesOrchestratorTest {
     }
 
     @Test
+    fun `a test beside its slice that boots the app is not a cycle, but a loop among tests is`() {
+        val prod = tempDir.resolve("prod").toFile().also { it.mkdirs() }
+        val test = tempDir.resolve("test").toFile().also { it.mkdirs() }
+        TestClassWriter.writeClassWithCalls(prod, "com/example/app/Routes", "Routes.kt", "wire", listOf(Call("com/example/api/Controller", "handle", "()V")))
+        TestClassWriter.writeClassWithCalls(prod, "com/example/api/Controller", "Controller.kt", "handle", emptyList())
+        TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/app/Routes", "wire", "()V")))
+        val dirs = listOf(prod to SourceSet.MAIN, test to SourceSet.TEST)
+
+        assertTrue(CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile).details.isEmpty())
+
+        TestClassWriter.writeClassWithCalls(test, "com/example/app/AppTestHelper", "AppTestHelper.kt", "help", listOf(Call("com/example/api/ControllerTest", "boot", "()V")))
+        TestClassWriter.writeClassWithCalls(test, "com/example/api/ControllerTest", "ControllerTest.kt", "boot", listOf(Call("com/example/app/AppTestHelper", "help", "()V")))
+        val loop = CyclesOrchestrator.run(config(), dirs, emptyList(), reportFile)
+        assertEquals(1, loop.details.size, loop.details.toString())
+    }
+
+    @Test
     fun `retains module provenance for packages in a cross-module cycle`() {
         val controller = ClassName("com.example.api.Controller")
         val service = ClassName("com.example.service.Service")

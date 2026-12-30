@@ -45,12 +45,36 @@ object CyclesOrchestrator {
     ): CyclesOutput {
         val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
         val projectClasses = scanProjectClasses(classDirectories)
+        val displayPrefix = RootPackageDetector.detectFromClassNames(projectClasses.toList())
+
+        // Production never depends on test code, so no cycle can mix them. Merged into one node per package, a test
+        // beside its slice that boots the app would look like a loop through the root.
+        val sourceSets = taggedDirs.map { it.second }.toSet()
+        if (config.scope == Scope.ALL && SourceSet.MAIN in sourceSets && SourceSet.TEST in sourceSets) {
+            val parts = listOf(Scope.PROD, Scope.TEST).map { scope -> analyse(config.copy(scope = scope), taggedDirs, plan, reportFile, modulesOfClass, displayPrefix) }
+            val details = parts.flatMap { it.details }
+            val resolver = SourceSetResolver.from(taggedDirs)
+            val testInvolvement = if (details.isEmpty()) null else TestInvolvement.count(details.flatMap { it.edges }.flatMap { it.classEdges }) { resolver.sourceSetOf(it) }
+            return CyclesOutput(details, displayPrefix, testInvolvement, parts.mapNotNull { it.skippedFileWarning }.firstOrNull(), parts.map { it.moduleLabels }.fold(emptyMap()) { acc, m -> acc + m })
+        }
+        return analyse(config, taggedDirs, plan, reportFile, modulesOfClass, displayPrefix)
+    }
+
+    private fun analyse(
+        config: CyclesConfig,
+        taggedDirs: List<Pair<File, SourceSet>>,
+        plan: List<PlanStep>,
+        reportFile: File,
+        modulesOfClass: Map<ClassName, Set<String>>,
+        displayPrefix: PackageName,
+    ): CyclesOutput {
+        val classDirectories = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }.map { it.first }
+        val projectClasses = scanProjectClasses(classDirectories)
 
         val result = DsmDependencyExtractor.extract(classDirectories, projectClasses, config.packageFilter, config.includeExternal, filterTargets = true)
         val skippedFileWarning = SkippedFileReporter.report(result.skippedFiles, reportFile)
         val dependencies = PlanMutator.apply(result.data, plan)
 
-        val displayPrefix = RootPackageDetector.detectFromClassNames(projectClasses.toList())
         val matrix = DsmMatrixBuilder.build(dependencies, displayPrefix, config.depth)
 
         val adjacency = CycleDetector.adjacencyMapFrom(matrix)

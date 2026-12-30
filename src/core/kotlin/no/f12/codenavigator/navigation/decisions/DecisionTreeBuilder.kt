@@ -11,6 +11,7 @@ import no.f12.codenavigator.navigation.branches.Exit
 import no.f12.codenavigator.navigation.branches.ExitKind
 import no.f12.codenavigator.navigation.branches.FunctionBranches
 import no.f12.codenavigator.navigation.branches.LambdaBody
+import no.f12.codenavigator.navigation.branches.exits
 import no.f12.codenavigator.navigation.effects.OrderedCall
 import no.f12.codenavigator.navigation.effects.OrderedCalls
 import no.f12.codenavigator.navigation.ktor.Endpoint
@@ -139,7 +140,7 @@ class DecisionTreeBuilder(
                         val calledInBefore = calledIn
                         val choices = choices(arms)
                         i += arms.size
-                        val leaves = arms.any(::exits)
+                        val leaves = arms.any(Branch::exits)
                         val rest = if (leaves) place(items.drop(i), insideChoice) else emptyList()
                         out += marked(choices, arms, rest, calledInBefore)
                         if (rest.isNotEmpty()) out += DecisionNode.Otherwise(rest)
@@ -285,7 +286,6 @@ class DecisionTreeBuilder(
 
     private companion object {
         val DECISIONS = setOf(BranchKind.IF, BranchKind.ELSE, BranchKind.WHEN, BranchKind.WHEN_ENTRY)
-        val CONDITIONAL = DECISIONS + BranchKind.ELVIS + BranchKind.SAFE_CALL + BranchKind.CATCH
         val HTTP_VERBS = setOf("get", "post", "put", "delete", "patch", "head", "options")
         const val MAX_STEPS = 50_000
         val GENERATED = Regex("""(get|set|is)[A-Z].*|component\d+|copy|hashCode|equals|toString""")
@@ -299,16 +299,6 @@ class DecisionTreeBuilder(
             if (first.kind != BranchKind.IF) return listOf(first)
             val more = items.drop(start + 1).takeWhile { it is Branch && (it.kind == BranchKind.ELSE || it.label.startsWith("else if")) }
             return listOf(first) + more.map { it as Branch }
-        }
-
-        fun exits(arm: Branch): Boolean = when (arm.kind) {
-            BranchKind.WHEN -> arm.children.any { it is Branch && exits(it) }
-            in CONDITIONAL -> when (val last = arm.children.lastOrNull()) {
-                is Exit -> true
-                is LambdaBody -> last.children.lastOrNull().let { it is Exit && it.kind == ExitKind.RETURN && !it.text.startsWith("return@") }
-                else -> false
-            }
-            else -> false
         }
     }
 }

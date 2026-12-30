@@ -39,7 +39,7 @@ abstract class DeadCodeTask : WorkspaceAnalysisTask() {
     @get:Internal
     var excludeAnnotated: String? = null
 
-    @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only); default: prod")
     @get:Internal
     var scope: String? = null
 

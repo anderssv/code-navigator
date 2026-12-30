@@ -23,7 +23,7 @@ abstract class TypeAffinityTask : CodeNavigatorTask() {
     @get:Internal
     var threshold: String? = null
 
-    @Option(option = "scope", description = "Filter by source set: all (default), prod (production only), test (test only)")
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
     @get:Internal
     var scope: String? = null
 
@@ -39,7 +39,7 @@ abstract class TypeAffinityTask : CodeNavigatorTask() {
         val props = extension.resolveProperties(TaskRegistry.TYPE_AFFINITY.enhanceProperties(buildOptionsMap()))
 
         val config = TypeAffinityConfig.parse(props)
-        val scopeVal = Scope.parse(props["scope"])
+        val scopeVal = TaskRegistry.TYPE_AFFINITY.scope(props)
 
         val taggedDirs = project.taggedClassDirectories()
         val reportFile = File(project.layout.buildDirectory.asFile.get(), "cnav/skipped-files.txt")

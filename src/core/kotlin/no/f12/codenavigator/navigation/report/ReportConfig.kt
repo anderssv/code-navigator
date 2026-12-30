@@ -25,7 +25,7 @@ data class ReportConfig(
 ) {
     companion object {
         fun parse(properties: Map<String, String?>): ReportConfig = ReportConfig(
-            scope = Scope.parse(properties["scope"]),
+            scope = TaskRegistry.REPORT.scope(properties),
             packageFilter = properties["package-filter"]?.let { PackageName(it) },
             top = TaskRegistry.TOP.copy(defaultValue = "20").parseFrom(properties),
             deadCode = DeadCodeConfig.parse(properties),

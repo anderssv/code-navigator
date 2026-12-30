@@ -37,7 +37,7 @@ class TypeAffinityMojo : AbstractMojo() {
         project.checkStaleness(log)
 
         val config = TypeAffinityConfig.parse(TaskRegistry.TYPE_AFFINITY.enhanceProperties(project.applyConfigDefaults(TaskRegistry.TYPE_AFFINITY, buildPropertyMap())))
-        val scopeVal = Scope.parse(buildPropertyMap()["scope"])
+        val scopeVal = TaskRegistry.TYPE_AFFINITY.scope(buildPropertyMap())
 
         val taggedDirs = project.taggedClassDirectories()
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")

@@ -49,7 +49,7 @@ abstract class EffectsTask @Inject constructor(
     @get:Internal
     var includeReads: Boolean = false
 
-    @Option(option = "scope", description = "Source set: prod (default), all, test")
+    @Option(option = "scope", description = "Source set: all, prod (production only), test (default: prod)")
     @get:Internal
     var scope: String? = null
 

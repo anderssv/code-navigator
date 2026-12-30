@@ -19,7 +19,7 @@ data class ClassMetricsConfig(
             minTcc = TaskRegistry.MIN_TCC.parseFrom(properties),
             maxWmc = TaskRegistry.MAX_WMC.parseFrom(properties),
             maxCbo = TaskRegistry.MAX_CBO.parseFrom(properties),
-            scope = Scope.parse(properties["scope"]),
+            scope = TaskRegistry.CLASS_METRICS.scope(properties),
             format = ParamDef.parseFormat(properties),
         )
     }
