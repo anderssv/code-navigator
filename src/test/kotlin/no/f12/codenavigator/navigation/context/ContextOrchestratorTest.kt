@@ -72,4 +72,20 @@ class ContextOrchestratorTest {
 
         assertTrue(output.skippedFileWarnings.isEmpty())
     }
+
+    @Test
+    fun `scope leaves out implementors in the other source set`() {
+        val testDir = tempDir.resolve("test-classes").toFile().apply { mkdirs() }
+        TestClassWriter.writeClassFile(classesDir, "com/example/Orders", "Orders.kt", access = org.objectweb.asm.Opcodes.ACC_PUBLIC or org.objectweb.asm.Opcodes.ACC_INTERFACE or org.objectweb.asm.Opcodes.ACC_ABSTRACT)
+        TestClassWriter.writeClassFile(classesDir, "com/example/JdbcOrders", "JdbcOrders.kt", interfaces = arrayOf("com/example/Orders"))
+        TestClassWriter.writeClassFile(testDir, "com/example/OrdersFake", "OrdersFake.kt", interfaces = arrayOf("com/example/Orders"))
+        val dirs = listOf(classesDir to SourceSet.MAIN, testDir to SourceSet.TEST)
+
+        fun implementors(scope: Scope) = ContextOrchestrator.run(config("example.Orders$").copy(scope = scope), dirs, cacheDir)
+            .results.single().implementors.map { it.className.simpleName() }.toSet()
+
+        assertEquals(setOf("JdbcOrders", "OrdersFake"), implementors(Scope.ALL))
+        assertEquals(setOf("JdbcOrders"), implementors(Scope.PROD))
+        assertEquals(setOf("OrdersFake"), implementors(Scope.TEST))
+    }
 }

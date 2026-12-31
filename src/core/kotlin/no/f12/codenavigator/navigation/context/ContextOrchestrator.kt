@@ -78,6 +78,7 @@ object ContextOrchestrator {
             )
 
             val implementors = interfaceRegistry.implementorsOf(classDetail.className)
+                .filter { config.scope.matchesSourceSet(graph.sourceSetOf(it.className) ?: SourceSet.MAIN) }
             val implementedInterfaces = interfaceRegistry.interfacesOf(classDetail.className).sorted().toList()
 
             ContextBuilder.build(

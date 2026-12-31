@@ -15,6 +15,8 @@ data class GitCommit(
     val date: LocalDate,
     val author: String,
     val files: List<FileChange>,
+    /** How many files the commit changed, also when [files] holds only those in scope. */
+    val changesetSize: Int = files.map { it.path }.distinct().size,
 )
 
 object GitLogParser {
@@ -28,7 +30,7 @@ object GitLogParser {
                 !no.f12.codenavigator.git.Git.isBuildOutput(file.path)
             }
             if (filtered.isEmpty()) null
-            else commit.copy(files = filtered)
+            else GitCommit(commit.hash, commit.date, commit.author, filtered)
         }
 
     fun parse(input: String): List<GitCommit> {

@@ -1213,6 +1213,19 @@ class TaskRegistryTest {
     }
 
     @Test
+    fun `every query takes a scope, or is about something no source set divides`() {
+        val without = mapOf(
+            "help" to "text", "agent-help" to "text", "config-help" to "text", "version" to "the plugin itself",
+            "test-coupling" to "subject picks tests or adapters",
+            "test-alignment" to "compares tests with the production code they test",
+        )
+
+        val queries = TaskRegistry.ALL_TASKS.filter { it.kind == TaskKind.QUERY }
+
+        assertEquals(without.keys, queries.filter { TaskRegistry.SCOPE !in it.params }.map { it.goal }.toSet())
+    }
+
+    @Test
     fun `an explicit scope wins over the task's default`() {
         assertEquals(no.f12.codenavigator.navigation.types.Scope.TEST, TaskRegistry.EFFECTS.scope(mapOf("scope" to "test")))
         assertEquals(no.f12.codenavigator.navigation.types.Scope.ALL, TaskRegistry.DEAD.scope(mapOf("scope" to "all")))

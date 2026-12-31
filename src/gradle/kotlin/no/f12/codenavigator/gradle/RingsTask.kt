@@ -90,7 +90,7 @@ abstract class RingsTask : WorkspaceAnalysisTask() {
         }
 
         logger.quiet(OutputWrapper.wrap(output, format))
-        (analysis as? RingsAnalysis.Hexagonal)?.let { reportComparison("rings", props, RunMetrics.rings(it.output), format) }
+        (analysis as? RingsAnalysis.Hexagonal)?.let { reportComparison("rings", props + ("scope" to scopeVal.name.lowercase()), RunMetrics.rings(it.output), format) }
 
         if (failOnViolationVal && violationCount > maxViolationsVal) {
             throw GradleException("cnavRings found $violationCount violation(s), exceeding --max-violations=$maxViolationsVal")

@@ -40,7 +40,12 @@ abstract class ChangeCouplingTask : CodeNavigatorTask() {
     @get:Internal
     var noFollow: Boolean = false
 
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         after?.let { put("after", it) }
         minSharedRevs?.let { put("min-shared-revs", it) }
         minCoupling?.let { put("min-coupling", it) }
@@ -55,7 +60,7 @@ abstract class ChangeCouplingTask : CodeNavigatorTask() {
             TaskRegistry.COUPLING.enhanceProperties(buildOptionsMap()),
         )
 
-        val pairs = CouplingOrchestrator.run(config, project.projectDir)
+        val pairs = CouplingOrchestrator.run(config, project.projectDir, project.historySourceRoots())
 
         if (pairs.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No coupling found."))

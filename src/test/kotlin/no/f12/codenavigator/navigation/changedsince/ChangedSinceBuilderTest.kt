@@ -1,5 +1,8 @@
 package no.f12.codenavigator.navigation.changedsince
 
+import no.f12.codenavigator.navigation.types.SourceSet
+import no.f12.codenavigator.navigation.types.Scope
+import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
 import no.f12.codenavigator.navigation.*
 
 import no.f12.codenavigator.navigation.types.ClassName
@@ -145,5 +148,21 @@ class ChangedSinceBuilderTest {
         assertEquals(ClassName("com.example.Lonely"), result[1].className)
         assertEquals(3, result[0].callers.size)
         assertEquals(1, result[1].callers.size)
+    }
+
+    @Test
+    fun `scope leaves out changed classes and callers in the other source set`(@org.junit.jupiter.api.io.TempDir dir: java.io.File) {
+        val main = java.io.File(dir, "main").apply { mkdirs() }
+        val test = java.io.File(dir, "test").apply { mkdirs() }
+        for (name in listOf("Service", "Repo", "Controller")) TestClassWriter.writeClassFile(main, "p/$name", "$name.kt")
+        for (name in listOf("ServiceTest", "RepoTest", "RepoTest2")) TestClassWriter.writeClassFile(test, "p/$name", "$name.kt")
+        val sourceSets = SourceSetResolver.from(listOf(main to SourceSet.MAIN, test to SourceSet.TEST))
+        fun impact(name: String, vararg callers: String) = ChangedClassImpact(ClassName("p.$name"), "$name.kt", callers.map { MethodRef(ClassName("p.$it"), "run") }.toSet())
+        val impacts = listOf(impact("Repo", "RepoTest", "RepoTest2"), impact("Service", "Controller", "ServiceTest"), impact("ServiceTest"))
+
+        val prod = impacts.inScope(Scope.PROD, sourceSets).map { it.className.simpleName() to it.callers.map { c -> c.className.simpleName() } }
+
+        assertEquals(listOf("Service" to listOf("Controller"), "Repo" to emptyList()), prod)
+        assertEquals(listOf(ClassName("p.ServiceTest")), impacts.inScope(Scope.TEST, sourceSets).map { it.className })
     }
 }

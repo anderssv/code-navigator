@@ -1,5 +1,6 @@
 package no.f12.codenavigator.analysis
 
+import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.registry.ParamDef
 import no.f12.codenavigator.registry.TaskRegistry
 import no.f12.codenavigator.config.OutputFormat
@@ -10,6 +11,7 @@ data class HotspotConfig(
     val minRevs: Int,
     val top: Int,
     val followRenames: Boolean,
+    val scope: Scope,
     val format: OutputFormat,
 ) {
     companion object {
@@ -18,6 +20,7 @@ data class HotspotConfig(
             minRevs = TaskRegistry.MIN_REVS.parseFrom(properties),
             top = TaskRegistry.TOP.parseFrom(properties),
             followRenames = !TaskRegistry.NO_FOLLOW.parseFrom(properties),
+            scope = TaskRegistry.HOTSPOTS.scope(properties),
             format = ParamDef.parseFormat(properties),
         )
     }

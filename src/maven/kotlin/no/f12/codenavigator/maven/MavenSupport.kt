@@ -33,6 +33,20 @@ fun MavenProject.testSourceRoots(): List<File> =
 
 fun MavenProject.allSourceRoots(): List<File> = distinctExisting(mainSourceRoots() + testSourceRoots())
 
+/** This module's source roots, each with the source set it holds. */
+fun MavenProject.taggedSourceRoots(): List<Pair<File, SourceSet>> =
+    mainSourceRoots().map { it to SourceSet.MAIN } + testSourceRoots().map { it to SourceSet.TEST }
+
+/** The source and resource roots git history can name from this module: its own and those of the modules under it. */
+fun MavenProject.historySourceRoots(): List<Pair<File, SourceSet>> {
+    val modules = listOf(this) + collectedProjects.orEmpty().map { it as MavenProject }
+    return modules.flatMap { module ->
+        module.taggedSourceRoots() +
+            module.build.resources.map { File((it as org.apache.maven.model.Resource).directory) to SourceSet.MAIN } +
+            module.build.testResources.map { File((it as org.apache.maven.model.Resource).directory) to SourceSet.TEST }
+    }
+}
+
 private fun distinctExisting(dirs: List<File>): List<File> =
     dirs.filter { it.isDirectory }.distinctBy { it.canonicalPath }
 

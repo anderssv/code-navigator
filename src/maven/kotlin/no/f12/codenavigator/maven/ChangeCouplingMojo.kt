@@ -40,10 +40,13 @@ class ChangeCouplingMojo : AbstractMojo() {
     @Parameter(property = "top")
     private var top: String? = null
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = ChangeCouplingConfig.parse(TaskRegistry.COUPLING.enhanceProperties(project.applyConfigDefaults(TaskRegistry.COUPLING, buildPropertyMap())))
 
-        val pairs = CouplingOrchestrator.run(config, project.basedir)
+        val pairs = CouplingOrchestrator.run(config, project.basedir, project.historySourceRoots())
 
         if (pairs.isEmpty()) {
             println(OutputWrapper.emptyResult(config.format, "No coupling found."))
@@ -60,6 +63,7 @@ class ChangeCouplingMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         minSharedRevs?.let { put("min-shared-revs", it) }

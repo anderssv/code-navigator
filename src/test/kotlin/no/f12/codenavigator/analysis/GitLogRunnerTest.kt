@@ -1,5 +1,6 @@
 package no.f12.codenavigator.analysis
 
+import no.f12.codenavigator.navigation.types.Scope
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.LocalDate
@@ -43,7 +44,7 @@ class GitLogRunnerTest {
         File(tempDir, "Bar.kt").writeText("class Bar")
         commitAll(tempDir, "Update Foo, add Bar", "2024-06-15T12:00:00")
 
-        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1))
+        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1), scope = Scope.ALL, sourceRoots = emptyList())
 
         assertEquals(2, commits.size)
 
@@ -73,7 +74,7 @@ class GitLogRunnerTest {
         commitAll(tempDir, "New", "2024-06-01T12:00:00")
 
         // --after is exclusive: strictly after 2023-06-01, so the 2023-01-01 commit is excluded
-        val commits = GitLogRunner.run(tempDir, LocalDate.of(2023, 6, 1))
+        val commits = GitLogRunner.run(tempDir, LocalDate.of(2023, 6, 1), scope = Scope.ALL, sourceRoots = emptyList())
 
         assertEquals(1, commits.size)
         assertEquals(1, commits[0].files.size)
@@ -90,7 +91,7 @@ class GitLogRunnerTest {
         git(tempDir, "mv", "OldName.kt", "NewName.kt")
         commitAll(tempDir, "Rename file", "2024-06-02T12:00:00")
 
-        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1))
+        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1), scope = Scope.ALL, sourceRoots = emptyList())
 
         val renameCommit = commits.first()
         val filePaths = renameCommit.files.map { it.path }.toSet()
@@ -108,7 +109,7 @@ class GitLogRunnerTest {
         git(tempDir, "mv", "OldName.kt", "NewName.kt")
         commitAll(tempDir, "Rename file", "2024-06-02T12:00:00")
 
-        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1), followRenames = false)
+        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1), followRenames = false, scope = Scope.ALL, sourceRoots = emptyList())
 
         val renameCommit = commits.first()
         val filePaths = renameCommit.files.map { it.path }.toSet()
@@ -126,7 +127,7 @@ class GitLogRunnerTest {
         File(tempDir, "build/output.txt").writeText("generated")
         commitAll(tempDir, "Add source and build output", "2024-06-01T12:00:00")
 
-        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1))
+        val commits = GitLogRunner.run(tempDir, LocalDate.of(2024, 1, 1), scope = Scope.ALL, sourceRoots = emptyList())
 
         assertEquals(1, commits.size)
         val filePaths = commits[0].files.map { it.path }.toSet()

@@ -1,5 +1,7 @@
 package no.f12.codenavigator.navigation.relations.hierarchy
 
+import no.f12.codenavigator.navigation.types.Scope
+import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
 import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.navigation.relations.implementors.ImplementorInfo
 import no.f12.codenavigator.navigation.relations.implementors.InterfaceRegistry
@@ -26,6 +28,11 @@ data class TypeHierarchyResult(
     val supertypes: List<SupertypeInfo>,
     val implementors: List<ImplementorInfo>,
 )
+
+/** The matches in [scope], each with its implementors in [scope]. */
+fun List<TypeHierarchyResult>.inScope(scope: Scope, sourceSets: SourceSetResolver): List<TypeHierarchyResult> =
+    filter { sourceSets.isIn(scope, it.className) }
+        .map { it.copy(implementors = it.implementors.filter { impl -> sourceSets.isIn(scope, impl.className) }) }
 
 object TypeHierarchyBuilder {
 

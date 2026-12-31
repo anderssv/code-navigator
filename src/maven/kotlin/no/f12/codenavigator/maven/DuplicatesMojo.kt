@@ -6,7 +6,6 @@ import no.f12.codenavigator.analysis.DuplicateConfig
 import no.f12.codenavigator.analysis.DuplicateFormatter
 import no.f12.codenavigator.analysis.DuplicateScanner
 import no.f12.codenavigator.formatting.OutputWrapper
-import no.f12.codenavigator.navigation.types.SourceSet
 import no.f12.codenavigator.registry.TaskRegistry
 import org.apache.maven.plugin.AbstractMojo
 import org.apache.maven.plugins.annotations.Mojo
@@ -36,8 +35,7 @@ class DuplicatesMojo : AbstractMojo() {
     override fun execute() {
         val config = DuplicateConfig.parse(TaskRegistry.DUPLICATES.enhanceProperties(project.applyConfigDefaults(TaskRegistry.DUPLICATES, buildPropertyMap())))
 
-        val existingRoots = project.mainSourceRoots().map { it to SourceSet.MAIN } +
-            project.testSourceRoots().map { it to SourceSet.TEST }
+        val existingRoots = project.taggedSourceRoots()
 
         val groups = DuplicateScanner.scan(existingRoots, config.minTokens, config.top, config.scope)
 

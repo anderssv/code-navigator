@@ -68,8 +68,7 @@ reproduced; watch for it.
   pinned by tests, but hides real dead code).
 - `--baseline` is skipped when nothing is dead, so "N removed" never shows; Gradle and Maven resolve its path
   differently.
-- ambient defaults to scope=all, so `--domain` also checks test classes and can fail `--fail-on-violation` builds;
-  test-coupling ignores `--scope`.
+- ambient defaults to scope=all, so `--domain` also checks test classes and can fail `--fail-on-violation` builds.
 - Old items folded in, with their notes:
   - "Meta-annotation traversal": `@RestController` → `@Controller` → `@Component`, so excluding `Component` doesn't
     exclude `@RestController`. Resolve meta-annotations transitively from the annotation classes on the classpath
@@ -91,7 +90,7 @@ reproduced; watch for it.
 - Collapse lambda/coroutine bodies into their source method in every call tree (`CallGraph.sourceMethodOf`, used by
   impact and find-string-constant already).
 - Old items folded in: "`why-depends` ignores `format=json`/`llm`" (both still call `format`), "`--owner-class`
-  missing from `cnavFindCallers`", "`cnavSize` rejects `--scope`", "Consistent `--project-only` support across all
+  missing from `cnavFindCallers`", "Consistent `--project-only` support across all
   tasks".
 
 ### Ktor endpoints: more route shapes

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.gradle
 
+import no.f12.codenavigator.navigation.relations.hierarchy.inScope
 import no.f12.codenavigator.config.OutputFormat
 
 import no.f12.codenavigator.registry.BuildTool
@@ -69,7 +70,7 @@ abstract class TypeHierarchyTask : CodeNavigatorTask() {
             config.projectOnly,
             classpath,
         )
-        val results = allResults.filter { resolver.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
+        val results = allResults.inScope(config.scope, resolver)
 
         if (results.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No classes found matching '${config.pattern}'"))

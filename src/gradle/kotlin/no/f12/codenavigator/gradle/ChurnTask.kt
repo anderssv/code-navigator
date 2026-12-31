@@ -29,7 +29,12 @@ abstract class ChurnTask : CodeNavigatorTask() {
     @get:Internal
     var noFollow: Boolean = false
 
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         after?.let { put("after", it) }
         top?.let { put("top", it) }
         if (noFollow) put("no-follow", "true")
@@ -41,7 +46,7 @@ abstract class ChurnTask : CodeNavigatorTask() {
             TaskRegistry.CHURN.enhanceProperties(buildOptionsMap()),
         )
 
-        val commits = GitLogRunner.run(project.projectDir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.projectDir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val churn = ChurnBuilder.build(commits, config.top)
 
         if (churn.isEmpty()) {

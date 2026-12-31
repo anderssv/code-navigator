@@ -13,21 +13,6 @@ fun Project.taggedClassDirectories(): List<Pair<File, SourceSet>> {
     return AnalysisWorkspaceResolver.resolve(this).taggedClassDirectories()
 }
 
-fun Project.sourceDirectories(): List<File> {
-    val sourceSets = extensions.getByType(SourceSetContainer::class.java)
-    val dirs = mutableListOf<File>()
-
-    for (sourceSet in sourceSets) {
-        for (dir in sourceSet.allSource.srcDirs) {
-            if (dir.exists()) {
-                dirs.add(dir)
-            }
-        }
-    }
-
-    return dirs
-}
-
 fun Project.taggedSourceDirectories(): List<Pair<File, SourceSet>> {
     val sourceSets = extensions.getByType(SourceSetContainer::class.java)
     val result = mutableListOf<Pair<File, SourceSet>>()
@@ -44,6 +29,16 @@ fun Project.taggedSourceDirectories(): List<Pair<File, SourceSet>> {
 
     return result
 }
+
+/** Every source root of this project. A source set of its own (integrationTest, testFixtures) is test code when its name says so. */
+fun Project.taggedSourceRoots(): List<Pair<File, SourceSet>> =
+    extensions.findByType(SourceSetContainer::class.java).orEmpty().flatMap { sourceSet ->
+        val tag = if (sourceSet.name.contains("test", ignoreCase = true)) SourceSet.TEST else SourceSet.MAIN
+        sourceSet.allSource.srcDirs.map { it to tag }
+    }
+
+/** The source roots git history can name from this project: its own and those of the other modules in the build. */
+fun Project.historySourceRoots(): List<Pair<File, SourceSet>> = buildProjects().flatMap { it.taggedSourceRoots() }
 
 /**
  * Resolves a `--jar` value to a [File].

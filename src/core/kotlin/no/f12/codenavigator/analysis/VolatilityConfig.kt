@@ -1,5 +1,6 @@
 package no.f12.codenavigator.analysis
 
+import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.registry.ParamDef
 import no.f12.codenavigator.registry.TaskRegistry
@@ -10,6 +11,7 @@ data class VolatilityConfig(
     val top: Int,
     val minRevs: Int,
     val followRenames: Boolean,
+    val scope: Scope,
     val format: OutputFormat,
 ) {
     companion object {
@@ -18,6 +20,7 @@ data class VolatilityConfig(
             top = TaskRegistry.TOP.parseFrom(properties),
             minRevs = TaskRegistry.MIN_REVS.parseFrom(properties),
             followRenames = !TaskRegistry.NO_FOLLOW.parseFrom(properties),
+            scope = TaskRegistry.VOLATILITY.scope(properties),
             format = ParamDef.parseFormat(properties),
         )
     }

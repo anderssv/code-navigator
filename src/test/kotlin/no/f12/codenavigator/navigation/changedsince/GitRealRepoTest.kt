@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.changedsince
 
+import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.analysis.GitLogRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -45,7 +46,7 @@ class GitRealRepoTest {
 
     @Test
     fun `history is the module's own, with paths from the module`() {
-        val paths = GitLogRunner.run(app, LocalDate.of(2000, 1, 1)).flatMap { c -> c.files.map { it.path } }.toSet()
+        val paths = GitLogRunner.run(app, LocalDate.of(2000, 1, 1), scope = Scope.ALL, sourceRoots = emptyList()).flatMap { c -> c.files.map { it.path } }.toSet()
 
         assertEquals(setOf("src/A.kt", "src/C.kt", "src/æøå.kt", "src/a b.kt"), paths)
     }

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.decisions
 
+import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.config.OutputFormat
 import no.f12.codenavigator.navigation.impact.ChangeImpactConfig
 import no.f12.codenavigator.registry.ParamDef
@@ -10,6 +11,7 @@ data class DecisionsConfig(
     val positions: List<Pair<String, Int>>,
     val maxDepth: Int,
     val onlyCandidates: Boolean,
+    val scope: Scope,
     val format: OutputFormat,
 ) {
     companion object {
@@ -30,6 +32,7 @@ data class DecisionsConfig(
                 positions = file?.let { ChangeImpactConfig.positionsOf(it, line) }.orEmpty(),
                 maxDepth = maxDepth,
                 onlyCandidates = only != null,
+                scope = task.scope(properties),
                 format = ParamDef.parseFormat(properties),
             )
         }

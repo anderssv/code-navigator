@@ -34,10 +34,13 @@ class PackageVolatilityMojo : AbstractMojo() {
     @Parameter(property = "no-follow")
     private var noFollow: Boolean = false
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = VolatilityConfig.parse(TaskRegistry.VOLATILITY.enhanceProperties(project.applyConfigDefaults(TaskRegistry.VOLATILITY, buildPropertyMap())))
 
-        val result = VolatilityOrchestrator.run(config, project.basedir)
+        val result = VolatilityOrchestrator.run(config, project.basedir, project.historySourceRoots())
 
         if (result.entries.isEmpty()) {
             val hints = PackageVolatilityFormatter.noResultsHints()
@@ -55,6 +58,7 @@ class PackageVolatilityMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         minRevs?.let { put("min-revs", it) }

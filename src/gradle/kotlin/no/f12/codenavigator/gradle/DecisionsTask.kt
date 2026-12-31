@@ -45,7 +45,12 @@ abstract class DecisionsTask @Inject constructor(
     @get:Internal
     var only: String? = null
 
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         pattern?.let { put("pattern", it) }
         file?.let { put("file", it) }
         line?.let { put("line", it) }

@@ -95,7 +95,7 @@ abstract class MetricsTask : CodeNavigatorTask() {
 
         val taggedDirs = project.taggedClassDirectories()
         val cacheDir = File(project.layout.buildDirectory.asFile.get(), "cnav")
-        val output = MetricsOrchestrator.run(config, deadCodeConfig, taggedDirs, loadPlanSteps(), cacheDir, project.projectDir)
+        val output = MetricsOrchestrator.run(config, deadCodeConfig, taggedDirs, loadPlanSteps(), cacheDir, project.projectDir, project.historySourceRoots())
 
         output.skippedFileWarning?.let { logger.warn(it) }
         val metrics = output.result

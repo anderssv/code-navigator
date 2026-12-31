@@ -3,6 +3,7 @@ package no.f12.codenavigator.navigation.report
 import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.navigation.*
 import no.f12.codenavigator.formatting.parseJsonObject
+import no.f12.codenavigator.navigation.types.SourceSet
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -69,6 +70,27 @@ class ReportOrchestratorTest {
 
         File(projectDir, "cnav-config.json").writeText("""{"rings":{"compositionRoots":["com.example.service.Service"]}}""")
         assertTrue(report().cycles.isEmpty())
+    }
+
+    @Test
+    fun `rings judge production code only and know the classes in the test sources`() {
+        val main = File("test-project/build/classes/kotlin/main")
+        val test = tempDir.resolve("testclasses").toFile().apply { mkdirs() }
+        TestClassWriter.writeClassWithCalls(test, "com/example/checks/SenderTest", "SenderTest.kt", "sends", listOf(Call("com/example/infra/EventSender", "send", "()V")))
+        TestClassWriter.writeClassFile(test, "com/example/checks/TestContext", "TestContext.kt")
+        val tagged = listOf(main to SourceSet.MAIN, test to SourceSet.TEST)
+        val config = ProjectConfig.fromJson("""{"rings":{"compositionRoots":["com.example.checks.TestContext","com.example.Typo"]}}""")
+
+        fun rings(scope: String, dirs: List<File>) = ReportOrchestrator.run(
+            ReportConfig.parse(mapOf("scope" to scope)), dirs, listOf(test), emptyList(), cacheDir, reportFile, config, tagged,
+        ).rings
+        val all = rings("all", listOf(main, test))
+        val prod = rings("prod", listOf(main))
+
+        assertEquals(listOf("com.example.Typo"), all.unhonoured.map { it.pattern })
+        assertEquals(listOf("com.example.Typo"), prod.unhonoured.map { it.pattern })
+        assertTrue(prod.layering.violations.isNotEmpty())
+        assertEquals(prod.layering, all.layering)
     }
 
     @Test

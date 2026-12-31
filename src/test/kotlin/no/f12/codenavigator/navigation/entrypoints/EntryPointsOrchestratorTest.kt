@@ -159,4 +159,17 @@ class EntryPointsOrchestratorTest {
 
         assertTrue("OrderPage.submit" in text && "OrderPage.view" !in text && "1 more not shown." in text, text)
     }
+
+    @Test
+    fun `scope decides whose entry points are listed, production unless asked`() {
+        val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to source, "M.kt" to mapping))
+        fun entries(sourceSet: SourceSet, vararg options: Pair<String, String>) = run(listOf(classes to sourceSet), listOf(File(dir, "src")), *options)
+
+        assertTrue("OrderPage.submit" in entries(SourceSet.MAIN, "scope" to "prod"))
+        assertEquals("No entry points found.", entries(SourceSet.MAIN, "scope" to "test"))
+        assertEquals("No entry points found.", entries(SourceSet.TEST))
+        assertTrue("OrderPage.submit" in entries(SourceSet.TEST, "scope" to "test", "all" to "true"))
+        assertTrue("OrderPage.submit" in entries(SourceSet.TEST, "scope" to "all", "all" to "true"))
+        assertTrue("OrderPage.helper" in entries(SourceSet.TEST, "scope" to "all", "pattern" to "OrderPage.helper"))
+    }
 }

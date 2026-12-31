@@ -35,10 +35,13 @@ class HotspotsMojo : AbstractMojo() {
     @Parameter(property = "no-follow")
     private var noFollow: Boolean = false
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = HotspotConfig.parse(TaskRegistry.HOTSPOTS.enhanceProperties(project.applyConfigDefaults(TaskRegistry.HOTSPOTS, buildPropertyMap())))
 
-        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val hotspots = HotspotBuilder.build(commits, config.minRevs, config.top, projectDir = project.basedir)
 
         if (hotspots.isEmpty()) {
@@ -56,6 +59,7 @@ class HotspotsMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         minRevs?.let { put("min-revs", it) }

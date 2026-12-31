@@ -85,6 +85,7 @@ abstract class TestCouplingTask : CodeNavigatorTask() {
 
     @TaskAction
     fun showTestCoupling() {
+        TaskRegistry.TEST_COUPLING.deprecations(taskOptionsMap()).forEach { logger.warn(it) }
         val properties = TaskRegistry.TEST_COUPLING.enhanceProperties(buildOptionsMap())
         val config = try {
             TestCouplingTaskConfig.parse(properties)

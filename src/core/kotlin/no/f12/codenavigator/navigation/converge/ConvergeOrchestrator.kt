@@ -126,16 +126,7 @@ object ConvergeOrchestrator {
         // Same classifier AND same project rings config (composition roots, adapter/value-package
         // overrides) as cnavRings — with a default RingsConfig() here, every violation a project had
         // corrected via cnav-config.json resurfaced as ACT NOW/LATENT while cnavRings reported none.
-        val ringOutput = RingsOrchestrator.analyse(
-            classDirectories = classDirectories,
-            projectClasses = projectClasses,
-            taggedDirs = taggedDirs,
-            scope = config.scope,
-            plan = emptyList(),
-            config = projectConfig.rings,
-            reportFile = reportFile,
-            modulesOfClass = emptyMap(),
-        )
+        val ringOutput = RingsOrchestrator.forComposite(taggedDirs, config.scope, projectConfig.rings, reportFile)
         // Ring violations are class-level now; converge ranks package pairs, so lift them.
         val ringPairs = ringOutput.layering.violations
             .map { it.sourceClass.packageName() to it.targetClass.packageName() }

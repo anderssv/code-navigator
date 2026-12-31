@@ -87,7 +87,7 @@ cnavReport               Consolidated codebase health report: metrics, cycles, r
 cnavConverge             Composite architectural signal: intersect mode cross-references cycles/rings/change-coupling into a ranked ACT NOW/LATENT/MISSING ABSTRACTION list; risk mode ranks classes by change-frequency x complexity x coupling. Includes test sources by default (scope=all); when the result is large it emits an advisory pointing at scope=prod / exclude, since manually-wired DI and shared test infrastructure often inflate it with cycles that don't exist in production.
     [--mode=intersect|risk] [--package-filter=<pkg>] [--exclude=<regex>] [--after=YYYY-MM-DD] [--min-shared-revs=<N>] [--min-coupling=<N>] [--max-changeset-size=<N>] [--no-follow] [--top=<N>] [--scope=all|prod|test]
 cnavTestCoupling         Detect callers that bypass domain services by calling port interface methods directly. subject=tests (default) is the original TTTD check; subject=adapters checks driving adapters (routes/controllers) for use-case orchestration hiding behind a direct port WRITE call, invisible to rings (an adapter calling a port is exactly what dependency-direction analysis permits)
-    --ports=<regex> [--detail=true] [--exclude=<regex>] [--subject=tests|adapters|both] [--write-methods=<Iface.method1>,<Iface.method2>] [--read-methods=<Iface.method1>,<Iface.method2>] [--fail-on-violation] [--max-violations=<N>] [--scope=all|prod|test] [--no-compare] --compare-with=<N|age> --trend=<window>
+    --ports=<regex> [--detail=true] [--exclude=<regex>] [--subject=tests|adapters|both] [--write-methods=<Iface.method1>,<Iface.method2>] [--read-methods=<Iface.method1>,<Iface.method2>] [--fail-on-violation] [--max-violations=<N>] [--no-compare] --compare-with=<N|age> --trend=<window>
 cnavTestAlignment        Check that every test sits with, and is named after, the class it tests. Infers the subject from the call graph (most distinct methods called, which sees same-package calls that imports cannot) and cross-checks it against the FooTest -> Foo convention; a package move is only proposed where both signals agree. Reports the package delta, the name delta, and duplicate test class names separately — they have different fixes, and no dependency metric can see any of them
     [--exclude=<regex>] [--fail-on-violation] [--max-violations=<N>]
 cnavAmbient              Detect domain (ring-0) classes reading ambient input directly: the wall clock (Instant.now()), randomness (UUID.randomUUID()), the environment (System.getenv()) or the filesystem/network. Invisible to rings and every other direction check — it is a static call on an already-imported type, not a dependency edge
@@ -97,31 +97,31 @@ cnavEffects              A method's side effects in the order they happen (DB wr
 cnavEffectsObserved      The static effects of every method next to what a test run saw them do (OpenTelemetry spans) and which methods the tests ran (JaCoCo)
     --spans=<path> [--coverage=<path>] [--scope=all|prod|test]
 cnavDecisions            Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in
-    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--maxdepth=<N>] [--only=candidates]
+    [--pattern=<Class|Class.method>] [--file=<path>] [--line=<N>] [--maxdepth=<N>] [--only=candidates] [--scope=all|prod|test]
 cnavEntryPoints          Every entry point with the choices that decide whether it changes something, split by where they are made (way in, core, way out), and the systems it changes
-    [--pattern=<name>] [--maxdepth=<N>] [--all] [--top=<N>]
+    [--pattern=<name>] [--maxdepth=<N>] [--all] [--top=<N>] [--scope=all|prod|test]
 
 ## Git history (no compilation needed)
 
 cnavHotspots             Rank files by change frequency
-    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 cnavChurn                Show code churn (lines added/deleted per file)
-    [--after=YYYY-MM-DD] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 cnavCodeAge              Show time since last modification per file
-    [--after=YYYY-MM-DD] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 cnavAuthors              Show number of distinct contributors per file
-    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 cnavCoupling             Find files that change together (temporal coupling)
-    [--after=YYYY-MM-DD] [--min-shared-revs=<N>] [--min-coupling=<N>] [--max-changeset-size=<N>] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--min-shared-revs=<N>] [--min-coupling=<N>] [--max-changeset-size=<N>] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 cnavVolatility           Show package-level volatility from git history (change frequency and churn)
-    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow]
+    [--after=YYYY-MM-DD] [--min-revs=<N>] [--top=<N>] [--no-follow] [--scope=all|prod|test]
 
 ## Source files (no compilation needed)
 
 cnavFindDeclaration      Find Kotlin declarations by pattern and report their exact source boundaries (lines, columns, offsets) via the compiler PSI
     --pattern=<regex> [--kind=all|class|function|property|typealias] [--scope=all|prod|test]
 cnavSize                 List source files by line count
-    [--top=<N>] [--over=<N>]
+    [--top=<N>] [--over=<N>] [--scope=all|prod|test]
 cnavDuplicates           Detect duplicate code blocks across source files (import/package headers excluded)
     [--top=<N>] [--min-tokens=<N>] [--scope=all|prod|test]
 
@@ -262,6 +262,7 @@ Parameters:
   --min-revs=<N>  (optional, default: 1) Min revisions to include
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavAuthors
@@ -272,6 +273,9 @@ JSON output (--format=json):
 
 Reading the results:
 - Many authors means higher coordination cost and defect risk; one or two means strong ownership. Combine with cnavHotspots to find heavily changed files without an owner.
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavHotspots
 ```
@@ -429,6 +433,7 @@ JSON output (--format=json):
    "unresolvedFiles": ["build.gradle.kts"]}
 
 Notes:
+- Scope limits both the changed classes and their callers.
 - Non-class files (build scripts, resources) appear under unresolvedFiles. Follow up with cnavFindCallers to trace deeper.
 
 Related: cnavFindCallers, cnavHotspots
@@ -449,6 +454,7 @@ Parameters:
   --after=YYYY-MM-DD  (optional, default: 1 year ago) Only consider commits after this date
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavChurn
@@ -459,6 +465,9 @@ JSON output (--format=json):
 
 Reading the results:
 - Large added+deleted with low net change means repeated rewriting: look for design instability or unclear requirements. Churn concentrated in a few files marks volatility hotspots; cross-reference with cnavComplexity. High churn in tests is usually fine.
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavHotspots, cnavCodeAge
 ```
@@ -544,6 +553,7 @@ Parameters:
   --after=YYYY-MM-DD  (optional, default: 1 year ago) Only consider commits after this date
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavCodeAge
@@ -554,6 +564,9 @@ JSON output (--format=json):
 
 Reading the results:
 - Old, stable and clean: leave it alone. Old but recurring in hotspots: legacy burden, prioritise. Young code across many files: active development area, expect churn.
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavHotspots, cnavChurn
 ```
@@ -673,6 +686,9 @@ JSON output (--format=json):
   {"classDetail": {"className": "...", "sourceFile": "...", ...}, "callers": [{"method": "...", "children": [...]}],
    "callees": [{"method": "...", "children": [...]}], "implementors": [{"className": "...", "sourceFile": "..."}], "implementedInterfaces": ["..."]}
 
+Notes:
+- The methods the pattern matches are always shown; scope decides what is listed under them. So --scope=test on a production method shows the tests that reach it.
+
 Related: cnavClassDetail, cnavFindCallers, cnavFindCallees
 ```
 
@@ -737,6 +753,7 @@ Parameters:
   --max-changeset-size=<N>  (optional, default: 30) Skip commits touching more files
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavCoupling
@@ -748,6 +765,9 @@ JSON output (--format=json):
 Reading the results:
 - High coupling degree (>60%) with many shared revisions is a strong implicit dependency: extract the shared logic or make it explicit. High degree with few shared revisions (<5) may be coincidence; wait for data.
 - A test file coupled with its production file is expected. Pairs marked stale have not changed together recently.
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavConverge, cnavPackageDeps
 ```
@@ -880,6 +900,7 @@ Parameters:
   --line=<N>  (optional) Line in file: the method or class declared or running there
   --maxdepth=<N>  (optional, default: 10) How deep to follow project methods
   --only=candidates  (optional) Print only the branches worth a look, without the trees
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavDecisions --pattern=OrderController.submit
@@ -895,6 +916,7 @@ Reading the results:
 - '(branch not known)' lists calls that no call in the source matched (function references, object expressions). 'unknown from here' means the tree goes on where cnav can't follow.
 
 Notes:
+- Methods in test code are left out unless --scope says otherwise.
 - Conditions are read from their shape, without types: a condition behind a helper is judged only when the helper is a single expression. A rule in an outer helper that calls nothing inwards is collapsed, so it isn't listed.
 - Kotlin source only. Property getters with logic, 'break' and 'continue', and 'require'/'check' are not shown as branches.
 - A class in the wrong ring gets wrong marks: check cnavRings when a direction looks odd.
@@ -1098,7 +1120,7 @@ Every entry point with the choices that decide whether it changes something, spl
 One line per entry point that changes something: how many choices decide whether it does, where those choices are made, and which systems it changes. The most choices on the way in come first.
 Way in is the outermost ring before the core is reached, core is everything inside it, way out is the outermost ring again, behind a port. Rings are those of cnavRings, with its corrections in cnav-config.json; without a ring boundary only the total is shown.
 A choice is an if, a when, a ?: or a ?. with a change in one of its arms, or after it when the arm returned or threw. It counts once, however many arms it has and however many changes it leads to. Choices that only decide a response, a log line or a read are left out.
-Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with --pattern, which also lists the choices.
+Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with --pattern, which also lists the choices. Those in test code are left out unless --scope says otherwise.
 
 Use it when asking:
 - Which use cases are the hardest to test, and which have decisions outside the core?
@@ -1109,6 +1131,7 @@ Parameters:
   --maxdepth=<N>  (optional, default: 50) How deep to follow project methods
   --all  (optional) Also list the entry points that change nothing
   --top=<N>  (optional, default: 50) Max results
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavEntryPoints
@@ -1206,6 +1229,9 @@ Reading the results:
 - With branches, a lambda written in the method (a suspend lambda such as coroutineScope { … }, or an object expression) is listed under "(lambda body)"; its calls are laid out in the branches of the function it is written in.
 - In if (a() && b()) the call b() only runs when a() is true; it is shown before the branch as if it always ran.
 
+Notes:
+- The methods the pattern matches are always shown; scope decides what is listed under them. So --scope=test on a production method shows the tests that reach it.
+
 Related: cnavFindCallers, cnavCallPaths, cnavContext
 ```
 
@@ -1244,6 +1270,7 @@ Reading the results:
 - Calls to Kotlin inline functions are found from the markers the compiler leaves in each caller when it copies the body in. Only when an inline function shows no callers does the task warn: classes built without debug info have no markers, so check the source then.
 
 Notes:
+- The methods the pattern matches are always shown; scope decides what is listed under them. So --scope=test on a production method shows the tests that reach it.
 - --project-only=true hides JDK/stdlib noise; raise --maxdepth=5 for deeper traversal.
 
 Related: cnavFindCallees, cnavFindUsages, cnavContext
@@ -1497,6 +1524,7 @@ Parameters:
   --min-revs=<N>  (optional, default: 1) Min revisions to include
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavHotspots
@@ -1507,6 +1535,9 @@ JSON output (--format=json):
 
 Reading the results:
 - High revision count plus structural problems (high fan-out, cycles) is the priority refactoring target. High revision count with clean structure is just active development.
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavComplexity, cnavChurn, cnavAuthors, cnavConverge
 ```
@@ -1979,7 +2010,7 @@ Use it when asking:
 - Gate the build on layering regressions
 
 Parameters:
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
+  --scope=all|prod|test  (optional, default: prod) Filter by source set: all, prod (production only), test (test only)
   --mode=removed  (required) REMOVED: rings has no modes. Both former modes (emergent, package) computed topological depth, not hexagonal rings. Passing this now fails with an explanation rather than silently analysing something else.
   --bootstrap-config  (optional) Generate a starting cnav-config.json based on emergent ring analysis — best-effort suggestions meant to be reviewed and tweaked before use
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
@@ -2005,7 +2036,8 @@ Reading the results:
 - Kt and Test suffixes are stripped automatically; write *Route, not *RouteKt.
 
 Notes:
-- CI gate: ./gradlew cnavRings --scope=prod --fail-on-violation --max-violations=0.
+- Looks at production code only unless told otherwise: with --scope=all, a test that uses a fake or a driver counts as an inner class reaching outward.
+- CI gate: ./gradlew cnavRings --fail-on-violation --max-violations=0.
 
 Related: cnavWhyDepends, cnavStrength, cnavBalance, cnavAmbient, cnavTestCoupling
 ```
@@ -2086,6 +2118,7 @@ Use it when asking:
 Parameters:
   --top=<N>  (optional, default: 50) Max results
   --over=<N>  (optional, default: 0) Only show files over N lines
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavSize
@@ -2221,7 +2254,6 @@ Parameters:
   --read-methods=<Iface.method1>,<Iface.method2>  (optional) Force these port methods (simple-interface-name.method, comma-separated) to be treated as reads for subject=adapters, overriding the name-heuristic
   --fail-on-violation  (optional, default: false) Fail the build when violations exceed the configured threshold (no-fail-on-violation switches it back off)
   --max-violations=<N>  (optional, default: 0) Max allowed violations before failing the build (used with fail-on-violation)
-  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
   --no-compare  (optional) Don't compare with, or record to, the run history. By default analysis tasks keep their last 50 runs in .cnav/history and print what changed since the previous run (e.g. 'cycles 3 → 4 (+1)', with the specific cycles or violations that appeared or went away)
   --compare-with=<N|age>  (required) Compare with an older stored run instead of the previous one: a run count (3 = three runs back) or an age (12h, 7d, 2w = the newest run at least that old)
   --trend=<window>  (required) Also show the trend: the value now, one window ago and two windows ago (a window of 7d shows now, 7 days ago and 14 days ago)
@@ -2298,6 +2330,9 @@ JSON output (--format=json):
     "supertypes": [{"className": "com.example.Repository", "kind": "INTERFACE", "supertypes": []}],
     "implementors": []}]
 
+Notes:
+- Scope limits both the classes matched and their implementors. For the test implementors of a production interface, use cnavFindInterfaces --scope=test.
+
 Related: cnavFindInterfaces, cnavClassDetail
 ```
 
@@ -2328,6 +2363,7 @@ Parameters:
   --min-revs=<N>  (optional, default: 1) Min revisions to include
   --top=<N>  (optional, default: 50) Max results
   --no-follow  (optional) Disable git rename tracking
+  --scope=all|prod|test  (optional, default: all) Filter by source set: all, prod (production only), test (test only)
 
 Examples:
   ./gradlew cnavVolatility
@@ -2335,6 +2371,9 @@ Examples:
 
 JSON output (--format=json):
   [{"package": "com.example.api", "revisions": 120, "fileCount": 8, "avgRevisionsPerFile": 15.0, "totalChurn": 2400}]
+
+Notes:
+- --scope=prod keeps files under the production source roots, --scope=test those under the test ones. Files outside them (build scripts, a README) only show with --scope=all.
 
 Related: cnavBalance, cnavHotspots
 ```

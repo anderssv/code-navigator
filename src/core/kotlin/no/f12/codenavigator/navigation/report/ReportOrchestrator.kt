@@ -4,7 +4,6 @@ import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.GitCommit
 import no.f12.codenavigator.analysis.HotspotBuilder
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
-import no.f12.codenavigator.navigation.bytecode.scanProjectClasses
 import no.f12.codenavigator.navigation.classinfo.ClassScanner
 import no.f12.codenavigator.navigation.deadcode.DeadCode
 import no.f12.codenavigator.navigation.deadcode.DeadCodeOrchestrator
@@ -15,7 +14,6 @@ import no.f12.codenavigator.navigation.dsm.MoveSuggestOrchestrator
 import no.f12.codenavigator.navigation.dsm.MoveSuggestionResult
 import no.f12.codenavigator.navigation.dsm.PackageDependencyBuilder
 import no.f12.codenavigator.navigation.dsm.HexRingsOutput
-import no.f12.codenavigator.navigation.dsm.RingsConfig
 import no.f12.codenavigator.navigation.dsm.RingsOrchestrator
 import no.f12.codenavigator.navigation.metrics.MetricsBuilder
 import no.f12.codenavigator.navigation.metrics.MetricsResult
@@ -93,11 +91,11 @@ object ReportOrchestrator {
             ),
         )
 
-        val projectClasses = scanProjectClasses(classDirectories)
+        val sourceSets = taggedDirs ?: classDirectories.map { it to SourceSet.MAIN }
         // The same analysis as the cycles task: production and test code apart, composition roots from the project config.
         val cyclesOutput = CyclesOrchestrator.run(
             CyclesConfig(PackageName(""), config.packageFilter, false, 2, if (taggedDirs == null) Scope.ALL else config.scope, OutputFormat.TEXT, false, 0),
-            taggedDirs ?: classDirectories.map { it to SourceSet.MAIN },
+            sourceSets,
             emptyList(),
             File(reportFile.parentFile, "skipped-cycles.txt"),
             projectConfig = projectConfig,
@@ -115,16 +113,7 @@ object ReportOrchestrator {
             hotspots = hotspots,
         )
 
-        val ringResult = RingsOrchestrator.analyse(
-            classDirectories = classDirectories,
-            projectClasses = projectClasses,
-            taggedDirs = emptyList(),
-            scope = config.scope,
-            plan = emptyList(),
-            config = projectConfig.rings,
-            reportFile = reportFile,
-            modulesOfClass = emptyMap(),
-        )
+        val ringResult = RingsOrchestrator.forComposite(sourceSets, config.scope, projectConfig.rings, reportFile)
 
         val moveOutput = MoveSuggestOrchestrator.run(config.moveSuggest, classDirectories, reportFile)
         val moveSuggestions = moveOutput.result?.takeIf { it.suggestions.isNotEmpty() }

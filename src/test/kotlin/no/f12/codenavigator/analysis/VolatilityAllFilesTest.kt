@@ -19,7 +19,7 @@ class VolatilityAllFilesTest {
         repeat(60) { i -> File(dir, "src/main/kotlin/p$i/F.kt").apply { parentFile.mkdirs() }.writeText("package p$i\n") }
         git("add", "."); git("commit", "-qm", "c")
 
-        val result = VolatilityOrchestrator.run(VolatilityConfig.parse(emptyMap()).copy(top = Int.MAX_VALUE), dir)
+        val result = VolatilityOrchestrator.run(VolatilityConfig.parse(emptyMap()).copy(top = Int.MAX_VALUE), dir, emptyList())
 
         assertEquals(60, result.entries.size)
     }

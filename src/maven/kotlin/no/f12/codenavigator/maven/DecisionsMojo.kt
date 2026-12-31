@@ -40,6 +40,9 @@ class DecisionsMojo : AbstractMojo() {
     @Parameter(property = "only")
     private var only: String? = null
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         project.checkStaleness(log)
         val config = try {
@@ -61,6 +64,7 @@ class DecisionsMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         pattern?.let { put("pattern", it) }
         file?.let { put("file", it) }

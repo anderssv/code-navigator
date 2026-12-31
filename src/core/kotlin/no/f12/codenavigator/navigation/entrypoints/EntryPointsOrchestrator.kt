@@ -61,7 +61,8 @@ object EntryPointsOrchestrator {
         val graph = graphResult.data
         val calls = OrderedCalls.scan(classDirectories, graph.projectClasses())
         val notes = mutableListOf<String>()
-        val entryPoints = select(config.pattern, detect(graph, calls, classDirectories), graph) { pattern ->
+        val inScope = { method: MethodRef -> config.scope.matchesSourceSet(graph.sourceSetOf(method.className) ?: SourceSet.MAIN) }
+        val entryPoints = select(config.pattern, detect(graph, calls, classDirectories, inScope), inScope, graph) { pattern ->
             ChangeImpactOrchestrator.seeds(pattern, emptyList(), null, graph, classDirectories, projectDir, notes).methods
         }
         if (entryPoints.isEmpty()) return EntryPointsOutput(emptyList(), 0, 0, false, config.pattern != null, notes, skipped)
@@ -88,9 +89,9 @@ object EntryPointsOrchestrator {
         )
     }
 
-    private fun detect(graph: CallGraph, calls: OrderedCalls, classDirectories: List<File>): List<EntryPoint> {
+    private fun detect(graph: CallGraph, calls: OrderedCalls, classDirectories: List<File>, inScope: (MethodRef) -> Boolean): List<EntryPoint> {
         val routes = KtorRoutes.scan(classDirectories, graph)
-        val handlers = if (routes.isEmpty) emptyList() else calls.methods().filter { isProduction(graph, it) }.flatMap { registrar ->
+        val handlers = if (routes.isEmpty) emptyList() else calls.methods().filter(inScope).flatMap { registrar ->
             calls.of(registrar).filter { KtorRoutes.isVerb(it.callee) }.flatMap { call ->
                 call.lambdaBodies.flatMap { body ->
                     routes.endpointsOf(body).map { EntryPoint("${it.verb} ${it.path}", graph.sourceMethodOf(registrar), body, call.line, it.verb == "GET", isRoute = true) }
@@ -99,24 +100,22 @@ object EntryPointsOrchestrator {
         }
         val annotated = AnnotationExtractor.scanAll(classDirectories).methodAnnotations.mapNotNull { (method, annotations) ->
             val reason = EntryPointAnnotations.match(annotations)?.takeUnless { it.substringAfter('@') in SETUP }
-            if (reason == null || !isProduction(graph, method)) null
+            if (reason == null || !inScope(method)) null
             else method(method, graph).let { it.copy(name = "$reason ${it.name}", isGet = reason.substringAfter('@') in GETS) }
         }
         return (handlers + annotated).distinctBy { it.name to it.body }
     }
 
-    private fun select(pattern: String?, detected: List<EntryPoint>, graph: CallGraph, seeds: (String) -> Set<MethodRef>): List<EntryPoint> {
+    private fun select(pattern: String?, detected: List<EntryPoint>, inScope: (MethodRef) -> Boolean, graph: CallGraph, seeds: (String) -> Set<MethodRef>): List<EntryPoint> {
         if (pattern == null) return detected
         val routes = detected.filter { it.isRoute && it.name.contains(pattern, ignoreCase = true) }
         if ('/' in pattern) return routes
-        val methods = seeds(pattern).map(graph::sourceMethodOf).filter { isProduction(graph, it) && !it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = true) }.distinct()
+        val methods = seeds(pattern).map(graph::sourceMethodOf).filter { inScope(it) && !it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = true) }.distinct()
         return detected.filter { it.method in methods }.ifEmpty { methods.map { method(it, graph) } }.ifEmpty { routes }
     }
 
     private fun method(method: MethodRef, graph: CallGraph) =
         EntryPoint(method.qualifiedName, method, method, graph.lineNumberOf(method), isGet = false, isRoute = false)
-
-    private fun isProduction(graph: CallGraph, method: MethodRef) = graph.sourceSetOf(method.className) != SourceSet.TEST
 
     /** Run once while the application starts: no use case. */
     private val SETUP = setOf("Bean", "PostConstruct", "Startup")

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.gradle
 
+import no.f12.codenavigator.navigation.changedsince.inScope
 import no.f12.codenavigator.config.OutputFormat
 
 import no.f12.codenavigator.formatting.OutputWrapper
@@ -87,7 +88,7 @@ abstract class ChangedSinceTask : CodeNavigatorTask() {
             graph = graph,
             projectOnly = config.projectOnly,
         )
-        val impacts = allImpacts.filter { resolver.sourceSetOf(it.className)?.let { ss -> config.scope.matchesSourceSet(ss) } ?: true }
+        val impacts = allImpacts.inScope(config.scope, resolver)
 
         logger.quiet(
             OutputWrapper.formatAndWrap(config.format) { format ->

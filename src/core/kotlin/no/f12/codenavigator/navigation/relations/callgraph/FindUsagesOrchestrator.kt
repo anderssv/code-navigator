@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.relations.callgraph
 
+import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
 import no.f12.codenavigator.navigation.bytecode.SkippedFileReporter
 import no.f12.codenavigator.navigation.classinfo.ClassIndexCache
 import no.f12.codenavigator.navigation.relations.implementors.ImplementorInfo
@@ -75,9 +76,11 @@ object FindUsagesOrchestrator {
 
         val matchedTypes = collapsed.map { it.targetOwner.topLevelClass() }.distinct().sorted()
 
+        val sourceSets = SourceSetResolver.from(taggedDirs.mapNotNull { (dir, sourceSet) -> sourceSet?.let { dir to it } })
+
         return FindUsagesOutput(
             usages = usages,
-            implementations = implementations,
+            implementations = implementations.filter { sourceSets.isIn(config.scope, it.className) },
             collapsed = collapsed,
             matchedTypes = matchedTypes,
             interfaceTypes = interfaceTypeSet,

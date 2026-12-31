@@ -35,10 +35,13 @@ class AuthorAnalysisMojo : AbstractMojo() {
     @Parameter(property = "no-follow")
     private var noFollow: Boolean = false
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = AuthorAnalysisConfig.parse(TaskRegistry.AUTHORS.enhanceProperties(project.applyConfigDefaults(TaskRegistry.AUTHORS, buildPropertyMap())))
 
-        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val modules = AuthorAnalysisBuilder.build(commits, config.minRevs, config.top)
 
         if (modules.isEmpty()) {
@@ -56,6 +59,7 @@ class AuthorAnalysisMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         minRevs?.let { put("min-revs", it) }

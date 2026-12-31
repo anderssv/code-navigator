@@ -33,10 +33,13 @@ class CodeAgeMojo : AbstractMojo() {
     @Parameter(property = "no-follow")
     private var noFollow: Boolean = false
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = CodeAgeConfig.parse(TaskRegistry.CODE_AGE.enhanceProperties(project.applyConfigDefaults(TaskRegistry.CODE_AGE, buildPropertyMap())))
 
-        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val ages = CodeAgeBuilder.build(commits, LocalDate.now(), config.top)
 
         if (ages.isEmpty()) {
@@ -54,6 +57,7 @@ class CodeAgeMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         top?.let { put("top", it) }

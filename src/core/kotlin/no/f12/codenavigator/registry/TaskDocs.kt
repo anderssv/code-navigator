@@ -7,6 +7,9 @@ import no.f12.codenavigator.navigation.types.FrameworkPresets
  * [DocTemplate] for the placeholder syntax. A test asserts every non-help task has an entry
  * with at least one `whenToUse` question and a schema, and that no entry is orphaned.
  */
+private const val FILE_SCOPE = "{p:scope=prod} keeps files under the production source roots, {p:scope=test} those under the test ones. Files outside them (build scripts, a README) only show with {p:scope=all}."
+private const val ROOT_SCOPE = "The methods the pattern matches are always shown; scope decides what is listed under them. So {p:scope=test} on a production method shows the tests that reach it."
+
 object TaskDocs {
 
     fun of(goal: String): TaskDoc = byGoal[goal] ?: TaskDoc.NONE
@@ -158,7 +161,7 @@ object TaskDocs {
             schema = listOf(
                 """{"entryPoints": [{"method": "a.OrderRoutesKt.register", "endpoints": ["POST /orders"], "ring": 2, "outermost": true, "sourceFile": "OrderRoutes.kt", "line": 12, "tree": [{"type": "call|choice|otherwise|exit|branchNotKnown", "direction": "IN|OUT|PORT|INSIDE", "call": "a.OrderService.submit", "ring": 1, "line": 14, "implementations": [...], "cut": null, "label": "if (amount > 100_000)", "condition": "READS_ANSWER|UNKNOWN|WORKS_OUT", "candidate": "LEAKED_DECISION|HIDDEN_RULE|SANDWICH|UNTRACED", "text": "return", "children": [...]}]}], "candidates": [{"candidate": "LEAKED_DECISION", "sourceFile": "OrderRoutes.kt", "line": 14, "label": "if (amount > 100_000)"}], "ringsFound": true, "notes": [...]}""",
             ),
-            caveats = listOf(
+            caveats = listOf("Methods in test code are left out unless {pf:scope} says otherwise.", 
                 "Conditions are read from their shape, without types: a condition behind a helper is judged only when the helper is a single expression. A rule in an outer helper that calls nothing inwards is collapsed, so it isn't listed.",
                 "Kotlin source only. Property getters with logic, 'break' and 'continue', and 'require'/'check' are not shown as branches.",
                 "A class in the wrong ring gets wrong marks: check {t:rings} when a direction looks odd.",
@@ -171,7 +174,7 @@ object TaskDocs {
                 "One line per entry point that changes something: how many choices decide whether it does, where those choices are made, and which systems it changes. The most choices on the way in come first.",
                 "Way in is the outermost ring before the core is reached, core is everything inside it, way out is the outermost ring again, behind a port. Rings are those of {t:rings}, with its corrections in cnav-config.json; without a ring boundary only the total is shown.",
                 "A choice is an if, a when, a ?: or a ?. with a change in one of its arms, or after it when the arm returned or threw. It counts once, however many arms it has and however many changes it leads to. Choices that only decide a response, a log line or a read are left out.",
-                "Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with {pf:pattern}, which also lists the choices.",
+                "Entry points are Ktor routes and methods with a web, schedule, listener or message annotation. Anything else (a queue loop, main) can be measured with {pf:pattern}, which also lists the choices. Those in test code are left out unless {pf:scope} says otherwise.",
             ),
             whenToUse = listOf(
                 "Which use cases are the hardest to test, and which have decisions outside the core?",
@@ -236,7 +239,7 @@ object TaskDocs {
                 """[{"method": "com.example.Service.doWork", "sourceFile": "Service.kt",""",
                 """  "children": [{"method": "...", "sourceFile": "...", "children": [...]}]}]""",
             ),
-            caveats = listOf("{p:project-only=true} hides JDK/stdlib noise; raise {p:maxdepth=5} for deeper traversal."),
+            caveats = listOf(ROOT_SCOPE, "{p:project-only=true} hides JDK/stdlib noise; raise {p:maxdepth=5} for deeper traversal."),
             related = listOf("find-callees", "find-usages", "context"),
         ),
 
@@ -259,6 +262,7 @@ object TaskDocs {
                 """    "items": [{"exit": "throw Forbidden()", "kind": "THROW", "line": 13}]}], "unplaced": [], "lambdas": []}}]""",
                 """("branches" only with branches=true, on nodes whose Kotlin source was found; kinds: IF ELSE WHEN WHEN_ENTRY TRY CATCH FINALLY ELVIS SAFE_CALL LOOP)""",
             ),
+            caveats = listOf(ROOT_SCOPE),
             related = listOf("find-callers", "call-paths", "context"),
         ),
 
@@ -318,6 +322,7 @@ object TaskDocs {
                 """  "supertypes": [{"className": "com.example.Repository", "kind": "INTERFACE", "supertypes": []}],""",
                 """  "implementors": []}]""",
             ),
+            caveats = listOf("Scope limits both the classes matched and their implementors. For the test implementors of a production interface, use {t:find-interfaces} {p:scope=test}."),
             related = listOf("find-interfaces", "class-detail"),
         ),
 
@@ -523,7 +528,7 @@ object TaskDocs {
                 """{"changedClasses": [{"className": "com.example.Service", "sourceFile": "Service.kt", "callers": [{"className": "com.example.Controller", "method": "handle"}]}],""",
                 """ "unresolvedFiles": ["build.gradle.kts"]}""",
             ),
-            caveats = listOf("Non-class files (build scripts, resources) appear under unresolvedFiles. Follow up with {t:find-callers} to trace deeper."),
+            caveats = listOf("Scope limits both the changed classes and their callers.", "Non-class files (build scripts, resources) appear under unresolvedFiles. Follow up with {t:find-callers} to trace deeper."),
             related = listOf("find-callers", "hotspots"),
         ),
 
@@ -536,6 +541,7 @@ object TaskDocs {
                 """{"classDetail": {"className": "...", "sourceFile": "...", ...}, "callers": [{"method": "...", "children": [...]}],""",
                 """ "callees": [{"method": "...", "children": [...]}], "implementors": [{"className": "...", "sourceFile": "..."}], "implementedInterfaces": ["..."]}""",
             ),
+            caveats = listOf(ROOT_SCOPE),
             related = listOf("class-detail", "find-callers", "find-callees"),
         ),
 
@@ -631,7 +637,7 @@ object TaskDocs {
                 """{"ringCount": 3, "rings": [{"ring": 0, "classes": ["..."]}], "violations": [{"from": "com.example.domain.Order", "to": "com.example.db.OrderDao", "fromRing": 0, "toRing": 2, "kind": "OUTWARD"}],""",
                 """ "adapters": [{"className": "...", "reason": "FRAMEWORK_TYPE", "evidence": "..."}], "compositionRoots": ["..."]}""",
             ),
-            caveats = listOf("CI gate: {u:rings} {p:scope=prod} {pf:fail-on-violation} {p:max-violations=0}."),
+            caveats = listOf("Looks at production code only unless told otherwise: with {p:scope=all}, a test that uses a fake or a driver counts as an inner class reaching outward.", "CI gate: {u:rings} {pf:fail-on-violation} {p:max-violations=0}."),
             related = listOf("why-depends", "strength", "balance", "ambient", "test-coupling"),
         ),
 
@@ -740,6 +746,7 @@ object TaskDocs {
                 "High revision count plus structural problems (high fan-out, cycles) is the priority refactoring target. High revision count with clean structure is just active development.",
             ),
             schema = listOf("""[{"file": "src/main/kotlin/Service.kt", "revisions": 25, "totalChurn": 340}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("complexity", "churn", "authors", "converge"),
         ),
 
@@ -750,6 +757,7 @@ object TaskDocs {
                 "Large added+deleted with low net change means repeated rewriting: look for design instability or unclear requirements. Churn concentrated in a few files marks volatility hotspots; cross-reference with {t:complexity}. High churn in tests is usually fine.",
             ),
             schema = listOf("""[{"file": "src/main/kotlin/Service.kt", "added": 400, "deleted": 350, "commits": 12}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("hotspots", "code-age"),
         ),
 
@@ -760,6 +768,7 @@ object TaskDocs {
                 "Old, stable and clean: leave it alone. Old but recurring in hotspots: legacy burden, prioritise. Young code across many files: active development area, expect churn.",
             ),
             schema = listOf("""[{"file": "src/main/kotlin/Legacy.kt", "ageMonths": 18, "lastChangeDate": "2025-04-01"}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("hotspots", "churn"),
         ),
 
@@ -770,6 +779,7 @@ object TaskDocs {
                 "Many authors means higher coordination cost and defect risk; one or two means strong ownership. Combine with {t:hotspots} to find heavily changed files without an owner.",
             ),
             schema = listOf("""[{"file": "src/main/kotlin/Service.kt", "authors": 5, "revisions": 25}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("hotspots"),
         ),
 
@@ -781,6 +791,7 @@ object TaskDocs {
                 "A test file coupled with its production file is expected. Pairs marked stale have not changed together recently.",
             ),
             schema = listOf("""[{"entity": "Service.kt", "coupled": "Repository.kt", "degree": 71, "sharedRevs": 10, "avgRevs": 14, "stale": false}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("converge", "package-deps"),
         ),
 
@@ -788,6 +799,7 @@ object TaskDocs {
             details = listOf("Aggregates file-level git history to the package level: which packages change most. A key dimension of Balanced Coupling; volatile packages need loose coupling, stable ones tolerate tighter coupling."),
             whenToUse = listOf("Which packages change the most?"),
             schema = listOf("""[{"package": "com.example.api", "revisions": 120, "fileCount": 8, "avgRevisionsPerFile": 15.0, "totalChurn": 2400}]"""),
+            caveats = listOf(FILE_SCOPE),
             related = listOf("balance", "hotspots"),
         ),
 

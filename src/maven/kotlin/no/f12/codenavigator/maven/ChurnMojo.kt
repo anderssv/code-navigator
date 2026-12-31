@@ -32,10 +32,13 @@ class ChurnMojo : AbstractMojo() {
     @Parameter(property = "no-follow")
     private var noFollow: Boolean = false
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = ChurnConfig.parse(TaskRegistry.CHURN.enhanceProperties(project.applyConfigDefaults(TaskRegistry.CHURN, buildPropertyMap())))
 
-        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val churn = ChurnBuilder.build(commits, config.top)
 
         if (churn.isEmpty()) {
@@ -53,6 +56,7 @@ class ChurnMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         after?.let { put("after", it) }
         top?.let { put("top", it) }

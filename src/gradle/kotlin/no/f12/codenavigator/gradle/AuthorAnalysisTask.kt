@@ -33,7 +33,12 @@ abstract class AuthorAnalysisTask : CodeNavigatorTask() {
     @get:Internal
     var noFollow: Boolean = false
 
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         after?.let { put("after", it) }
         minRevs?.let { put("min-revs", it) }
         top?.let { put("top", it) }
@@ -46,7 +51,7 @@ abstract class AuthorAnalysisTask : CodeNavigatorTask() {
             TaskRegistry.AUTHORS.enhanceProperties(buildOptionsMap()),
         )
 
-        val commits = GitLogRunner.run(project.projectDir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.projectDir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val modules = AuthorAnalysisBuilder.build(commits, config.minRevs, config.top)
 
         if (modules.isEmpty()) {

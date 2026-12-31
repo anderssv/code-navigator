@@ -24,7 +24,12 @@ abstract class SizeTask : CodeNavigatorTask() {
     @get:Internal
     var over: String? = null
 
+    @Option(option = "scope", description = "Filter by source set: all, prod (production only), test (test only)")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         top?.let { put("top", it) }
         over?.let { put("over", it) }
     }
@@ -35,8 +40,8 @@ abstract class SizeTask : CodeNavigatorTask() {
             TaskRegistry.SIZE.enhanceProperties(buildOptionsMap()),
         )
 
-        val sourceRoots = project.sourceDirectories()
-        val entries = FileSizeScanner.scan(sourceRoots, config.over, config.top)
+        val sourceRoots = project.taggedSourceRoots()
+        val entries = FileSizeScanner.scan(sourceRoots, config.over, config.top, config.scope)
 
         if (entries.isEmpty()) {
             logger.quiet(OutputWrapper.emptyResult(config.format, "No source files found."))

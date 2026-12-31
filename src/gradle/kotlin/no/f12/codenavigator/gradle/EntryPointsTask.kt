@@ -41,11 +41,16 @@ abstract class EntryPointsTask @Inject constructor(
     @get:Internal
     var top: String? = null
 
+    @Option(option = "scope", description = "Whose entry points to list: prod (default), test or all")
+    @get:Internal
+    var scope: String? = null
+
     override fun taskOptionsMap(): Map<String, String?> = buildMap {
         pattern?.let { put("pattern", it) }
         maxdepth?.let { put("maxdepth", it) }
         if (all) put("all", "true")
         top?.let { put("top", it) }
+        scope?.let { put("scope", it) }
     }
 
     @TaskAction

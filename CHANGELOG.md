@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+- **`cnavEntryPoints` takes `--scope`** (default prod): entry points declared in test code are listed with test or all.
+- **`--scope` on every query it makes sense for:** `cnavDecisions` (default prod), `cnavSize`, `cnavHotspots`, `cnavChurn`, `cnavCodeAge`, `cnavAuthors`, `cnavCoupling` and `cnavVolatility` (default all, as before). In git history the path a file has now decides, so history from before a move stays with it. A `scope` under `defaults` in `cnav-config.json` now reaches these tasks too.
+
+### Changed
+- **`cnavRings` looks at production code by default**, like `cnavDead` and `cnavEffects`. Without a scope it counted every test that uses a fake or a driver as an inner class reaching outward. `--scope=all` still does. A CI gate without a scope can only find fewer violations.
+- **`cnavTestCoupling --scope` is deprecated**: it never had an effect, since `--subject` decides whose calls are checked. It is still accepted, with a warning.
+
+### Fixed
+- **`cnavReport` and `cnavConverge` judge rings on production code** also when they look at all code, so tests no longer show up as ring violations there.
+- **`cnavReport` no longer says a rings directive "matched no class"** when the class exists in the test sources; 0.5.8 fixed that for `cnavRings` only.
+- **`--scope` left test code in some results:** test changes counted in the git history behind `cnavReport`, `cnavMetrics`, `cnavBalance` and `cnavConverge`; test implementors in `cnavTypeHierarchy`, `cnavContext` and `cnavFindUsages`; test callers in `cnavChangedSince`.
+
 ## 0.5.8
 
 ### Fixed

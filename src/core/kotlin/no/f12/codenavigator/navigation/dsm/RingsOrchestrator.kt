@@ -80,7 +80,16 @@ object RingsOrchestrator {
         }
     }
 
-    /** Exposed so cnavReport and cnavConverge report the same rings and violations cnavRings does. */
+    /**
+     * The rings cnavRings reports, for the tasks that combine several analyses. Those look at all code by default, but
+     * rings describe production: a test that uses a fake or a driver is no inner class reaching outward.
+     */
+    fun forComposite(taggedDirs: List<Pair<File, SourceSet>>, scope: Scope, config: RingsConfig, reportFile: File): HexRingsOutput {
+        val ringScope = if (scope == Scope.ALL) Scope.PROD else scope
+        val dirs = taggedDirs.filter { ringScope.matchesSourceSet(it.second) }.map { it.first }
+        return analyse(dirs, scanProjectClasses(dirs), taggedDirs, ringScope, emptyList(), config, reportFile, emptyMap())
+    }
+
     fun analyse(
         classDirectories: List<File>,
         projectClasses: Set<ClassName>,

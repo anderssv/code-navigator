@@ -1,5 +1,7 @@
 package no.f12.codenavigator.analysis
 
+import no.f12.codenavigator.navigation.types.SourceSet
+import no.f12.codenavigator.navigation.types.Scope
 import java.io.File
 
 data class FileSizeEntry(
@@ -12,13 +14,15 @@ object FileSizeScanner {
     private val SOURCE_EXTENSIONS = setOf("kt", "java")
 
     fun scan(
-        sourceRoots: List<File>,
+        sourceRoots: List<Pair<File, SourceSet>>,
         over: Int = 0,
         top: Int = 50,
+        scope: Scope = Scope.ALL,
     ): List<FileSizeEntry> {
         val entries = mutableListOf<FileSizeEntry>()
 
-        for (rootDir in sourceRoots) {
+        for ((rootDir, sourceSet) in sourceRoots) {
+            if (!scope.matchesSourceSet(sourceSet)) continue
             if (!rootDir.exists()) continue
 
             rootDir.walkTopDown()

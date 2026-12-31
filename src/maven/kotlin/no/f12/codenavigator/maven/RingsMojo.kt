@@ -88,7 +88,7 @@ class RingsMojo : AbstractMojo() {
         }
 
         println(OutputWrapper.wrap(output, outputFormat))
-        (analysis as? RingsAnalysis.Hexagonal)?.let { project.reportComparison("rings", props, RunMetrics.rings(it.output), outputFormat) }
+        (analysis as? RingsAnalysis.Hexagonal)?.let { project.reportComparison("rings", props + ("scope" to scopeFilter.name.lowercase()), RunMetrics.rings(it.output), outputFormat) }
 
         if (failOnViolationVal && violationCount > maxViolationsVal) {
             throw MojoFailureException("cnav:rings found $violationCount violation(s), exceeding --max-violations=$maxViolationsVal")

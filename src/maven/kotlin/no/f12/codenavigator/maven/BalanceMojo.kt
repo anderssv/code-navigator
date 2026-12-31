@@ -76,7 +76,7 @@ class BalanceMojo : AbstractMojo() {
         }
 
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
-        val output = BalanceOrchestrator.run(config, classDirectories, reportFile, project.basedir, project.projectConfig())
+        val output = BalanceOrchestrator.run(config, classDirectories, reportFile, project.basedir, project.projectConfig(), project.historySourceRoots())
 
         output.skippedFileWarning?.let { log.warn(it) }
         DsmOutputFormatter.format(output, config.format)?.let { println(it) }

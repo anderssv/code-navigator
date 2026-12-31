@@ -70,7 +70,7 @@ class ConvergeMojo : AbstractMojo() {
             return
         }
 
-        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(project.basedir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
         val cacheFile = File(project.build.directory, "cnav/" + no.f12.codenavigator.navigation.relations.callgraph.CallGraphCache.FILE_NAME)
         val reportFile = File(project.build.directory, "cnav/skipped-files.txt")
         val output = ConvergeOrchestrator.run(config, taggedDirs, commits, project.basedir, project.projectConfig(), cacheFile, reportFile)

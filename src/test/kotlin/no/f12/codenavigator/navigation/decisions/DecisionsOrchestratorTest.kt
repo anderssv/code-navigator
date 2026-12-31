@@ -186,4 +186,17 @@ class DecisionsOrchestratorTest {
         assertTrue("if (service.known(id))  :10  ← sandwich?" in text && "Candidates to look at (outermost ring only):\n  $count" in text, text)
         assertEquals(2, Regex("\"candidate\":\"SANDWICH\"").findAll(output("pattern" to "OrderPage", "only" to "candidates", "format" to "json", code = sandwiches)).count())
     }
+
+    @Test
+    fun `scope decides whose methods are entry points, production unless asked`() {
+        val classes = KotlinSnippet.compile(dir, mapOf("A.kt" to source))
+        fun found(set: SourceSet, vararg options: Pair<String, String>) =
+            "p.OrderPage.submit" in run(listOf(classes to set), dir, listOf(File(dir, "src")), "pattern" to "OrderPage.submit", *options)
+
+        assertTrue(found(SourceSet.MAIN))
+        assertEquals(false, found(SourceSet.TEST))
+        assertTrue(found(SourceSet.TEST, "scope" to "test"))
+        assertTrue(found(SourceSet.TEST, "scope" to "all"))
+        assertEquals(false, found(SourceSet.MAIN, "scope" to "test"))
+    }
 }

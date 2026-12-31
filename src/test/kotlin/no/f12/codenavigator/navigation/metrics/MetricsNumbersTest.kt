@@ -23,7 +23,7 @@ class MetricsNumbersTest {
         TestClassWriter.writeClassWithCalls(classes, "com/example/b/B", "B.kt", "run", listOf(Call("kotlin/io/ConsoleKt", "println", "(Ljava/lang/Object;)V")))
         ProcessBuilder("git", "init", "-q").directory(dir).start().waitFor()
 
-        val result = MetricsOrchestrator.run(MetricsConfig.parse(emptyMap()), DeadCodeConfig.parse(emptyMap()), listOf(classes to SourceSet.MAIN), emptyList(), File(dir, "cache"), dir).result
+        val result = MetricsOrchestrator.run(MetricsConfig.parse(emptyMap()), DeadCodeConfig.parse(emptyMap()), listOf(classes to SourceSet.MAIN), emptyList(), File(dir, "cache"), dir, emptyList()).result
 
         assertEquals(2, result.packageCount)
     }

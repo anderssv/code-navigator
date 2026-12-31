@@ -676,7 +676,7 @@ object TaskRegistry {
     val HOTSPOTS = TaskDef(
         goal = "hotspots",
         description = "Rank files by change frequency",
-        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         examples = listOf(
@@ -688,7 +688,7 @@ object TaskRegistry {
     val CHURN = TaskDef(
         goal = "churn",
         description = "Show code churn (lines added/deleted per file)",
-        params = FORMAT_PARAMS + listOf(AFTER, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         examples = listOf(
@@ -700,7 +700,7 @@ object TaskRegistry {
     val CODE_AGE = TaskDef(
         goal = "code-age",
         description = "Show time since last modification per file",
-        params = FORMAT_PARAMS + listOf(AFTER, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         legacyGradleTaskName = "cnavAge",
@@ -713,7 +713,7 @@ object TaskRegistry {
     val AUTHORS = TaskDef(
         goal = "authors",
         description = "Show number of distinct contributors per file",
-        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         examples = listOf(
@@ -725,7 +725,7 @@ object TaskRegistry {
     val COUPLING = TaskDef(
         goal = "coupling",
         description = "Find files that change together (temporal coupling)",
-        params = FORMAT_PARAMS + listOf(AFTER, MIN_SHARED_REVS, MIN_COUPLING, MAX_CHANGESET_SIZE, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, MIN_SHARED_REVS, MIN_COUPLING, MAX_CHANGESET_SIZE, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         examples = listOf(
@@ -875,7 +875,8 @@ object TaskRegistry {
     val DECISIONS = TaskDef(
         goal = "decisions",
         description = "Where a use case is decided: an entry point's branches and the calls that cross a ring (IN, OUT, through a PORT), with the arm each call sits in",
-        params = FORMAT_PARAMS + listOf(DECISIONS_PATTERN, POSITION_FILE, POSITION_LINE, DECISIONS_MAXDEPTH, DECISIONS_ONLY),
+        params = FORMAT_PARAMS + listOf(DECISIONS_PATTERN, POSITION_FILE, POSITION_LINE, DECISIONS_MAXDEPTH, DECISIONS_ONLY, SCOPE),
+        paramDefaultOverrides = mapOf("scope" to "prod"),
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         examples = listOf(
@@ -891,7 +892,8 @@ object TaskRegistry {
     val ENTRY_POINTS = TaskDef(
         goal = "entry-points",
         description = "Every entry point with the choices that decide whether it changes something, split by where they are made (way in, core, way out), and the systems it changes",
-        params = FORMAT_PARAMS + listOf(ENTRY_POINTS_PATTERN, ENTRY_POINTS_MAXDEPTH, ENTRY_POINTS_ALL, TOP),
+        params = FORMAT_PARAMS + listOf(ENTRY_POINTS_PATTERN, ENTRY_POINTS_MAXDEPTH, ENTRY_POINTS_ALL, TOP, SCOPE),
+        paramDefaultOverrides = mapOf("scope" to "prod"),
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         examples = listOf(
@@ -1014,7 +1016,7 @@ object TaskRegistry {
     val VOLATILITY = TaskDef(
         goal = "volatility",
         description = "Show package-level volatility from git history (change frequency and churn)",
-        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW),
+        params = FORMAT_PARAMS + listOf(AFTER, MIN_REVS, TOP, NO_FOLLOW, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.GIT_HISTORY,
         examples = listOf(
@@ -1041,6 +1043,7 @@ object TaskRegistry {
         goal = "rings",
         description = "Detect hexagonal architecture rings and report violations. Rings are derived from dependency inversions (a port implemented by a class that does I/O), so the ring count is emergent, not fixed — code with no inversion anywhere reports a single ring and says so. Violations are inner classes reaching outward across a boundary; same-ring edges are peers, not violations. Composition roots are excluded. Supports fail-on-violation for CI gating.",
         params = FORMAT_PARAMS + SOURCE_SET_PARAMS + listOf(RING_MODE, BOOTSTRAP_CONFIG, FAIL_ON_VIOLATION, MAX_VIOLATIONS) + PLAN_PARAMS + COMPARE_PARAMS,
+        paramDefaultOverrides = mapOf("scope" to "prod"),
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         examples = listOf(
@@ -1065,7 +1068,7 @@ object TaskRegistry {
     val SIZE = TaskDef(
         goal = "size",
         description = "List source files by line count",
-        params = FORMAT_PARAMS + listOf(TOP, OVER),
+        params = FORMAT_PARAMS + listOf(TOP, OVER, SCOPE),
         requiresCompilation = false,
         category = TaskCategory.SOURCE,
         intent = "List files by size",
@@ -1233,10 +1236,16 @@ object TaskRegistry {
         ),
     )
 
+    /** Still accepted, since it was once offered: limiting the callers to production would leave no tests to check, and pass. */
+    val TEST_COUPLING_SCOPE = SCOPE.copy(
+        deprecated = true,
+        deprecatedMessage = "'scope' has no effect here: 'subject' decides whose calls are checked (tests, adapters or both).",
+    )
+
     val TEST_COUPLING = TaskDef(
         goal = "test-coupling",
         description = "Detect callers that bypass domain services by calling port interface methods directly. subject=tests (default) is the original TTTD check; subject=adapters checks driving adapters (routes/controllers) for use-case orchestration hiding behind a direct port WRITE call, invisible to rings (an adapter calling a port is exactly what dependency-direction analysis permits)",
-        params = FORMAT_PARAMS + listOf(PORTS, DETAIL, EXCLUDE, COUPLING_SUBJECT, WRITE_METHODS, READ_METHODS, FAIL_ON_VIOLATION, MAX_VIOLATIONS) + SOURCE_SET_PARAMS + COMPARE_PARAMS,
+        params = FORMAT_PARAMS + listOf(PORTS, DETAIL, EXCLUDE, COUPLING_SUBJECT, WRITE_METHODS, READ_METHODS, FAIL_ON_VIOLATION, MAX_VIOLATIONS) + listOf(TEST_COUPLING_SCOPE) + COMPARE_PARAMS,
         requiresCompilation = true,
         category = TaskCategory.NAVIGATION,
         examples = listOf(

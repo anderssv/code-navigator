@@ -77,7 +77,7 @@ abstract class ReportTask : CodeNavigatorTask() {
 
         val cacheDir = File(project.layout.buildDirectory.asFile.get(), "cnav")
         val reportFile = File(cacheDir, "skipped-files.txt")
-        val commits = GitLogRunner.run(project.projectDir, afterVal, followRenames = followRenames)
+        val commits = GitLogRunner.run(project.projectDir, afterVal, followRenames = followRenames, scope = config.scope, sourceRoots = project.historySourceRoots())
 
         val data = ReportOrchestrator.run(config, classDirectories, testClassDirectories, commits, cacheDir, reportFile, projectConfig, taggedDirs)
         data.skippedFileWarning?.let { logger.warn(it) }

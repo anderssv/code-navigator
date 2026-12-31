@@ -1,5 +1,10 @@
 package no.f12.codenavigator.navigation.relations.hierarchy
 
+import no.f12.codenavigator.navigation.types.SourceSet
+import no.f12.codenavigator.navigation.types.Scope
+import no.f12.codenavigator.navigation.bytecode.SourceSetResolver
+import no.f12.codenavigator.navigation.TestClassWriter
+import org.objectweb.asm.Opcodes
 import no.f12.codenavigator.navigation.types.ClassName
 import java.io.File
 import kotlin.test.Test
@@ -108,5 +113,22 @@ class TypeHierarchyBuilderTest {
         val implNames = userError.implementors.map { it.className.value }.toSet()
         assertTrue("com.example.domain.UserError\$NotFound" in implNames)
         assertTrue("com.example.domain.UserError\$ValidationFailed" in implNames)
+    }
+
+    @Test
+    fun `scope leaves out matches and implementors in the other source set`(@org.junit.jupiter.api.io.TempDir dir: File) {
+        val main = File(dir, "main").apply { mkdirs() }
+        val test = File(dir, "test").apply { mkdirs() }
+        TestClassWriter.writeClassFile(main, "p/Orders", "Orders.kt", access = Opcodes.ACC_PUBLIC or Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT)
+        TestClassWriter.writeClassFile(main, "p/JdbcOrders", "JdbcOrders.kt", interfaces = arrayOf("p/Orders"))
+        TestClassWriter.writeClassFile(test, "p/OrdersFake", "OrdersFake.kt", interfaces = arrayOf("p/Orders"))
+        val sourceSets = SourceSetResolver.from(listOf(main to SourceSet.MAIN, test to SourceSet.TEST))
+
+        fun hierarchy(scope: Scope) = TypeHierarchyBuilder.build(listOf(main, test), "Orders", projectOnly = true).inScope(scope, sourceSets)
+            .associate { it.className.simpleName() to it.implementors.map { impl -> impl.className.simpleName() }.toSet() }
+
+        assertEquals(mapOf("Orders" to setOf("JdbcOrders"), "JdbcOrders" to emptySet()), hierarchy(Scope.PROD))
+        assertEquals(mapOf("OrdersFake" to emptySet<String>()), hierarchy(Scope.TEST))
+        assertEquals(setOf("JdbcOrders", "OrdersFake"), hierarchy(Scope.ALL)["Orders"])
     }
 }

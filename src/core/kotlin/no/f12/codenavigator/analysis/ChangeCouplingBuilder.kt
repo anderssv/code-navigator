@@ -23,8 +23,8 @@ object ChangeCouplingBuilder {
         val pairCounts = mutableMapOf<Pair<String, String>, Int>()
 
         for (commit in commits) {
+            if (commit.changesetSize > maxChangesetSize) continue
             val files = commit.files.map { it.path }.distinct()
-            if (files.size > maxChangesetSize) continue
 
             for (file in files) {
                 fileRevisions[file] = (fileRevisions[file] ?: 0) + 1

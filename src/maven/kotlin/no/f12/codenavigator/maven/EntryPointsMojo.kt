@@ -37,6 +37,9 @@ class EntryPointsMojo : AbstractMojo() {
     @Parameter(property = "top")
     private var top: String? = null
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         project.checkStaleness(log)
         val config = try {
@@ -59,5 +62,6 @@ class EntryPointsMojo : AbstractMojo() {
         maxdepth?.let { put("maxdepth", it) }
         all?.let { put("all", it) }
         top?.let { put("top", it) }
+        scope?.let { put("scope", it) }
     }
 }

@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.dsm
 
+import no.f12.codenavigator.navigation.types.SourceSet
 import no.f12.codenavigator.config.ProjectConfig
 import no.f12.codenavigator.analysis.GitLogRunner
 import no.f12.codenavigator.analysis.HotspotBuilder
@@ -25,7 +26,7 @@ object BalanceOrchestrator {
         }.mapTo(mutableSetOf()) { it.packageName() }
     }
 
-    fun run(config: BalanceConfig, classDirectories: List<File>, reportFile: File, projectDir: File, projectConfig: ProjectConfig): BalanceOutput {
+    fun run(config: BalanceConfig, classDirectories: List<File>, reportFile: File, projectDir: File, projectConfig: ProjectConfig, sourceRoots: List<Pair<File, SourceSet>>): BalanceOutput {
         val projectClasses = scanProjectClasses(classDirectories)
 
         val classTypeRegistry = ClassTypeCollector.collect(classDirectories, FrameworkPresets.resolveAllModelAnnotations())
@@ -53,7 +54,7 @@ object BalanceOrchestrator {
         val ringAssignment = RingDetector.detect(dependencies)
 
         // Volatility (git history)
-        val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = sourceRoots)
         val hotspots = HotspotBuilder.build(commits, config.minRevs, top = Int.MAX_VALUE)
         val volatilityResult = PackageVolatilityBuilder.build(hotspots, Int.MAX_VALUE, projectDir).let { v ->
             if (config.depth <= 0) v else no.f12.codenavigator.analysis.PackageVolatilityResult(

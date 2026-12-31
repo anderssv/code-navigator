@@ -29,12 +29,15 @@ class SizeMojo : AbstractMojo() {
     @Parameter(property = "over")
     private var over: String? = null
 
+    @Parameter(property = "scope")
+    private var scope: String? = null
+
     override fun execute() {
         val config = FileSizeConfig.parse(TaskRegistry.SIZE.enhanceProperties(project.applyConfigDefaults(TaskRegistry.SIZE, buildPropertyMap())))
 
-        val sourceRoots = project.allSourceRoots()
+        val sourceRoots = project.taggedSourceRoots()
 
-        val entries = FileSizeScanner.scan(sourceRoots, config.over, config.top)
+        val entries = FileSizeScanner.scan(sourceRoots, config.over, config.top, config.scope)
 
         if (entries.isEmpty()) {
             println(OutputWrapper.emptyResult(config.format, "No source files found."))
@@ -51,6 +54,7 @@ class SizeMojo : AbstractMojo() {
     }
 
     private fun buildPropertyMap(): Map<String, String?> = buildMap {
+        scope?.let { put("scope", it) }
         format?.let { put("format", it) }
         top?.let { put("top", it) }
         over?.let { put("over", it) }

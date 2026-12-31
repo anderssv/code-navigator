@@ -67,6 +67,7 @@ class TestCouplingMojo : AbstractMojo() {
     override fun execute() {
         project.checkStaleness(log)
 
+        TaskRegistry.TEST_COUPLING.deprecations(buildPropertyMap()).forEach { log.warn(it) }
         val props = TaskRegistry.TEST_COUPLING.enhanceProperties(project.applyConfigDefaults(TaskRegistry.TEST_COUPLING, buildPropertyMap()))
         val config = TestCouplingTaskConfig.parse(props)
 

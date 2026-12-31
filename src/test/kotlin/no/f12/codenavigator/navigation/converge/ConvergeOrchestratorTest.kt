@@ -230,6 +230,15 @@ class ConvergeOrchestratorTest {
         assertEquals(ringViolationPairs(projectTagged), converge)
     }
 
+    @Test
+    fun `a test that uses an adapter is not a ring violation`() {
+        val main = File("test-project/build/classes/kotlin/main") to SourceSet.MAIN
+        val test = tempDir.resolve("test").toFile().also { it.mkdirs() }
+        TestClassWriter.writeClassWithCalls(test, "com/example/checks/SenderTest", "SenderTest.kt", "sends", listOf(Call("com/example/infra/EventSender", "send", "()V")))
+
+        assertEquals(convergeRingPairs(listOf(main)), convergeRingPairs(listOf(main, test to SourceSet.TEST)))
+    }
+
     private fun convergeRingPairs(tagged: List<Pair<File, SourceSet>>): Set<Set<PackageName>> {
         val output = ConvergeOrchestrator.run(config(), tagged, emptyList(), projectDir, ProjectConfig.load(projectDir), cacheFile, reportFile)
         return (output as ConvergeOutput.Intersect).output.edges

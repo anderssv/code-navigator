@@ -44,7 +44,7 @@ object DecisionsOrchestrator {
         val notes = mutableListOf<String>()
         val entryPoints = ChangeImpactOrchestrator.seeds(config.pattern, config.positions, null, graph, classDirectories, projectDir, notes).methods
             .map(graph::sourceMethodOf).distinct()
-            .filter { graph.sourceSetOf(it.className) != SourceSet.TEST }
+            .filter { config.scope.matchesSourceSet(graph.sourceSetOf(it.className) ?: SourceSet.MAIN) }
             .filterNot { it.methodName.startsWith("<") || it.isGenerated(treatLambdaBodyAsGenerated = true, treatInitializersAsGenerated = false) }
             .sortedWith(compareBy({ it.className.value }, { graph.lineNumberOf(it) ?: Int.MAX_VALUE }, { it.methodName }))
         val target = listOfNotNull(config.pattern, config.positions.takeIf { it.isNotEmpty() }?.joinToString(",") { "${it.first}:${it.second}" }).joinToString(", ")

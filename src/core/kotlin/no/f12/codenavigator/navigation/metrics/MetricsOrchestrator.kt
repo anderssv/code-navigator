@@ -34,6 +34,7 @@ object MetricsOrchestrator {
         plan: List<PlanStep>,
         cacheDir: File,
         projectDir: File,
+        sourceRoots: List<Pair<File, SourceSet>>,
     ): MetricsOutput {
         val scopedDirs = taggedDirs.filter { config.scope.matchesSourceSet(it.second) }
         val classDirectories = scopedDirs.map { it.first }
@@ -76,7 +77,7 @@ object MetricsOrchestrator {
         val matrix = DsmMatrixBuilder.build(PlanMutator.apply(dsmResult.data, plan), displayPrefix, depth = 2)
         val cyclicPairCount = CycleDetector.findCycles(CycleDetector.adjacencyMapFrom(matrix)).size
 
-        val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames)
+        val commits = GitLogRunner.run(projectDir, config.after, followRenames = config.followRenames, scope = config.scope, sourceRoots = sourceRoots)
         val hotspots = HotspotBuilder.build(commits, minRevs = 1, top = config.top)
 
         val metrics = MetricsBuilder.build(

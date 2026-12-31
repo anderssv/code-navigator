@@ -1,5 +1,6 @@
 package no.f12.codenavigator.navigation.bytecode
 
+import no.f12.codenavigator.navigation.types.Scope
 import no.f12.codenavigator.navigation.types.ClassName
 import no.f12.codenavigator.navigation.types.SourceSet
 import java.io.File
@@ -9,6 +10,9 @@ class SourceSetResolver private constructor(
     val classDirectories: List<File>,
 ) {
     fun sourceSetOf(className: ClassName): SourceSet? = sourceSets[className]
+
+    /** A class in none of the directories is in every scope. */
+    fun isIn(scope: Scope, className: ClassName): Boolean = sourceSetOf(className)?.let(scope::matchesSourceSet) ?: true
 
     companion object {
         fun from(taggedDirectories: List<Pair<File, SourceSet>>): SourceSetResolver {
