@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.9
+
 ### Added
 - **`cnavEntryPoints` takes `--scope`** (default prod): entry points declared in test code are listed with test or all.
 - **`--scope` on every query it makes sense for:** `cnavDecisions` (default prod), `cnavSize`, `cnavHotspots`, `cnavChurn`, `cnavCodeAge`, `cnavAuthors`, `cnavCoupling` and `cnavVolatility` (default all, as before). In git history the path a file has now decides, so history from before a move stays with it. A `scope` under `defaults` in `cnav-config.json` now reaches these tasks too.
