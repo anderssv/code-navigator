@@ -36,7 +36,7 @@ plugins {
         <plugin>
             <groupId>no.f12</groupId>
             <artifactId>code-navigator-maven-plugin</artifactId>
-            <version>0.5.6</version>
+            <version>0.5.9</version>
         </plugin>
     </plugins>
 </build>
